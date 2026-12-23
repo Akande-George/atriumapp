@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { StatusDot } from "@/components/atoms/StatusDot";
 import { EmptyState } from "@/components/molecules/EmptyState";
 import { LessonRow } from "@/components/molecules/LessonRow";
 import { PageSection } from "@/components/molecules/PageSection";
+import { StatCard } from "@/components/molecules/StatCard";
 import { BirthdayList } from "@/components/organisms/BirthdayList";
+import { CampusTotalsTable } from "@/components/organisms/CampusTotalsTable";
 import { StaffNotices } from "@/components/organisms/StaffNotices";
+import { TrendChart } from "@/components/organisms/TrendChart";
 import { ListPageTemplate } from "@/components/templates/ListPageTemplate";
 import { Button } from "@/components/ui/button";
 import { data } from "@/data";
@@ -23,19 +25,19 @@ export default async function DashboardPage() {
   const current = campuses.find((campus) => campus.id === actor.campusId);
 
   if (!current) {
+    const churchToday = todayIn("Africa/Lagos");
     return (
-      <ListPageTemplate title="All campuses" description="Choose a campus in the menu to work in it.">
-        <ul className="divide-y rounded-xl border">
-          {campuses.map((campus) => (
-            <li key={campus.id} className="flex min-h-14 items-center justify-between gap-4 px-4 py-2">
-              <span className="font-medium">{campus.name}</span>
-              <StatusDot
-                tone={!campus.active ? "neutral" : campus.setupComplete ? "success" : "warning"}
-                label={!campus.active ? "Turned off" : campus.setupComplete ? "Ready" : "Needs block setup"}
-              />
-            </li>
-          ))}
-        </ul>
+      <ListPageTemplate
+        title="All campuses"
+        description={`Closed services in the last 7 days, to ${formatDate(churchToday)}`}
+        action={
+          <Button asChild variant="outline">
+            <Link href="/reports/overall">Overall report</Link>
+          </Button>
+        }
+      >
+        <CampusTotalsTable campuses={await data.reports.campusTotals(actor, { from: addDays(churchToday, -6), to: churchToday })} />
+        <p className="text-muted-foreground">Choose a campus in the menu to work in it.</p>
       </ListPageTemplate>
     );
   }
@@ -61,13 +63,35 @@ export default async function DashboardPage() {
   const today = todayIn(current.timezone);
   const sunday = addDays(mondayOf(today), 6);
   const seesLessons = can(actor, "lessons.view");
-  const [notices, birthdays, lessons] = await Promise.all([
+  const seesNumbers = can(actor, "services.view");
+  const [notices, birthdays, lessons, numbers] = await Promise.all([
     data.announcements.forMe(actor),
     data.birthdays.list(actor, today, addDays(today, 7)),
     seesLessons ? data.lessons.list(actor, sunday, sunday) : [],
+    seesNumbers ? data.reports.dashboard(actor) : null,
   ]);
   return (
     <ListPageTemplate title={current.name} description={formatDate(today, "long")}>
+      {numbers ? (
+        <PageSection title="Today">
+          {numbers.today.length === 0 ? <p className="text-muted-foreground">No service has been opened today.</p> : null}
+          {numbers.today.map((service) => (
+            <div key={service.id} className="grid gap-3">
+              <h3 className="font-medium">
+                <Link href={`/services/${service.id}`} className="inline-flex min-h-11 items-center underline underline-offset-4">
+                  {service.name}, {service.startTime}
+                </Link>
+              </h3>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <StatCard label="Present" value={service.counts.present} />
+                <StatCard label="Still signed in" value={service.signedIn} />
+                <StatCard label="First-timers" value={service.counts.firstTimers} />
+                <StatCard label="Absent" value={service.counts.absent} note={service.status === "open" ? "Filled in when it closes" : undefined} />
+              </div>
+            </div>
+          ))}
+        </PageSection>
+      ) : null}
       {seesLessons ? (
         <PageSection title="This Sunday" description={formatDate(sunday, "day")}>
           {lessons.length === 0 ? (
@@ -97,6 +121,11 @@ export default async function DashboardPage() {
       >
         <BirthdayList items={birthdays} today={today} message={birthdayMessage(current.logoText)} emptyText="No birthdays in the next 7 days." />
       </PageSection>
+      {numbers ? (
+        <PageSection title="Children present" description="The last 8 closed services">
+          <TrendChart services={numbers.trend} />
+        </PageSection>
+      ) : null}
     </ListPageTemplate>
   );
 }

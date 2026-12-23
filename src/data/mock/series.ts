@@ -4,7 +4,7 @@ import { AppError, notFoundError } from "@/lib/errors";
 import { assertCan, can, campusOf } from "@/lib/permissions";
 import type { Actor, Id, SchoolClass, Series } from "@/types";
 import { coversClass, isInCampus } from "./access";
-import { describeLesson, lessonsOf, planOf } from "./lessons";
+import { assertPlanDate, describeLesson, lessonsOf, planOf } from "./lessons";
 import type { MockStore, Transaction } from "./store";
 import type { Rows } from "./tables";
 
@@ -156,7 +156,7 @@ export function createSeriesRepository(store: MockStore): SeriesRepository {
           description,
           coverFileId,
           startDate,
-          endDate: addDays(original.endDate, days),
+          endDate: assertPlanDate(addDays(original.endDate, days)),
           archived: false,
         });
         const classes = seriesClasses(rows, id).filter((item) => coversClass(actor, item.id));
@@ -173,7 +173,7 @@ export function createSeriesRepository(store: MockStore): SeriesRepository {
             activity,
             materials,
             classId,
-            date: addDays(planOf(rows, actor, lesson).date, days),
+            date: assertPlanDate(addDays(planOf(rows, actor, lesson).date, days)),
             archived: false,
           });
           for (const { fileId } of rows.lesson_files.filter((item) => item.lessonId === lesson.id)) {

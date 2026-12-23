@@ -18,12 +18,14 @@ import type {
   Guardian,
   Lesson,
   LessonFile,
+  OverallReport,
   PickupCode,
   RateLimit,
   SchoolClass,
   Series,
   SeriesClass,
   Service,
+  ServiceReport,
   StaffAssignment,
   StaffProfile,
   StoredFile,
@@ -62,6 +64,8 @@ export type Tables = {
   lessons: Lesson;
   lesson_files: LessonFile;
   campus_lessons: CampusLesson;
+  service_reports: ServiceReport;
+  overall_reports: OverallReport;
   audit_logs: AuditLog;
   rate_limits: RateLimit;
 };
@@ -130,6 +134,8 @@ export const RULES: { [Name in TableName]: Rule<Name> } = {
   lessons: { links: { ...campus, seriesId: "series", classId: "classes" } },
   lesson_files: { unique: [["lessonId", "fileId"]], links: { lessonId: "lessons", fileId: "stored_files" } },
   campus_lessons: { unique: [["campusId", "lessonId"]], links: { ...campus, lessonId: "lessons", teacherWorkerId: "workers" } },
+  service_reports: { unique: [["serviceId", "version"]], links: { ...campus, serviceId: "services" } },
+  overall_reports: { unique: [["from", "to", "version"]] },
   audit_logs: { links: campus },
   rate_limits: { unique: [["key"]] },
 };

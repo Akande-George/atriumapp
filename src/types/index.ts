@@ -327,6 +327,79 @@ export type CampusLesson = RecordBase & {
   teacherWorkerId: Id | null;
 };
 
+export type ReportStatus = "draft" | "submitted";
+export type ReportTexts = { highlights: string | null; challenges: string | null; needs: string | null; remarks: string | null };
+type PlaceCount = { name: string; present: number; absent: number; excused: number };
+/** What the app fills in. It never holds anything about one child. */
+export type ServiceReportNumbers = {
+  campusName: string;
+  logoText: string;
+  date: IsoDate;
+  serviceName: string;
+  startTime: ClockTime;
+  /** First-timers, boys and girls count only the children who were present. */
+  counts: { present: number; absent: number; excused: number; firstTimers: number; boys: number; girls: number };
+  classes: PlaceCount[];
+  /** Empty when the campus had one block that day. */
+  blocks: PlaceCount[];
+  workers: { present: number; late: number; absent: number; excused: number };
+  lessons: { topic: string; biblePassage: string | null; className: string | null }[];
+  /** The service before it with the same name. */
+  previous: { date: IsoDate; present: number; firstTimers: number; workersServed: number } | null;
+};
+/** One row for each version. A submitted version never changes. */
+export type ServiceReport = RecordBase &
+  ReportTexts & {
+    campusId: Id;
+    serviceId: Id;
+    version: number;
+    status: ReportStatus;
+    preparedByName: string;
+    submittedByName: string | null;
+    submittedAt: string | null;
+    /** The fixed copy. Null while it is a draft. */
+    numbers: ServiceReportNumbers | null;
+  };
+
+export type OverallReportTexts = { openingNote: string | null; highlights: string | null; challenges: string | null; needs: string | null };
+export type OverallCampus = {
+  campusId: Id;
+  name: string;
+  /** False means not submitted. The numbers are then left out, not zero. */
+  submitted: boolean;
+  /** Services in the period with no submitted report. */
+  missingServices: number;
+  attendance: number;
+  firstTimers: number;
+  workersServed: number;
+  differentChildren: number;
+  previousAttendance: number | null;
+  services: (ReportTexts & { version: number; preparedByName: string; submittedOn: IsoDate; numbers: ServiceReportNumbers })[];
+};
+export type OverallNumbers = {
+  from: IsoDate;
+  to: IsoDate;
+  campusCount: number;
+  includedCount: number;
+  attendance: number;
+  firstTimers: number;
+  workersServed: number;
+  differentChildren: number;
+  /** The same number of days just before. Null when no campus submitted then. */
+  previous: { from: IsoDate; to: IsoDate; campuses: number; attendance: number; firstTimers: number; workersServed: number } | null;
+  campuses: OverallCampus[];
+};
+export type OverallReport = RecordBase &
+  OverallReportTexts & {
+    from: IsoDate;
+    to: IsoDate;
+    version: number;
+    status: ReportStatus;
+    preparedByName: string;
+    submittedAt: string | null;
+    numbers: OverallNumbers | null;
+  };
+
 /** Counts tries, to slow down guessing. */
 export type RateLimit = RecordBase & {
   /** A hash, so it never holds a phone number. */

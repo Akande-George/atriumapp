@@ -1,13 +1,19 @@
 import type { LessonInput, LessonRepository, LessonSummary } from "@/data/contracts";
-import { addDays, daysBetween } from "@/lib/dates";
+import { addDays, daysBetween, isRealDate } from "@/lib/dates";
 import { AppError, notFoundError } from "@/lib/errors";
 import { assertCan, can, campusOf } from "@/lib/permissions";
-import type { Actor, CampusLesson, Id, Lesson, Series } from "@/types";
+import type { Actor, CampusLesson, Id, IsoDate, Lesson, Series } from "@/types";
 import { coversClass, todayAt } from "./access";
 import { canEditSeries, canSeeSeries, findEditableSeries, seriesClasses } from "./series";
 import type { MockStore, Transaction } from "./store";
 import type { Rows } from "./tables";
 import { canSeeWorker } from "./workers";
+
+/** Moving many lessons at once must not push one past the dates the app can hold. */
+export function assertPlanDate(date: IsoDate): IsoDate {
+  if (!isRealDate(date)) throw new AppError("invalid", "That would move a lesson too far away. Choose a nearer date.");
+  return date;
+}
 
 type Plan = Pick<CampusLesson, "date" | "status" | "teacherWorkerId">;
 
@@ -179,8 +185,8 @@ export function createLessonRepository(store: MockStore): LessonRepository {
               .map((item) => ({ item, plan: planOf(rows, actor, item) }))
               .filter(({ plan }) => plan.date > before.date && plan.status !== "taught")
           : [];
-        savePlan(tx, actor, lesson, { date, status: "moved" });
-        for (const { item, plan } of later) savePlan(tx, actor, item, { date: addDays(plan.date, days) });
+        savePlan(tx, actor, lesson, { date: assertPlanDate(date), status: "moved" });
+        for (const { item, plan } of later) savePlan(tx, actor, item, { date: assertPlanDate(addDays(plan.date, days)) });
         return later.length + 1;
       });
     },

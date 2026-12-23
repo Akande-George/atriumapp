@@ -1,7 +1,7 @@
 import { can, type Permission } from "@/lib/permissions";
 import type { Actor } from "@/types";
 
-export type NavIcon = "home" | "services" | "signIn" | "children" | "workers" | "mine" | "lessons" | "birthdays" | "announcements" | "staff" | "blocks" | "settings" | "campuses" | "classes";
+export type NavIcon = "home" | "services" | "signIn" | "children" | "workers" | "mine" | "lessons" | "birthdays" | "announcements" | "reports" | "staff" | "blocks" | "settings" | "campuses" | "classes";
 export type NavItem = { href: string; label: string; icon: NavIcon };
 
 /** In order of use. The first four sit on the phone's bottom bar. */
@@ -15,6 +15,7 @@ const ITEMS: (NavItem & { permission: Permission })[] = [
   { href: "/lessons", label: "Lessons", icon: "lessons", permission: "lessons.view" },
   { href: "/birthdays", label: "Birthdays", icon: "birthdays", permission: "staffArea.view" },
   { href: "/announcements", label: "Announcements", icon: "announcements", permission: "announcements.manage" },
+  { href: "/reports", label: "Reports", icon: "reports", permission: "reports.view" },
   { href: "/staff", label: "Staff", icon: "staff", permission: "staff.manage" },
   { href: "/setup", label: "Blocks", icon: "blocks", permission: "setup.manage" },
   { href: "/settings", label: "Settings", icon: "settings", permission: "setup.manage" },

@@ -1,4 +1,4 @@
-import { imageTypeOf } from "./image-type";
+import { imageTypeOf, type ImageType } from "./image-type";
 
 export const MAX_LESSON_FILE_BYTES = 4_000_000;
 
@@ -17,12 +17,15 @@ const DOCUMENTS: Record<string, { start: number[]; contentType: string }> = {
   ppt: { start: OLD_OFFICE, contentType: "application/vnd.ms-powerpoint" },
 };
 
-export const LESSON_FILE_ACCEPT = [...Object.keys(DOCUMENTS).map((ending) => `.${ending}`), "image/jpeg", "image/png", "image/webp"].join(",");
+const IMAGES: Record<string, ImageType> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
 
-/** Checks the start of the file as well as its name. Null means it is not a kind we accept. */
+export const LESSON_FILE_ACCEPT = [...Object.keys(DOCUMENTS), ...Object.keys(IMAGES)].map((ending) => `.${ending}`).join(",");
+
+/** Checks that the start of the file agrees with the end of its name. Null means it is not a kind we accept. */
 export function lessonFileTypeOf(name: string, bytes: Uint8Array): string | null {
+  const ending = name.split(".").at(-1)?.toLowerCase() ?? "";
   const image = imageTypeOf(bytes);
-  if (image) return image;
-  const document = DOCUMENTS[name.split(".").at(-1)?.toLowerCase() ?? ""];
+  if (image) return IMAGES[ending] === image ? image : null;
+  const document = Object.hasOwn(DOCUMENTS, ending) ? DOCUMENTS[ending] : null;
   return document?.start.every((byte, index) => bytes[index] === byte) ? document.contentType : null;
 }

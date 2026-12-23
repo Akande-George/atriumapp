@@ -29,8 +29,9 @@ function toUtc(date: IsoDate): number {
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
+/** A real day between 1900 and 2100. Years outside that are always a mistake, and very large ones cannot be saved. */
 export function isRealDate(value: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) && addDays(value, 0) === value;
+  return /^(19|20)\d{2}-\d{2}-\d{2}$/.test(value) && addDays(value, 0) === value;
 }
 
 export function addDays(date: IsoDate, days: number): IsoDate {

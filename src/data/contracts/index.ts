@@ -1,5 +1,6 @@
 import type { AnnouncementRepository } from "./announcements";
 import type { BirthdayRepository } from "./birthdays";
+import type { OverallReportRepository, ReportRepository, ServiceReportRepository } from "./reports";
 import type { LessonRepository, SeriesRepository } from "./series";
 import type { ChildRepository } from "./children";
 import type { FamilyRepository } from "./families";
@@ -13,6 +14,7 @@ import type { WorkerAttendanceRepository, WorkerRepository } from "./workers";
 
 export type * from "./announcements";
 export type * from "./birthdays";
+export type * from "./reports";
 export type * from "./series";
 export type * from "./children";
 export type * from "./families";
@@ -44,5 +46,8 @@ export type DataLayer = {
   announcements: AnnouncementRepository;
   series: SeriesRepository;
   lessons: LessonRepository;
+  reports: ReportRepository;
+  serviceReports: ServiceReportRepository;
+  overallReports: OverallReportRepository;
   workerAttendance: WorkerAttendanceRepository;
 };

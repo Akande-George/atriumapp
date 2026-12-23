@@ -24,6 +24,8 @@ export const test = base.extend<{ expectedErrors: RegExp[]; watchErrors: void }>
 });
 
 export async function signIn(page: Page, campus: string, role: string | RegExp) {
+  // Someone already signed in is sent away from the login page.
+  await page.context().clearCookies();
   await page.goto("/login");
   await page.getByLabel("Campus").selectOption({ label: campus });
   await page.getByRole("button", { name: role }).first().click();

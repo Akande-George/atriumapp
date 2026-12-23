@@ -10,7 +10,8 @@
 - Phase 6, workers: done
 - Phase 7, birthdays and announcements: done
 - Phase 8, sermon series plan: done
-- Next: phase 9, dashboard and reports
+- Phase 9, dashboard, reports, campus and overall service reports: done
+- Next: phase 10, final check
 
 ## Decisions
 
@@ -43,6 +44,12 @@
 - **Lessons:** `lessons` holds the words and the first date. `campus_lessons` holds each campus's own date, teacher and status, and is created only when a campus changes something. Sharing a campus's series sets `campusId` to null, and that campus keeps its plan.
 - **Lesson files** are checked by their first bytes and their name, are always downloaded and never shown in the page, and can be 4 MB. A duplicated series uses the same stored files, which are deleted when the last lesson lets go of them.
 - **Announcement pictures** follow the same rules as the words. A colleague sees a worker's birthday but not their age.
+- **Service reports:** `service_reports` has one row per version. A draft shows live numbers. Submitting saves the numbers and words as a fixed copy in the row. `overall_reports` works the same way, with a copy of every included campus report inside it.
+- **No children's details in reports:** the saved numbers hold no names or ids. The app also refuses remarks that hold a phone number or a child's full name. It cannot spot a first name alone or a care note, so the reminder beside the boxes still matters.
+- **PDF fonts** are complete files in `assets/fonts` (open licence, kept beside them). `fonts.ts` works around a fault in `@react-pdf/renderer` 4.9.2 that put Yoruba tone marks beside their letters. In large headings (Anton SC) a mark on a capital letter still sits too low.
+- **PDF footer** is placed from the top of the page and before the content. Any other way, it showed on the last page only.
+- **Dates** outside 1900 to 2099 are refused everywhere, so moving lessons cannot make a date the app cannot read.
+- **Browser tests** need the computer awake. With the lid closed, tests time out for no real reason.
 
 ## Assumptions
 
@@ -90,7 +97,14 @@
 - A coordinator can edit a series only when every class in it is in their blocks. They can set dates, teachers and taught status for any lesson they can see.
 - A lesson cannot be marked taught before its day, and a taught lesson must be set back to planned before it is moved.
 - Moving a lesson for one class shifts only that class's later lessons.
-- PDFs are built with a PDF library on the server, so the text is selectable.
+- PDFs are built with a PDF library on the server, so the text is selectable. Only submitted reports have a PDF.
+- Reports count closed services only. Someone marked excused is not counted as absent.
+- A coordinator sees only their own blocks under "Reports". In a service report they see the whole campus's numbers, because the report is about the whole campus.
+- The overall report lists every active campus, also those not set up. A campus with some services submitted is included, and the missing ones are named as not counted.
+- "Change from previous period" compares with the same number of days just before, and says how many campuses that covered.
+- Different children in an overall report are counted from the attendance when the report is made, for submitted services only.
+- Report file names end in `-v2` and so on for a revised version, and include the service name when a campus had two services that day. An overall report for dates that are not a full week has both dates in its name.
+- The all-campuses home page shows closed services in the last 7 days, whether or not a report was submitted.
 
 ## How to test by hand
 
@@ -117,6 +131,9 @@
 21. As church admin on "All campuses", publish one for two campuses
 22. Open "Lessons", try the list and calendar, open a lesson, add a file and move it with the later ones
 23. As church admin on "All campuses", make a series. Then sign in at another campus and set a teacher
+24. Open "Reports", choose a class and dates, then "Export CSV" and "Print"
+25. As Manchester campus admin, open "Reports" and the newest service's report. Write remarks, submit it, download the PDF, then choose "Correct this report"
+26. As church admin on "All campuses", open "Reports", then "Overall report". Start it for last week, finish it and choose "Share"
 
 ## Open points
 

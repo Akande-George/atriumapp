@@ -30,7 +30,7 @@ for (const width of [360, 768, 1280]) {
 }
 
 const MENUS: Record<string, string[]> = {
-  Coordinator: ["Home", "Services", "Sign-in", "Children", "Workers", "Lessons", "Birthdays", "Announcements"],
+  Coordinator: ["Home", "Services", "Sign-in", "Children", "Workers", "Lessons", "Birthdays", "Announcements", "Reports"],
   Teacher: ["Home", "Services", "Children", "My attendance", "Lessons", "Birthdays"],
   Desk: ["Home", "Sign-in", "Children", "Birthdays"],
 };
@@ -38,7 +38,7 @@ const MENUS: Record<string, string[]> = {
 test("each role lands in the right place and sees only its own menu", async ({ page }) => {
   await signIn(page, "Ilorin", "Campus admin");
   const menu = page.getByRole("navigation", { name: "Main" });
-  await expect(menu.getByRole("link")).toHaveText(["Home", "Services", "Sign-in", "Children", "Workers", "Lessons", "Birthdays", "Announcements", "Staff", "Blocks", "Settings"]);
+  await expect(menu.getByRole("link")).toHaveText(["Home", "Services", "Sign-in", "Children", "Workers", "Lessons", "Birthdays", "Announcements", "Reports", "Staff", "Blocks", "Settings"]);
   await expect(page.getByText("Demo data").filter({ visible: true })).toBeVisible();
   await expect(page.getByLabel("Campus", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Sign out" }).click();

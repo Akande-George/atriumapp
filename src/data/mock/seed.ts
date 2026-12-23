@@ -4,6 +4,7 @@ import type { ClassGroup } from "@/lib/class-groups";
 import { hashPin } from "@/lib/pin";
 import { STARTING_LAYOUTS, type StartingLayout } from "@/lib/starting-layouts";
 import type { Announcement, Block, Campus, Child, Id, IsoDate, Role, SchoolClass, Series, StaffProfile } from "@/types";
+import { reportNumbers } from "./service-reports";
 import { Transaction } from "./store";
 import { emptyRows, type Rows } from "./tables";
 
@@ -468,5 +469,26 @@ export function buildSeed(now: Date = new Date()): Rows {
       { topic: "Leading a prayer group", passage: "Acts 12:5-17", weeks: 1, classId: oldest },
     ],
   });
+  // The week before last, every campus submitted. Last week, Manchester did not.
+  const lastSunday = addDays(sunday, -7);
+  for (const service of tx.rows.services.filter((item) => item.date >= addDays(lastSunday, -7))) {
+    const campus = tx.rows.campuses.find((item) => item.id === service.campusId)!;
+    if (service.date === lastSunday && campus.name === "Manchester") continue;
+    const place = campus.name.split(" ")[0];
+    tx.insert("service_reports", {
+      campusId: campus.id,
+      serviceId: service.id,
+      version: 1,
+      status: "submitted",
+      preparedByName: `${place} Coordinator 1`,
+      submittedByName: `${place} Campus Admin`,
+      submittedAt: `${service.date}T15:00:00.000Z`,
+      highlights: "The children acted out the story and joined in the songs.",
+      challenges: "The sound system stopped during worship.",
+      needs: "More crayons and paper.",
+      remarks: null,
+      numbers: reportNumbers(tx.rows, service),
+    });
+  }
   return tx.rows;
 }

@@ -157,6 +157,16 @@ describe("lessons", () => {
   });
 });
 
+describe("dates that are too far away", () => {
+  it("are refused, and nothing is changed", async () => {
+    const admin = t.actor("campus_admin");
+    const { seriesId, ids } = await plan(admin);
+    await expect(t.data.lessons.move(admin, ids[0], "2099-12-20", true)).rejects.toMatchObject(invalid);
+    await expect(t.data.series.duplicate(admin, seriesId, { title: "Far", startDate: "2099-12-20" })).rejects.toMatchObject(invalid);
+    expect(await dates(admin, seriesId)).toEqual(["03-07", "03-14", "03-21", "03-28"]);
+  });
+});
+
 describe("a duplicate", () => {
   it("copies lessons and files with new dates, and nothing taught", async () => {
     const admin = t.actor("campus_admin");
@@ -197,6 +207,10 @@ describe("lesson files", () => {
     const { ids } = await plan(admin);
     const web = new TextEncoder().encode("<script>alert(1)</script>");
     await expect(t.data.files.addLessonFile(admin, ids[0], "notes.pdf", web)).rejects.toMatchObject(invalid);
+    // A picture must not be handed out later under another kind of name.
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
+    await expect(t.data.files.addLessonFile(admin, ids[0], "picture.html", png)).rejects.toMatchObject(invalid);
+    await expect(t.data.files.addLessonFile(admin, ids[0], "picture.png", png)).resolves.toBeUndefined();
     const large = new Uint8Array(4_000_001);
     large.set(PDF);
     await expect(t.data.files.addLessonFile(admin, ids[0], "notes.pdf", large)).rejects.toMatchObject(invalid);
