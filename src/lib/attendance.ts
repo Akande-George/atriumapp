@@ -1,4 +1,4 @@
-import type { ChildAttendanceStatus, Gender, Id } from "@/types";
+import type { ChildAttendanceStatus, Gender, Id, WorkerAttendanceStatus } from "@/types";
 
 /** What counting needs to know. It holds nothing that says who a child is. */
 export type CountedChild = {
@@ -46,4 +46,18 @@ export function absencesInARow(newestFirst: ChildAttendanceStatus[]): number {
   const counted = newestFirst.filter((status) => status !== "excused");
   const end = counted.findIndex((status) => status !== "absent");
   return end === -1 ? counted.length : end;
+}
+
+/** Late counts as served. Present and late are also given on their own. */
+export function countWorkers(statuses: (WorkerAttendanceStatus | null)[]) {
+  const count = (status: WorkerAttendanceStatus | null) => statuses.filter((item) => item === status).length;
+  const present = count("present");
+  const late = count("late");
+  return { served: present + late, present, late, absent: count("absent"), excused: count("excused"), notMarked: count(null) };
+}
+
+/** Served services out of all those not excused. Null when there is nothing to work from. */
+export function workerPercentage(statuses: WorkerAttendanceStatus[]): number | null {
+  const { served, absent } = countWorkers(statuses);
+  return served + absent === 0 ? null : Math.round((served / (served + absent)) * 100);
 }

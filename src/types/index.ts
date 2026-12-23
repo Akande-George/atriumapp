@@ -99,7 +99,7 @@ export type AuthorisedPickup = RecordBase & {
   photoFileId: Id | null;
 };
 
-export type FilePurpose = "child_photo" | "pickup_photo";
+export type FilePurpose = "child_photo" | "pickup_photo" | "worker_photo";
 /** What we know about an upload. The bytes are kept in file storage. */
 export type StoredFile = RecordBase & {
   /** Null only for files above campus level. */

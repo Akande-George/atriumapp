@@ -17,7 +17,7 @@ export async function findChildrenAction(input: z.input<typeof familyLoginSchema
   });
 }
 
-export async function kioskSignInAction(input: z.input<typeof kioskSignInSchema>): Promise<ActionResult<{ code: string }>> {
+export async function kioskSignInAction(input: z.input<typeof kioskSignInSchema>): Promise<ActionResult<{ code: string | null }>> {
   return runAction({
     permission: "kiosk.use",
     schema: kioskSignInSchema,
@@ -49,7 +49,7 @@ export async function signInOptionsAction(
   });
 }
 
-export async function deskSignInAction(input: z.input<typeof deskSignInSchema>): Promise<ActionResult<{ code: string }>> {
+export async function deskSignInAction(input: z.input<typeof deskSignInSchema>): Promise<ActionResult<{ code: string | null }>> {
   return runAction({
     permission: "signin.assist",
     schema: deskSignInSchema,

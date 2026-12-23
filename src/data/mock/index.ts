@@ -18,6 +18,7 @@ import { buildSeed } from "./seed";
 import { createServiceRepository } from "./services";
 import { createLocalStorage } from "./storage";
 import { MockStore } from "./store";
+import { createWorkerAttendanceRepository, createWorkerRepository } from "./workers";
 
 const globalStore = globalThis as typeof globalThis & { atriumStore?: MockStore };
 
@@ -49,5 +50,7 @@ export function createMockData(
     pickups: createPickupRepository(store),
     kiosk: createKioskRepository(store),
     signIns: createSignInRepository(store),
+    workers: createWorkerRepository(store),
+    workerAttendance: createWorkerAttendanceRepository(store),
   };
 }

@@ -7,7 +7,7 @@ import { Spinner } from "@/components/ui/spinner";
 export type SaveState = "idle" | "saving" | "saved" | "failed";
 
 type AttendanceToggleProps = {
-  childName: string;
+  personName: string;
   present: boolean;
   saveState: SaveState;
   disabled?: boolean;
@@ -17,7 +17,7 @@ type AttendanceToggleProps = {
 };
 
 export function AttendanceToggle({
-  childName,
+  personName,
   present,
   saveState,
   disabled,
@@ -31,7 +31,7 @@ export function AttendanceToggle({
         {saveState === "saving" ? "Saving" : saveState === "saved" ? "Saved" : null}
       </span>
       {saveState === "failed" ? (
-        <Button variant="destructive" onClick={onRetry} aria-label={`Not saved. Try again for ${childName}`}>
+        <Button variant="destructive" onClick={onRetry} aria-label={`Not saved. Try again for ${personName}`}>
           <RotateCcwIcon aria-hidden />
           Try again
         </Button>
@@ -40,13 +40,13 @@ export function AttendanceToggle({
           variant="secondary"
           disabled={disabled}
           onClick={onUndo}
-          aria-label={`${childName} is present. Undo`}
+          aria-label={`${personName} is present. Undo`}
         >
           {saveState === "saving" ? <Spinner aria-hidden /> : <CheckIcon aria-hidden className="text-success" />}
           Undo
         </Button>
       ) : (
-        <Button disabled={disabled} onClick={onMarkPresent} aria-label={`Mark ${childName} present`}>
+        <Button disabled={disabled} onClick={onMarkPresent} aria-label={`Mark ${personName} present`}>
           Present
         </Button>
       )}

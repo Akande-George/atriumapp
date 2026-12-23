@@ -35,6 +35,7 @@ export const PERMISSIONS = {
   "lessons.view": [...LEADERS, "teacher"],
   "children.view": [...LEADERS, "teacher", "desk"],
   "staffArea.view": [...LEADERS, "teacher", "desk"],
+  "attendance.own": ["teacher"],
   "kiosk.use": ["kiosk"],
 } satisfies Record<string, Role[]>;
 

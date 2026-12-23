@@ -45,6 +45,11 @@ export default async function ServicePage({ params }: PageProps<"/services/[id]"
               <Link href={`/services/${id}/pickup`}>Pickup</Link>
             </Button>
           ) : null}
+          {can(actor, "workers.manage") ? (
+            <Button asChild variant="outline">
+              <Link href={`/services/${id}/workers`}>Worker attendance</Link>
+            </Button>
+          ) : null}
           <Button asChild variant="outline">
             <Link href={`/services/${id}/print`}>Printable register</Link>
           </Button>

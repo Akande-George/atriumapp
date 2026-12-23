@@ -1,4 +1,4 @@
-import type { ChildAttendanceStatus, ChildStatus, Gender, Role, StaffStatus } from "@/types";
+import type { ChildAttendanceStatus, ChildStatus, Gender, Role, StaffStatus, WorkerAttendanceStatus } from "@/types";
 
 export const ROLE_LABELS: Record<Role, string> = {
   church_admin: "Church admin",
@@ -20,3 +20,13 @@ export const CHILD_STATUS_LABELS: Record<ChildStatus, string> = { active: "Activ
 export const GENDER_LABELS: Record<Gender, string> = { female: "Girl", male: "Boy" };
 
 export const ATTENDANCE_LABELS: Record<ChildAttendanceStatus, string> = { present: "Present", absent: "Absent", excused: "Excused" };
+
+export const WORKER_ATTENDANCE_LABELS: Record<WorkerAttendanceStatus, string> = {
+  present: "Present",
+  late: "Late",
+  absent: "Absent",
+  excused: "Excused",
+};
+
+/** Always shown beside the words above, so colour is never the only sign. */
+export const ATTENDANCE_TONES = { present: "success", late: "warning", absent: "danger", excused: "info" } as const;

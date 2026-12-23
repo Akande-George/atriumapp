@@ -2,6 +2,21 @@ import type { ClockTime, IsoDate } from "@/types";
 
 const DAY_MS = 86_400_000;
 
+export const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
 function parts(date: IsoDate): [number, number, number] {
   const [year, month, day] = date.split("-").map(Number);
   return [year, month, day];

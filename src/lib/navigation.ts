@@ -1,7 +1,7 @@
 import { can, type Permission } from "@/lib/permissions";
 import type { Actor } from "@/types";
 
-export type NavIcon = "home" | "services" | "signIn" | "children" | "staff" | "blocks" | "settings" | "campuses" | "classes";
+export type NavIcon = "home" | "services" | "signIn" | "children" | "workers" | "mine" | "staff" | "blocks" | "settings" | "campuses" | "classes";
 export type NavItem = { href: string; label: string; icon: NavIcon };
 
 /** In order of use. The first four sit on the phone's bottom bar. */
@@ -10,6 +10,8 @@ const ITEMS: (NavItem & { permission: Permission })[] = [
   { href: "/services", label: "Services", icon: "services", permission: "services.view" },
   { href: "/sign-in", label: "Sign-in", icon: "signIn", permission: "signin.assist" },
   { href: "/children", label: "Children", icon: "children", permission: "children.view" },
+  { href: "/workers", label: "Workers", icon: "workers", permission: "workers.manage" },
+  { href: "/my-attendance", label: "My attendance", icon: "mine", permission: "attendance.own" },
   { href: "/staff", label: "Staff", icon: "staff", permission: "staff.manage" },
   { href: "/setup", label: "Blocks", icon: "blocks", permission: "setup.manage" },
   { href: "/settings", label: "Settings", icon: "settings", permission: "setup.manage" },

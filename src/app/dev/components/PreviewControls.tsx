@@ -26,7 +26,7 @@ export function PreviewControls() {
           hasCareAlert
           action={
             <AttendanceToggle
-              childName="Testname Sample"
+              personName="Testname Sample"
               present={present}
               saveState={present ? "saved" : "idle"}
               onMarkPresent={() => setPresent(true)}
@@ -43,7 +43,7 @@ export function PreviewControls() {
           classGroup="young-disciples"
           action={
             <AttendanceToggle
-              childName="Example Placeholder"
+              personName="Example Placeholder"
               present
               saveState={failed ? "failed" : "saved"}
               onMarkPresent={() => undefined}

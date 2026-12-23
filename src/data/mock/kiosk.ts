@@ -16,8 +16,11 @@ import type { Rows } from "./tables";
 const PIN_TRIES = 5;
 const LOCK_MINUTES = 10;
 const DEVICE_WINDOW_MINUTES = 5;
-const LOOKUPS_PER_DEVICE = 30;
+/** Finding a family and then signing in uses two, so this is 30 families. */
+const LOGINS_PER_DEVICE = 60;
 const WRONG_CODES_PER_DEVICE = 10;
+/** Also counted for the whole campus, so starting a new kiosk session does not start the count again. */
+const WRONG_CODES_PER_CAMPUS = 40;
 /** A lost reply can be asked for again within this time. After that, a code cannot be shown a second time. */
 const REPEAT_WINDOW_MS = 2 * 60_000;
 
@@ -67,13 +70,14 @@ function newCode(rows: Rows, service: Service): string {
 }
 
 /** One code covers the whole family for a service, including a child a teacher marked by hand. */
-function signInFamily(tx: Transaction, service: Service, familyId: Id, children: Child[], source: AttendanceSource): { code: string } {
+function signInFamily(tx: Transaction, service: Service, familyId: Id, children: Child[], source: AttendanceSource): { code: string | null } {
   const { rows } = tx;
   const states = children.map((child) => stateOf(rows, service.id, child.id));
   if (states.includes("collected")) throw new AppError("conflict", "A child you chose has already been collected from this service.");
   const code = rows.pickup_codes.find((item) => item.serviceId === service.id && item.familyId === familyId);
   const isOpen = code?.status === "open";
-  if (isOpen && states.every((state) => state === "signed_in") && tx.now.getTime() - Date.parse(code.updatedAt) > REPEAT_WINDOW_MS) {
+  const alreadyShown = isOpen && tx.now.getTime() - Date.parse(code.updatedAt) > REPEAT_WINDOW_MS;
+  if (alreadyShown && states.every((state) => state === "signed_in")) {
     throw new AppError("conflict", "These children are already signed in. If you have lost your code, ask a coordinator.");
   }
 
@@ -88,7 +92,7 @@ function signInFamily(tx: Transaction, service: Service, familyId: Id, children:
       tx.update("check_ins", checkIn.id, { pickupCodeId: current.id });
     }
   }
-  return { code: current.code };
+  return { code: alreadyShown ? null : current.code };
 }
 
 function chosenFrom(children: Child[], childIds: Id[]): Child[] {
@@ -100,8 +104,9 @@ function chosenFrom(children: Child[], childIds: Id[]): Child[] {
 /**
  * Returns the problem instead of throwing it. A throw would undo the change, and the count of wrong tries with it.
  */
-function checkLogin(tx: Transaction, campusId: Id, { phone: typed, pin }: FamilyLogin): Family | AppError {
+function checkLogin(tx: Transaction, actor: Actor, campusId: Id, { phone: typed, pin }: FamilyLogin): Family | AppError {
   const { rows } = tx;
+  if (addTry(tx, `login:${actor.deviceId}`, DEVICE_WINDOW_MINUTES) > LOGINS_PER_DEVICE) return deviceLimit();
   const now = tx.now.toISOString();
   const phone = normalisePhone(typed, campusRow(rows, campusId).phoneCountryCode);
   const families = rows.families.filter(
@@ -156,8 +161,7 @@ export function createKioskRepository(store: MockStore): KioskRepository {
     findChildren: async (actor, serviceId, login) =>
       attempt(actor, (tx, campusId) => {
         const service = serviceForSignIn(tx, actor, serviceId);
-        if (addTry(tx, `lookup:${actor.deviceId}`, DEVICE_WINDOW_MINUTES) > LOOKUPS_PER_DEVICE) return deviceLimit();
-        const family = checkLogin(tx, campusId, login);
+        const family = checkLogin(tx, actor, campusId, login);
         if (family instanceof AppError) return family;
         return activeChildren(tx.rows, family.id).map((child): KioskChild => ({
           id: child.id,
@@ -170,7 +174,7 @@ export function createKioskRepository(store: MockStore): KioskRepository {
     signIn: async (actor, serviceId, login, childIds) =>
       attempt(actor, (tx, campusId) => {
         const service = serviceForSignIn(tx, actor, serviceId);
-        const family = checkLogin(tx, campusId, login);
+        const family = checkLogin(tx, actor, campusId, login);
         if (family instanceof AppError) return family;
         return signInFamily(tx, service, family.id, chosenFrom(activeChildren(tx.rows, family.id), childIds), "kiosk");
       }),
@@ -179,10 +183,14 @@ export function createKioskRepository(store: MockStore): KioskRepository {
       attempt(actor, (tx, campusId) => {
         const { rows } = tx;
         const key = `code:${actor.deviceId}`;
-        if (triesUsed(rows, key, tx.now) >= WRONG_CODES_PER_DEVICE) return deviceLimit();
+        const campusKey = `code:${campusId}`;
+        if (triesUsed(rows, key, tx.now) >= WRONG_CODES_PER_DEVICE || triesUsed(rows, campusKey, tx.now) >= WRONG_CODES_PER_CAMPUS) {
+          return deviceLimit();
+        }
         const found = rows.pickup_codes.find((item) => item.campusId === campusId && item.code === code && item.status === "open");
         if (!found) {
           addTry(tx, key, DEVICE_WINDOW_MINUTES);
+          addTry(tx, campusKey, DEVICE_WINDOW_MINUTES);
           return new AppError("invalid", "That code is not right. Check it, or ask someone at the desk.");
         }
         const waiting = rows.check_ins.filter((item) => item.pickupCodeId === found.id && !item.signedOutAt);

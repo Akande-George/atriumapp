@@ -1,14 +1,14 @@
-import { StatusDot, type StatusTone } from "@/components/atoms/StatusDot";
+import { StatusDot } from "@/components/atoms/StatusDot";
 import { formatDate } from "@/lib/dates";
-import { ATTENDANCE_LABELS } from "@/lib/labels";
-import type { ChildAttendanceStatus } from "@/types";
+import { ATTENDANCE_TONES, WORKER_ATTENDANCE_LABELS } from "@/lib/labels";
+import type { WorkerAttendanceStatus } from "@/types";
 
 type AttendanceHistoryProps = {
   percentage: number | null;
-  entries: { serviceId: string; date: string; serviceName: string; className: string; status: ChildAttendanceStatus }[];
+  /** Children use the same statuses, without late. */
+  entries: { serviceId: string; date: string; detail: string; status: WorkerAttendanceStatus }[];
 };
 
-const TONES: Record<ChildAttendanceStatus, StatusTone> = { present: "success", absent: "danger", excused: "info" };
 const SHOWN = 12;
 
 export function AttendanceHistory({ percentage, entries }: AttendanceHistoryProps) {
@@ -26,11 +26,9 @@ export function AttendanceHistory({ percentage, entries }: AttendanceHistoryProp
           <li key={entry.serviceId} className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 px-4 py-2">
             <span>
               <span className="block">{formatDate(entry.date)}</span>
-              <span className="block text-sm text-muted-foreground">
-                {entry.serviceName}, {entry.className}
-              </span>
+              <span className="block text-sm text-muted-foreground">{entry.detail}</span>
             </span>
-            <StatusDot tone={TONES[entry.status]} label={ATTENDANCE_LABELS[entry.status]} />
+            <StatusDot tone={ATTENDANCE_TONES[entry.status]} label={WORKER_ATTENDANCE_LABELS[entry.status]} />
           </li>
         ))}
       </ol>

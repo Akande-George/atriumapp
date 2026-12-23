@@ -13,7 +13,7 @@ function PinHarness() {
 }
 
 const toggleProps = {
-  childName: "Testname Sample",
+  personName: "Testname Sample",
   onMarkPresent: vi.fn(),
   onUndo: vi.fn(),
   onRetry: vi.fn(),

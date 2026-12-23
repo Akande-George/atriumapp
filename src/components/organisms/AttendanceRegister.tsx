@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { StatusDot, type StatusTone } from "@/components/atoms/StatusDot";
+import { StatusDot } from "@/components/atoms/StatusDot";
 import { AttendanceMenu } from "@/components/molecules/AttendanceMenu";
 import { AttendanceToggle } from "@/components/molecules/AttendanceToggle";
 import { ChildRow } from "@/components/molecules/ChildRow";
@@ -11,14 +11,14 @@ import { PageSection } from "@/components/molecules/PageSection";
 import { SearchField } from "@/components/molecules/SearchField";
 import { SelectField } from "@/components/molecules/SelectField";
 import { AttendanceCounts } from "@/components/organisms/AttendanceCounts";
-import { CorrectionForm, type Correction } from "@/components/organisms/CorrectionForm";
+import { CorrectionForm } from "@/components/organisms/CorrectionForm";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useRegister } from "@/hooks/use-register";
 import type { ServerAction } from "@/lib/action-result";
 import type { CountedChild } from "@/lib/attendance";
 import type { ClassGroup } from "@/lib/class-groups";
-import { ATTENDANCE_LABELS } from "@/lib/labels";
+import { ATTENDANCE_LABELS, ATTENDANCE_TONES } from "@/lib/labels";
 import type { ChildAttendanceStatus } from "@/types";
 
 export type RegisterEntry = CountedChild & {
@@ -39,6 +39,7 @@ export type RegisterData = {
   classes: { id: string; name: string; group: ClassGroup; blockId: string }[];
   blocks: { id: string; name: string }[];
 };
+type Correction = { serviceId: string; childId: string; status: ChildAttendanceStatus; reason: string };
 type AttendanceRegisterProps = {
   serviceId: string;
   isOpen: boolean;
@@ -49,10 +50,20 @@ type AttendanceRegisterProps = {
   correct?: ServerAction<Correction>;
 };
 
-const TONES: Record<ChildAttendanceStatus, StatusTone> = { present: "success", absent: "danger", excused: "info" };
+const MENU = [
+  { value: "absent", label: "Mark absent" },
+  { value: "excused", label: "Mark excused" },
+] as const;
 
 export function AttendanceRegister({ serviceId, isOpen, register: initial, mark, load, correct }: AttendanceRegisterProps) {
-  const { register, rows, taps, unsaved, send } = useRegister({ serviceId, initial, live: isOpen, mark, load });
+  const { register, rows, taps, unsaved, send } = useRegister<RegisterData, ChildAttendanceStatus | null>({
+    initial,
+    live: isOpen,
+    idOf: (row) => row.childId,
+    apply: (row, status) => ({ ...row, status, signIn: status === "present" ? (row.signIn ?? "in") : null }),
+    mark: (childId, status) => mark({ serviceId, childId, status }),
+    load: () => load({ id: serviceId }),
+  });
   const [search, setSearch] = useState("");
   const [classId, setClassId] = useState("");
   const [show, setShow] = useState("");
@@ -132,7 +143,7 @@ export function AttendanceRegister({ serviceId, isOpen, register: initial, mark,
                       <>
                         {row.isFirstTimer && row.status !== "absent" ? <StatusDot tone="info" label="First time" className="text-xs" /> : null}
                         {row.status && !(isOpen && row.status === "present") ? (
-                          <StatusDot tone={TONES[row.status]} label={ATTENDANCE_LABELS[row.status]} className="text-xs" />
+                          <StatusDot tone={ATTENDANCE_TONES[row.status]} label={ATTENDANCE_LABELS[row.status]} className="text-xs" />
                         ) : null}
                         {isOpen && collected ? <StatusDot tone="neutral" label="Collected" className="text-xs" /> : null}
                         {tap?.state === "failed" ? <span className="basis-full text-xs text-destructive">{tap.message}</span> : null}
@@ -142,7 +153,7 @@ export function AttendanceRegister({ serviceId, isOpen, register: initial, mark,
                       isOpen ? (
                         <div className="flex shrink-0 items-center">
                           <AttendanceToggle
-                            childName={row.name}
+                            personName={row.name}
                             present={row.status === "present"}
                             saveState={tap?.state ?? "idle"}
                             disabled={collected || tap?.state === "saving"}
@@ -151,8 +162,9 @@ export function AttendanceRegister({ serviceId, isOpen, register: initial, mark,
                             onRetry={() => void send(row.childId, row.status)}
                           />
                           <AttendanceMenu
-                            childName={row.name}
+                            personName={row.name}
                             status={row.status}
+                            options={MENU}
                             disabled={collected || tap?.state === "saving"}
                             onChange={(status) => void send(row.childId, status)}
                           />
@@ -190,10 +202,11 @@ export function AttendanceRegister({ serviceId, isOpen, register: initial, mark,
         >
           {correcting ? (
             <CorrectionForm
-              serviceId={serviceId}
-              childId={correcting.childId}
+              labels={ATTENDANCE_LABELS}
               current={correcting.status}
-              correct={correct}
+              correct={({ status, reason }) =>
+                correct({ serviceId, childId: correcting.childId, status: status as ChildAttendanceStatus, reason })
+              }
               onSaved={() => setCorrecting(null)}
             />
           ) : null}

@@ -6,6 +6,7 @@ import { campusRow, coversClass, isInCampus, todayAt } from "./access";
 import { markRestAbsent } from "./attendance";
 import type { MockStore } from "./store";
 import type { Rows } from "./tables";
+import { markRestOfWorkersAbsent } from "./workers";
 
 export function findService(rows: Rows, actor: Actor, id: Id): Service {
   const service = rows.services.find((item) => item.id === id);
@@ -86,6 +87,7 @@ export function createServiceRepository(store: MockStore): ServiceRepository {
           throw new AppError("conflict", `${who} still signed in. Record each pickup before closing.`);
         }
         markRestAbsent(tx, service);
+        markRestOfWorkersAbsent(tx, service);
         for (const code of tx.rows.pickup_codes.filter((item) => item.serviceId === id && item.status === "open")) {
           tx.update("pickup_codes", code.id, { status: "closed" });
         }

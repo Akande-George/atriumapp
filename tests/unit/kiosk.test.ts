@@ -34,7 +34,7 @@ describe("what the kiosk can see", () => {
     const [service] = await t.data.kiosk.openServices(kiosk);
     expect(Object.keys(service).sort()).toEqual(["canSignIn", "id", "name", "startTime"]);
     const { code } = await signInAll();
-    expect(Object.keys(await t.data.kiosk.requestPickup(kiosk, code))).toEqual(["firstNames"]);
+    expect(Object.keys(await t.data.kiosk.requestPickup(kiosk, code!))).toEqual(["firstNames"]);
   });
 
   it("is refused everywhere else in the app", async () => {
@@ -108,7 +108,9 @@ describe("the family PIN", () => {
 
 describe("limits for each device", () => {
   it("stops too many phone lookups, without stopping another kiosk", async () => {
-    for (let index = 0; index < 30; index++) await familyChildren();
+    const [child] = await familyChildren();
+    for (let index = 0; index < 59; index++) await familyChildren();
+    await expect(t.data.kiosk.signIn(kiosk, serviceId, login, [child.id])).rejects.toMatchObject({ code: "rate_limited" });
     await expect(familyChildren()).rejects.toMatchObject({ code: "rate_limited" });
     await expect(t.data.kiosk.findChildren({ ...kiosk, deviceId: "another" }, serviceId, login)).resolves.toBeTruthy();
     inMinutes(6);
@@ -119,8 +121,17 @@ describe("limits for each device", () => {
     const { code } = await signInAll();
     const guess = code === "0000" ? "0001" : "0000";
     for (let index = 0; index < 10; index++) await t.data.kiosk.requestPickup(kiosk, guess).catch(() => undefined);
-    await expect(t.data.kiosk.requestPickup(kiosk, code)).rejects.toMatchObject({ code: "rate_limited" });
+    await expect(t.data.kiosk.requestPickup(kiosk, code!)).rejects.toMatchObject({ code: "rate_limited" });
   });
+});
+
+it("counts wrong codes for the whole campus, so a new kiosk session does not help", async () => {
+  const code = (await signInAll()).code!;
+  const guess = code === "0000" ? "0001" : "0000";
+  for (let index = 0; index < 40; index++) {
+    await t.data.kiosk.requestPickup({ ...kiosk, deviceId: `session-${index}` }, guess).catch(() => undefined);
+  }
+  await expect(t.data.kiosk.requestPickup({ ...kiosk, deviceId: "fresh" }, code)).rejects.toMatchObject({ code: "rate_limited" });
 });
 
 describe("signing in", () => {
@@ -153,7 +164,9 @@ describe("signing in", () => {
     const [first, later] = await familyChildren();
     const { code } = await t.data.kiosk.signIn(kiosk, serviceId, login, [first.id]);
     inMinutes(5);
-    expect(await t.data.kiosk.signIn(kiosk, serviceId, login, [later.id])).toEqual({ code });
+    // The code was shown once already, so it is not shown again.
+    expect(await t.data.kiosk.signIn(kiosk, serviceId, login, [later.id])).toEqual({ code: null });
+    expect((await t.data.kiosk.requestPickup(kiosk, code!)).firstNames).toHaveLength(2);
   });
 
   it("covers a child the teacher already marked by hand", async () => {
@@ -197,26 +210,26 @@ describe("collecting", () => {
     const [before] = await waiting();
     await expect(t.data.pickups.release(admin, before.checkInId, before.collectors[0].id)).rejects.toMatchObject(conflict);
 
-    const { firstNames } = await t.data.kiosk.requestPickup(kiosk, code);
+    const { firstNames } = await t.data.kiosk.requestPickup(kiosk, code!);
     expect(firstNames).toHaveLength(2);
     expect((await checkIns()).every((item) => item.signedOutAt === null)).toBe(true);
 
     const [first, last] = await waiting();
     await t.data.pickups.release(admin, first.checkInId, first.collectors[0].id);
-    expect((await t.data.kiosk.requestPickup(kiosk, code)).firstNames).toHaveLength(1);
+    expect((await t.data.kiosk.requestPickup(kiosk, code!)).firstNames).toHaveLength(1);
     await t.data.pickups.release(admin, last.checkInId, last.collectors[0].id);
-    await expect(t.data.kiosk.requestPickup(kiosk, code)).rejects.toMatchObject({ code: "invalid" });
+    await expect(t.data.kiosk.requestPickup(kiosk, code!)).rejects.toMatchObject({ code: "invalid" });
     expect((await checkIns()).every((item) => item.releaseMethod === "code" && item.releasedByStaffId === admin.staffId)).toBe(true);
   });
 
   it("does not accept a code from another campus", async () => {
     const { code } = await signInAll();
-    await expect(t.data.kiosk.requestPickup(t.actor("kiosk", "Lagos"), code)).rejects.toMatchObject({ code: "invalid" });
+    await expect(t.data.kiosk.requestPickup(t.actor("kiosk", "Lagos"), code!)).rejects.toMatchObject({ code: "invalid" });
   });
 
   it("does not let a collected child be signed in again", async () => {
     const { children, code } = await signInAll();
-    await t.data.kiosk.requestPickup(kiosk, code);
+    await t.data.kiosk.requestPickup(kiosk, code!);
     for (const child of await waiting()) await t.data.pickups.release(t.actor("campus_admin"), child.checkInId, child.collectors[0].id);
     await expect(t.data.kiosk.signIn(kiosk, serviceId, login, [children[0].id])).rejects.toMatchObject(conflict);
   });
@@ -236,7 +249,7 @@ describe("ways around the code or the warning", () => {
 
     await expect(t.data.attendance.mark(teacher, serviceId, child.id, null)).rejects.toMatchObject(conflict);
     await t.data.attendance.mark(t.actor("campus_admin"), serviceId, child.id, null);
-    await expect(t.data.kiosk.requestPickup(kiosk, code)).rejects.toMatchObject(conflict);
+    await expect(t.data.kiosk.requestPickup(kiosk, code!)).rejects.toMatchObject(conflict);
     await t.data.attendance.mark(teacher, serviceId, child.id, "present");
     const [item] = await t.data.pickups.listSignedIn(teacher, serviceId);
     expect(item.needsCode).toBe(true);

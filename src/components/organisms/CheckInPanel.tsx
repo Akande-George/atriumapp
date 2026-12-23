@@ -15,7 +15,7 @@ export type KioskChildOption = { id: string; firstName: string; className: strin
 type FamilyLogin = { serviceId: string; phone: string; pin: string };
 export type CheckInActions = {
   findChildren: ServerAction<FamilyLogin, KioskChildOption[]>;
-  signIn: ServerAction<FamilyLogin & { childIds: string[] }, { code: string }>;
+  signIn: ServerAction<FamilyLogin & { childIds: string[] }, { code: string | null }>;
 };
 type CheckInPanelProps = CheckInActions & { serviceId: string; onDone: () => void };
 
@@ -25,7 +25,7 @@ export function CheckInPanel({ serviceId, findChildren, signIn, onDone }: CheckI
   const [pin, setPin] = useState("");
   const [family, setFamily] = useState<KioskChildOption[] | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
-  const [code, setCode] = useState<string | null>(null);
+  const [signedIn, setSignedIn] = useState<{ code: string | null } | null>(null);
   const lookup = useAction(findChildren, {
     onSuccess: (found) => {
       setFamily(found);
@@ -33,10 +33,10 @@ export function CheckInPanel({ serviceId, findChildren, signIn, onDone }: CheckI
       setChosen(ready.length === 1 ? [ready[0].id] : []);
     },
   });
-  const confirm = useAction(signIn, { onSuccess: (result) => setCode(result.code) });
+  const confirm = useAction(signIn, { onSuccess: setSignedIn });
   useIdleReset(60, onDone, true);
 
-  if (code) return <CodeScreen code={code} onDone={onDone} />;
+  if (signedIn) return <CodeScreen code={signedIn.code} onDone={onDone} />;
   if (family) {
     const anyoneReady = family.some((child) => child.state === "ready");
     return (
@@ -87,12 +87,21 @@ export function CheckInPanel({ serviceId, findChildren, signIn, onDone }: CheckI
   );
 }
 
-function CodeScreen({ code, onDone }: { code: string; onDone: () => void }) {
+function CodeScreen({ code, onDone }: { code: string | null; onDone: () => void }) {
   useIdleReset(20, onDone, false);
   return (
     <div className="grid gap-6">
-      <PickupCode code={code} />
-      <p className="text-center text-xl">Write it down or take a photo. You need it to collect your children.</p>
+      {code ? (
+        <>
+          <PickupCode code={code} />
+          <p className="text-center text-xl">Write it down or take a photo. You need it to collect your children.</p>
+        </>
+      ) : (
+        <div role="status" className="grid gap-4 text-center">
+          <h1 className="font-display text-5xl leading-none">Signed in</h1>
+          <p className="text-xl">Use the pickup code you already have. It covers all your children today.</p>
+        </div>
+      )}
       <Button size="kiosk" onClick={onDone}>
         Done
       </Button>

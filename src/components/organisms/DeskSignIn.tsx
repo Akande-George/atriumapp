@@ -16,7 +16,7 @@ type DeskSignInProps = {
   countryCode: string;
   searchFamilies: ServerAction<{ query: string }, FamilyOption[]>;
   loadOptions: ServerAction<{ serviceId: string; familyId: string }, { hasPin: boolean; children: PickableChild[] }>;
-  signIn: ServerAction<{ serviceId: string; familyId: string; childIds: string[] }, { code: string }>;
+  signIn: ServerAction<{ serviceId: string; familyId: string; childIds: string[] }, { code: string | null }>;
 };
 
 /** For staff signing children in when a parent cannot use the kiosk. */
@@ -25,22 +25,28 @@ export function DeskSignIn({ services, countryCode, searchFamilies, loadOptions,
   const [family, setFamily] = useState<FamilyOption | null>(null);
   const [options, setOptions] = useState<{ hasPin: boolean; children: PickableChild[] } | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
-  const [code, setCode] = useState<string | null>(null);
+  const [signedIn, setSignedIn] = useState<{ code: string | null } | null>(null);
   const load = useAction(loadOptions, { onSuccess: setOptions });
-  const confirm = useAction(signIn, { onSuccess: (result) => setCode(result.code) });
+  const confirm = useAction(signIn, { onSuccess: setSignedIn });
 
   function reset() {
     setFamily(null);
     setOptions(null);
     setChosen([]);
-    setCode(null);
+    setSignedIn(null);
   }
 
-  if (code) {
+  if (signedIn) {
     return (
       <div className="grid max-w-xl gap-6">
-        <PickupCode code={code} />
-        <p>Give this code to the parent now. It cannot be shown again later.</p>
+        {signedIn.code ? (
+          <>
+            <PickupCode code={signedIn.code} />
+            <p>Give this code to the parent now. It cannot be shown again later.</p>
+          </>
+        ) : (
+          <p role="status">Signed in. The parent uses the pickup code they already have.</p>
+        )}
         <Button className="w-fit" onClick={reset}>
           Next family
         </Button>

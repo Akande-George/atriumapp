@@ -4,17 +4,20 @@ import { AppError, notFoundError } from "@/lib/errors";
 import { imageTypeOf } from "@/lib/image-type";
 import { assertCan } from "@/lib/permissions";
 import type { Actor, Id, StoredFile } from "@/types";
-import { canSeeChild, findChild, findFamily } from "./access";
+import { canSeeChild, findChild, findFamily, isInCampus } from "./access";
 import { audit } from "./audit";
 import { latestConsent } from "./children";
 import type { MockStore, Transaction } from "./store";
 import type { Rows } from "./tables";
+import { findWorker } from "./workers";
 
 /** Phones send photos of about 200 KB, because they are made smaller before upload. */
 export const MAX_PHOTO_BYTES = 900_000;
 
 function canOpen(rows: Rows, actor: Actor, file: StoredFile): boolean {
   if (actor.role === "kiosk") return false;
+  // Workers are colleagues, so all staff in the campus may see their photos.
+  if (file.purpose === "worker_photo") return isInCampus(actor, file);
   const familyIds = new Set(
     rows.authorised_pickups.filter((item) => item.photoFileId === file.id).map((item) => item.familyId),
   );
@@ -31,7 +34,7 @@ export function createFileRepository(store: MockStore, storage: FileStorage): Fi
     bytes: Uint8Array | null,
     apply: (tx: Transaction, fileId: Id | null) => { campusId: Id; entityId: Id; oldFileId: Id | null },
   ): Promise<void> {
-    assertCan(actor, "children.manage");
+    assertCan(actor, purpose === "worker_photo" ? "workers.manage" : "children.manage");
     const contentType = bytes && imageTypeOf(bytes);
     if (bytes && !contentType) throw new AppError("invalid", "Choose a JPEG, PNG or WebP photo.");
     if (bytes && bytes.length > MAX_PHOTO_BYTES) throw new AppError("invalid", "That photo is too large.");
@@ -45,11 +48,13 @@ export function createFileRepository(store: MockStore, storage: FileStorage): Fi
         const result = apply(tx, id);
         if (id) tx.update("stored_files", id, { campusId: result.campusId });
         if (result.oldFileId) tx.remove("stored_files", result.oldFileId);
-        audit(tx, actor, purpose === "child_photo" ? "child.updated" : "family.updated", {
-          campusId: result.campusId,
-          entityId: result.entityId,
-          detail: id ? "Photo added" : "Photo removed",
-        });
+        if (purpose !== "worker_photo") {
+          audit(tx, actor, purpose === "child_photo" ? "child.updated" : "family.updated", {
+            campusId: result.campusId,
+            entityId: result.entityId,
+            detail: id ? "Photo added" : "Photo removed",
+          });
+        }
         return result.oldFileId;
       });
       if (oldFileId) await storage.remove(oldFileId);
@@ -78,6 +83,14 @@ export function createFileRepository(store: MockStore, storage: FileStorage): Fi
         const oldFileId = child.photoFileId;
         tx.update("children", childId, { photoFileId });
         return { campusId: child.campusId, entityId: childId, oldFileId };
+      }),
+
+    setWorkerPhoto: (actor, workerId, bytes) =>
+      replace(actor, "worker_photo", bytes, (tx, photoFileId) => {
+        const worker = findWorker(tx.rows, actor, workerId);
+        const oldFileId = worker.photoFileId;
+        tx.update("workers", workerId, { photoFileId });
+        return { campusId: worker.campusId, entityId: workerId, oldFileId };
       }),
 
     setPickupPhoto: (actor, pickupId, bytes) =>

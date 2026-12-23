@@ -1,0 +1,42 @@
+import type { Metadata } from "next";
+import { StatusDot } from "@/components/atoms/StatusDot";
+import { WorkerRegister } from "@/components/organisms/WorkerRegister";
+import { DetailPageTemplate } from "@/components/templates/DetailPageTemplate";
+import { data } from "@/data";
+import { loadOrStop, requireCampusPage } from "@/features/session";
+import { correctWorkerAction, loadWorkerRegisterAction, markWorkerAction } from "@/features/workers/actions";
+import { formatDate } from "@/lib/dates";
+
+export const metadata: Metadata = { title: "Worker attendance" };
+
+export default async function ServiceWorkersPage({ params }: PageProps<"/services/[id]/workers">) {
+  const actor = await requireCampusPage("workers.manage");
+  const { id } = await params;
+  const { service, ...register } = await loadOrStop(data.workerAttendance.register(actor, id));
+  const isOpen = service.status === "open";
+  return (
+    <DetailPageTemplate
+      back={{ href: `/services/${id}`, label: service.name }}
+      title="Worker attendance"
+      summary={
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span>
+            {formatDate(service.date, "long")}, {service.startTime}
+          </span>
+          <StatusDot tone={isOpen ? "success" : "neutral"} label={isOpen ? "Open" : "Closed"} />
+        </p>
+      }
+    >
+      <WorkerRegister
+        // A correction changes what the server holds, so the list starts again from it.
+        key={`${service.status}-${isOpen ? "" : register.rows.map((row) => row.status?.[0]).join("")}`}
+        serviceId={id}
+        isOpen={isOpen}
+        register={register}
+        mark={markWorkerAction}
+        load={loadWorkerRegisterAction}
+        correct={correctWorkerAction}
+      />
+    </DetailPageTemplate>
+  );
+}

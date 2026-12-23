@@ -121,7 +121,10 @@ export default async function ChildPage({ params }: PageProps<"/children/[id]">)
       ) : null}
 
       <PageSection title="Attendance">
-        <AttendanceHistory percentage={attendance.percentage} entries={attendance.entries} />
+        <AttendanceHistory
+          percentage={attendance.percentage}
+          entries={attendance.entries.map((entry) => ({ ...entry, detail: `${entry.serviceName}, ${entry.className}` }))}
+        />
       </PageSection>
 
       <PageSection title="Consent">

@@ -10,8 +10,8 @@ export interface KioskRepository {
   openServices(actor: Actor): Promise<KioskService[]>;
   /** Wrong phone and wrong PIN give the same error, and both lock after 5 tries. */
   findChildren(actor: Actor, serviceId: Id, login: FamilyLogin): Promise<KioskChild[]>;
-  /** Checks the PIN again, then returns the family's pickup code. Safe to send twice. */
-  signIn(actor: Actor, serviceId: Id, login: FamilyLogin, childIds: Id[]): Promise<{ code: string }>;
+  /** Checks the PIN again, then returns the pickup code. Null means it was shown earlier and still works. Safe to send twice. */
+  signIn(actor: Actor, serviceId: Id, login: FamilyLogin, childIds: Id[]): Promise<{ code: string | null }>;
   /** Asks a worker to bring the children. It never signs a child out. */
   requestPickup(actor: Actor, code: string): Promise<{ firstNames: string[] }>;
 }
@@ -22,5 +22,5 @@ export type SignInOption = { id: Id; name: string; className: string; state: Kio
 export interface SignInRepository {
   openServices(actor: Actor): Promise<KioskService[]>;
   options(actor: Actor, serviceId: Id, familyId: Id): Promise<{ hasPin: boolean; children: SignInOption[] }>;
-  signIn(actor: Actor, serviceId: Id, familyId: Id, childIds: Id[]): Promise<{ code: string }>;
+  signIn(actor: Actor, serviceId: Id, familyId: Id, childIds: Id[]): Promise<{ code: string | null }>;
 }
