@@ -49,12 +49,12 @@ Where the app is hosted, add the same names to the hosting account's settings, t
 ## 4. Set up a campus and add people
 
 1. Choose a campus in the menu, open "Blocks" and finish setup.
-2. Open "Staff" and choose "Invite staff". Fill in the name, email and role.
+2. Open "Atrium Leaders" and choose "Invite Atrium Leader". Fill in the name, email and role.
 3. They are emailed a link to choose a password. The same link is shown to you, to copy or send on WhatsApp. It works once, for 3 days. For a new one, choose "Password link" beside their name.
 4. They open it, choose a password and are signed in.
 5. For a kiosk, invite an account with the role "Kiosk" and open its link on the tablet. Kiosks are not emailed.
 
-Someone who forgets their password chooses "Forgot your password?" on the sign-in page and gets a link by email, which works for 1 hour. This is also how a head admin changes theirs. It shows only once email is set up. Kiosks need a new link from "Staff".
+Someone who forgets their password chooses "Forgot your password?" on the sign-in page and gets a link by email, which works for 1 hour. This is also how a head admin changes theirs. It shows only once email is set up. Kiosks need a new link from "Atrium Leaders".
 
 Supabase's own "Invite user" and "Send password recovery" emails do not work with Atrium, because it has no page for them.
 

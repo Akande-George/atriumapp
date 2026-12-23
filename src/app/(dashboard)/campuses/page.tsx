@@ -11,7 +11,7 @@ export default async function CampusesPage() {
   const actor = await requirePage("campuses.manage");
   const campuses = await data.campuses.list(actor);
   return (
-    <ListPageTemplate title="Campuses" description="Turning a campus off signs its staff out. Its records are kept.">
+    <ListPageTemplate title="Campuses" description="Turning a campus off signs its Atrium Leaders out. Its records are kept.">
       <CampusList
         campuses={campuses.map(({ id, name, address, timezone, phoneCountryCode, logoText, active, setupComplete }) => ({
           id,

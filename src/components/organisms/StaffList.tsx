@@ -75,18 +75,18 @@ export function StaffList({ staff, roles, canInvite, invite, update, setStatus, 
     <div className="grid grid-cols-1 gap-4">
       <div className="flex flex-wrap gap-3">
         <div className="min-w-0 flex-1 basis-56">
-          <SearchField label="Search staff" placeholder="Search by name or email" value={search} onValueChange={setSearch} />
+          <SearchField label="Search Atrium Leaders" placeholder="Search by name or email" value={search} onValueChange={setSearch} />
         </div>
         {canInvite ? (
           <Button onClick={() => setEditing("new")}>
             <UserPlusIcon aria-hidden />
-            Invite staff
+            Invite Atrium Leader
           </Button>
         ) : null}
       </div>
       <FormError message={status.error ?? link.error} />
       {shown.length === 0 ? (
-        <p className="py-8 text-center text-muted-foreground">No staff match that search.</p>
+        <p className="py-8 text-center text-muted-foreground">No Atrium Leaders match that search.</p>
       ) : (
         <ul className="divide-y rounded-xl border">
           {shown.map((item) => (
@@ -127,7 +127,7 @@ export function StaffList({ staff, roles, canInvite, invite, update, setStatus, 
       <FormDialog
         open={editing !== null}
         onClose={() => setEditing(null)}
-        title={member ? `Change access for ${member.fullName}` : "Invite staff"}
+        title={member ? `Change access for ${member.fullName}` : "Invite Atrium Leader"}
         description={
           member ? "Changes apply straight away." : "They get a link to choose their own password."
         }

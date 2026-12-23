@@ -45,8 +45,8 @@ export function StaffForm({ member, roles, save, onSaved }: StaffFormProps) {
       <SelectField label="Role" options={roles} error={errors.role?.message} {...register("role")} />
       {role === "worker" ? (
         <p className="text-sm text-muted-foreground">
-          Workers see everything in the campus and can mark the register. They cannot open or close services, change the schedule, add staff or
-          make announcements. Link this account to their record under &quot;Workers&quot;, so they see their own duties.
+          Workers see everything in the campus and can mark the register. They cannot open or close services, change the schedule, add Atrium
+          Leaders or make announcements. Link this account to their record under &quot;Workers&quot;, so they see their own duties.
         </p>
       ) : null}
       <FormError message={error} />

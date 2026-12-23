@@ -8,7 +8,7 @@ import { ROLE_LABELS } from "@/lib/labels";
 import { outranks } from "@/lib/permissions";
 import { ROLES } from "@/types";
 
-export const metadata: Metadata = { title: "Staff" };
+export const metadata: Metadata = { title: "Atrium Leaders" };
 
 export default async function StaffPage() {
   const actor = await requirePage("staff.manage");
@@ -16,7 +16,7 @@ export default async function StaffPage() {
 
   return (
     <ListPageTemplate
-      title="Staff"
+      title="Atrium Leaders"
       description={actor.campusId ? "People who can sign in to this campus." : "Choose a campus in the menu to invite someone."}
     >
       <StaffList

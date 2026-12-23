@@ -29,7 +29,7 @@ for (const width of [360, 768, 1280]) {
   });
 }
 
-const LEADER_MENU = ["Home", "Services", "Sign-in", "Children", "Schedule", "Workers", "Lessons", "Birthdays", "Announcements", "Reports", "Staff", "Blocks", "Settings"];
+const LEADER_MENU = ["Home", "Services", "Sign-in", "Children", "Schedule", "Workers", "Lessons", "Birthdays", "Announcements", "Reports", "Atrium Leaders", "Blocks", "Settings"];
 const WORKER_MENU = ["Home", "Services", "Sign-in", "Children", "Schedule", "Workers", "My attendance", "Lessons", "Birthdays", "Reports"];
 
 test("each role lands in the right place and sees only its own menu", async ({ page }) => {
@@ -180,7 +180,7 @@ test("a head admin opens a campus from its card", async ({ page }) => {
 test("a campus admin invites a worker, and the change is still there after a reload", async ({ page, request }, info) => {
   await signIn(page, "Lagos (Maryland)", "Campus admin");
   await page.goto("/staff");
-  await page.getByRole("button", { name: "Invite staff" }).click();
+  await page.getByRole("button", { name: "Invite Atrium Leader" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("Role")).not.toContainText("admin");
   await dialog.getByRole("button", { name: "Invite" }).click();

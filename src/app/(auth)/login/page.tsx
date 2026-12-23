@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function LoginPage() {
   if (!data.auth.isConfigured()) {
     return (
-      <AuthTemplate title="Sign in" description="Staff only.">
+      <AuthTemplate title="Sign in" description="Atrium Leaders only.">
         <EmptyState title="Atrium is not connected yet" description="The Supabase settings are missing here. SETUP.md lists them." />
       </AuthTemplate>
     );

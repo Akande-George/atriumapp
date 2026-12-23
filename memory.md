@@ -143,6 +143,7 @@
 - The campus home page is a grid of `SectionCard`s, two across from 1280px. An empty card uses `EmptyNote`, with a button only for people who may take that step.
 - Motion is plain CSS in `globals.css`: `page-enter` for a new page or step, `late-enter` for loading shapes, `pop` for a new tick or number. Keep it at 260ms or less, and never hold up a tap. "Reduce motion" turns it off.
 - Password boxes use `PasswordField`, which starts hidden and has a "Show password" button. Family PINs have none, because the kiosk is in a public place.
+- **"Atrium Leaders"** is what the app calls everyone with an account, on request. It replaced "Staff" in everything people read. The address `/staff` and the names in the code did not change.
 - Parent announcements do not appear on the staff dashboard. They appear on the kiosk and the parents' page.
 - A head admin on "All campuses" makes shared series. With one campus chosen, they make a series for that campus and can share it later.
 - The HOD and campus admins can edit every series of their campus. In a shared one, they set only dates, teachers and taught status.
@@ -194,11 +195,11 @@ Use a test project, never the real one. There are no ready-made records, so firs
 
 29. As campus admin, open a service, choose "Schedule", then "Change schedule". Put one worker in Masterpiece 1 and another at reception. Fill in the team and dress code, then "Download PDF"
 30. Sign in as the first worker. "Your duties" shows Masterpiece 1. Mark children, open "Class reports", write one and download it
-31. Sign in as a worker who has no duty. They see every child, worker, report and register too. There is no "Open a service", "Close service", "Change schedule", "Add worker", "Announcements" or "Staff"
-32. Sign in as HOD of Atrium. The menu matches the campus admin's. Under "Staff", only workers and the kiosk can be changed
+31. Sign in as a worker who has no duty. They see every child, worker, report and register too. There is no "Open a service", "Close service", "Change schedule", "Add worker", "Announcements" or "Atrium Leaders"
+32. Sign in as HOD of Atrium. The menu matches the campus admin's. Under "Atrium Leaders", only workers and the kiosk can be changed
 
 33. Add two more services for coming days. On the first one's "Change schedule" page, choose "Use for other services", tick both and copy
-34. Under "Staff", make a "Password link" and open it in a private window. Choose a password. Open the link again: it no longer works
+34. Under "Atrium Leaders", make a "Password link" and open it in a private window. Choose a password. Open the link again: it no longer works
 35. Turn that account off while it is signed in. Its next page is the sign-in page
 
 To try the QR code: open a service for today, sign in as Kiosk on the computer, and scan the code with a phone on the same Wi-Fi. Sign in with that family's phone number and PIN. Scan again and choose "Collect my children". As a worker, open "Pickup" and see "Family is here".

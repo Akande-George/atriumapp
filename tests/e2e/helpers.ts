@@ -68,14 +68,11 @@ export async function expectNoOverflow(page: Page) {
 }
 
 export async function expectAccessible(page: Page) {
-  // Colours are only right once a fade has finished.
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
-        .map((animation) => animation.finished.catch(() => undefined)),
-    ),
+  // Colours are only right once a fade has finished. The page itself fades in after the loading shapes have gone.
+  await page.waitForFunction(
+    () =>
+      !document.querySelector('[data-slot="skeleton"]') &&
+      document.getAnimations().every((animation) => animation.playState !== "running" || animation.effect?.getComputedTiming().endTime === Infinity),
   );
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
   expect(violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.target.join(" ")).join(", ")}`)).toEqual([]);

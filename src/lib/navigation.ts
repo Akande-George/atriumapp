@@ -17,7 +17,7 @@ const ITEMS: (NavItem & { permission: Permission })[] = [
   { href: "/birthdays", label: "Birthdays", icon: "birthdays", permission: "staffArea.view" },
   { href: "/announcements", label: "Announcements", icon: "announcements", permission: "announcements.manage" },
   { href: "/reports", label: "Reports", icon: "reports", permission: "reports.view" },
-  { href: "/staff", label: "Staff", icon: "staff", permission: "staff.manage", isSetting: true },
+  { href: "/staff", label: "Atrium Leaders", icon: "staff", permission: "staff.manage", isSetting: true },
   { href: "/setup", label: "Blocks", icon: "blocks", permission: "setup.manage", isSetting: true },
   { href: "/settings", label: "Settings", icon: "settings", permission: "setup.manage", isSetting: true },
   { href: "/campuses", label: "Campuses", icon: "campuses", permission: "campuses.manage", isSetting: true },
