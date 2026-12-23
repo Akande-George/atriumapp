@@ -1,10 +1,10 @@
 import type { CopySkip, PostInput, Schedule, ScheduleDetails, ScheduleRepository } from "@/data/contracts";
 import { AppError, notFoundError } from "@/lib/errors";
 import { assertCan, campusOf } from "@/lib/permissions";
-import { POST_KINDS, type Actor, type Id, type Service, type ServicePost } from "@/types";
-import { campusRow, coversClass, isInCampus } from "./access";
+import type { Actor, Id, Service, ServicePost } from "@/types";
+import { campusRow } from "./access";
 import { audit } from "./audit";
-import { activeDuties, blockAt, openDuties, placeAt, postName, postsFor, postsOf, workerOf } from "./schedule-rules";
+import { blockAt, dutiesToday, openDuties, placeAt, postName, postsFor, postsOf, workerOf } from "./schedule-rules";
 import { findService } from "./services";
 import type { MockStore, Transaction } from "./store";
 import type { Rows } from "./tables";
@@ -13,29 +13,12 @@ import { expectedAt, findWorker } from "./workers";
 const CLOSED_SHOWN = 8;
 const NO_DETAILS: ScheduleDetails = { team: null, arrivalTime: null, dressCode: null, note: null };
 
-/**
- * Coordinators plan the classes and doors of their own blocks, and jobs that belong to no block.
- * Reception opens every family in the campus, which is more than a coordinator can open, so only an admin gives it.
- */
-function mayChange(actor: Actor, { kind, classIds, blockId }: Pick<ServicePost, "kind" | "classIds" | "blockId">): boolean {
-  if (kind === "class") return classIds.every((id) => coversClass(actor, id));
-  if (kind === "reception") return actor.role !== "coordinator";
-  return actor.role !== "coordinator" || blockId === null || actor.blockIds.includes(blockId);
-}
-
 const byTime = (a: Service, b: Service) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`);
 const countPeople = (rows: Rows, serviceId: Id) => new Set(rows.service_duties.filter((item) => item.serviceId === serviceId).map((item) => item.workerId)).size;
 
-/** A schedule names workers only, so it is not limited to someone's own duty as a register is. */
-function findScheduled(rows: Rows, actor: Actor, serviceId: Id): Service {
-  const service = rows.services.find((item) => item.id === serviceId);
-  if (!service || !isInCampus(actor, service)) throw notFoundError();
-  return service;
-}
-
 const peopleIn = (rows: Rows, postId: Id) => rows.service_duties.filter((item) => item.postId === postId).sort((a, b) => a.position - b.position);
 
-function describe(rows: Rows, actor: Actor, service: Service): Schedule {
+function describe(rows: Rows, service: Service): Schedule {
   const { id, name, date, startTime, status } = service;
   const campus = campusRow(rows, service.campusId);
   const { team, arrivalTime, dressCode, note } = rows.service_schedules.find((item) => item.serviceId === id) ?? NO_DETAILS;
@@ -51,7 +34,6 @@ function describe(rows: Rows, actor: Actor, service: Service): Schedule {
       classIds: post.classIds,
       blockId: post.blockId,
       people: peopleIn(rows, post.id).map(({ workerId }) => ({ workerId, name: rows.workers.find((item) => item.id === workerId)?.fullName ?? "" })),
-      canChange: service.status === "open" && mayChange(actor, post),
     })),
   };
 }
@@ -64,17 +46,16 @@ export function createScheduleRepository(store: MockStore): ScheduleRepository {
   }
 
   function changePost<Result>(actor: Actor, postId: Id, change: (tx: Transaction, post: ServicePost, service: Service) => Result): Promise<Result> {
-    assertCan(actor, "workers.manage");
+    assertCan(actor, "schedules.manage");
     return store.write(actor.staffId, (tx) => {
       const post = tx.rows.service_posts.find((item) => item.id === postId);
       if (!post) throw notFoundError();
       const service = openService(tx.rows, actor, post.serviceId);
-      if (!mayChange(actor, post)) throw new AppError("forbidden", "Another coordinator or an admin plans this row.");
       return change(tx, post, service);
     });
   }
 
-  /** What someone may open depends on this, so it is recorded like a change of role. It names the places, never the person. */
+  /** Who looked after which children must be clear later. It names the places, never the person. */
   function record(tx: Transaction, actor: Actor, service: Service, workerId: Id, before: string | null): void {
     const after = placeAt(tx.rows, service.id, workerId);
     if (before === after) return;
@@ -102,7 +83,7 @@ export function createScheduleRepository(store: MockStore): ScheduleRepository {
     const people = peopleIn(tx.rows, post.id);
     if (people.some((item) => item.workerId === workerId)) return;
     const others = postsFor(tx.rows, service.id, workerId);
-    // The reception opens every family and a class opens one class, so one sign-in is never both at once.
+    // Nobody can stand at reception and look after a class at the same time.
     const clash = post.kind === "class" ? "reception" : post.kind === "reception" ? "class" : null;
     if (others.some((item) => item.kind === clash)) throw new AppError("invalid", "One person cannot be in a class and at reception at the same service.");
     const before = placeAt(tx.rows, service.id, workerId);
@@ -116,30 +97,25 @@ export function createScheduleRepository(store: MockStore): ScheduleRepository {
     record(tx, actor, service, workerId, before);
   }
 
-  /** Checks the classes or block against the campus and against what this person looks after. */
-  function checked(rows: Rows, actor: Actor, service: Service, input: PostInput): PostInput {
+  /** Checks the classes or block against the campus. */
+  function checked(rows: Rows, service: Service, input: PostInput): PostInput {
     if (input.kind === "class") {
       const inUse = new Set(rows.campus_class_blocks.filter((item) => item.campusId === service.campusId).map((item) => item.classId));
       const classIds = [...new Set(input.classIds)];
       if (classIds.length === 0) throw new AppError("invalid", "Choose at least one class.");
-      if (classIds.some((id) => !inUse.has(id)) || !mayChange(actor, { ...input, classIds })) throw new AppError("invalid", "Choose classes from the list.");
+      if (classIds.some((id) => !inUse.has(id))) throw new AppError("invalid", "Choose classes from the list.");
       return { kind: "class", name: "", classIds, blockId: null };
     }
     if (!input.name.trim()) throw new AppError("invalid", "Enter a name for this row.");
     const known = !input.blockId || rows.blocks.some((item) => item.id === input.blockId && item.campusId === service.campusId && !item.archived);
-    if (input.kind === "reception" && !mayChange(actor, input)) throw new AppError("forbidden", "Only an admin can plan reception.");
-    if (!known || !mayChange(actor, input)) throw new AppError("invalid", "Choose a block from the list.");
+    if (!known) throw new AppError("invalid", "Choose a block from the list.");
     return { kind: input.kind, name: input.name.trim(), classIds: [], blockId: input.blockId };
   }
 
-  /** Replaces the rows this person may change with copies of the given ones. Returns who could not come along. */
+  /** Replaces the rows with copies of the given ones. Returns who could not come along. */
   function copyRows(tx: Transaction, actor: Actor, copied: ServicePost[], target: Service): CopySkip[] {
     const { rows } = tx;
-    const [replaced, kept] = [true, false].map((mine) => postsOf(rows, target.id).filter((item) => mayChange(actor, item) === mine));
-    const classIds = new Set(copied.flatMap((item) => item.classIds));
-    if (kept.some((item) => item.classIds.some((id) => classIds.has(id)))) {
-      throw new AppError("invalid", `One of your classes shares a row with another block at ${target.name}. Ask an admin to copy this.`);
-    }
+    const replaced = postsOf(rows, target.id);
     const people = new Map(copied.map((post) => [post.id, peopleIn(rows, post.id).map((item) => rows.workers.find(({ id }) => id === item.workerId)!)]));
     const affected = new Set([...replaced.flatMap((post) => peopleIn(rows, post.id).map((item) => item.workerId)), ...[...people.values()].flat().map((item) => item.id)]);
     const before = new Map([...affected].map((id) => [id, placeAt(rows, target.id, id)]));
@@ -153,10 +129,7 @@ export function createScheduleRepository(store: MockStore): ScheduleRepository {
       const post = tx.insert("service_posts", { kind, name, classIds: postClasses, blockId, position, campusId: target.campusId, serviceId: target.id });
       let place = 0;
       for (const worker of people.get(id)!) {
-        // Reception is not copied by a coordinator, so someone may already be there at the other service.
-        const atReception = kind === "class" && postsFor(rows, target.id, worker.id).some((item) => item.kind === "reception");
-        const reason = !expectedAt(worker, target) ? "inactive" : atReception ? "reception" : null;
-        if (reason) skipped.set(worker.id, { workerName: worker.fullName, serviceId: target.id, reason });
+        if (!expectedAt(worker, target)) skipped.set(worker.id, { workerName: worker.fullName, serviceId: target.id });
         else tx.insert("service_duties", { campusId: target.campusId, serviceId: target.id, postId: post.id, workerId: worker.id, position: ++place });
       }
     }
@@ -188,28 +161,27 @@ export function createScheduleRepository(store: MockStore): ScheduleRepository {
 
     async get(actor, serviceId) {
       assertCan(actor, "staffArea.view");
-      return store.read((rows) => describe(rows, actor, findScheduled(rows, actor, serviceId)));
+      return store.read((rows) => describe(rows, findService(rows, actor, serviceId)));
     },
 
     async plan(actor, serviceId) {
-      assertCan(actor, "workers.manage");
+      assertCan(actor, "schedules.manage");
       return store.read((rows) => {
         const service = findService(rows, actor, serviceId);
         const inUse = new Set(rows.campus_class_blocks.filter((item) => item.campusId === service.campusId).map((item) => item.classId));
         const pick = ({ id, name }: { id: Id; name: string }) => ({ id, name });
         return {
-          ...describe(rows, actor, service),
+          ...describe(rows, service),
           workers: rows.workers
             .filter((item) => item.campusId === service.campusId && expectedAt(item, service))
             .map((item) => ({ workerId: item.id, name: item.fullName, hasAccount: item.staffId !== null, place: placeAt(rows, serviceId, item.id) }))
             .sort((a, b) => a.name.localeCompare(b.name)),
-          kinds: POST_KINDS.filter((kind) => kind !== "reception" || actor.role !== "coordinator"),
           classes: rows.classes
-            .filter((item) => inUse.has(item.id) && coversClass(actor, item.id))
+            .filter((item) => inUse.has(item.id))
             .sort((a, b) => a.position - b.position)
             .map(pick),
           blocks: rows.blocks
-            .filter((item) => item.campusId === service.campusId && !item.archived && (actor.role !== "coordinator" || actor.blockIds.includes(item.id)))
+            .filter((item) => item.campusId === service.campusId && !item.archived)
             .sort((a, b) => a.position - b.position)
             .map(pick),
           others: rows.services
@@ -221,7 +193,7 @@ export function createScheduleRepository(store: MockStore): ScheduleRepository {
     },
 
     async saveDetails(actor, serviceId, details) {
-      assertCan(actor, "workers.manage");
+      assertCan(actor, "schedules.manage");
       await store.write(actor.staffId, (tx) => {
         const service = openService(tx.rows, actor, serviceId);
         const saved = tx.rows.service_schedules.find((item) => item.serviceId === serviceId);
@@ -232,10 +204,9 @@ export function createScheduleRepository(store: MockStore): ScheduleRepository {
 
     async savePost(actor, serviceId, postId, input) {
       const apply = (tx: Transaction, service: Service, current: ServicePost | null) => {
-        const values = checked(tx.rows, actor, service, { ...input, kind: current?.kind ?? input.kind });
+        const values = checked(tx.rows, service, { ...input, kind: current?.kind ?? input.kind });
         const affected = new Set<Id>();
         const others = postsOf(tx.rows, service.id).filter((item) => item.id !== current?.id && item.classIds.some((id) => values.classIds.includes(id)));
-        if (others.some((item) => !mayChange(actor, item))) throw new AppError("invalid", "One of those classes shares a row with another block.");
         const before = new Map(
           [current, ...others]
             .flatMap((item) => (item ? peopleIn(tx.rows, item.id) : []))
@@ -270,7 +241,7 @@ export function createScheduleRepository(store: MockStore): ScheduleRepository {
         });
         return;
       }
-      assertCan(actor, "workers.manage");
+      assertCan(actor, "schedules.manage");
       await store.write(actor.staffId, (tx) => apply(tx, openService(tx.rows, actor, serviceId), null));
     },
 
@@ -304,16 +275,12 @@ export function createScheduleRepository(store: MockStore): ScheduleRepository {
     },
 
     async copyTo(actor, serviceId, targetIds) {
-      assertCan(actor, "workers.manage");
+      assertCan(actor, "schedules.manage");
       return store.write(actor.staffId, (tx) => {
         const source = openService(tx.rows, actor, serviceId);
         const targets = [...new Set(targetIds)].map((id) => openService(tx.rows, actor, id));
         if (targets.length === 0 || targets.includes(source)) throw new AppError("invalid", "Choose at least one other service.");
-        const all = postsOf(tx.rows, serviceId);
-        const copied = all.filter((item) => mayChange(actor, item));
-        if (all.some((item) => !copied.includes(item) && item.classIds.some((id) => coversClass(actor, id)))) {
-          throw new AppError("invalid", "One of your classes shares a row with another block. Ask an admin to copy this.");
-        }
+        const copied = postsOf(tx.rows, serviceId);
         // Without this, copying an empty schedule would clear the others.
         if (copied.every((item) => peopleIn(tx.rows, item.id).length === 0)) throw new AppError("invalid", "Put someone on this schedule first.");
         const details = tx.rows.service_schedules.find((item) => item.serviceId === serviceId) ?? NO_DETAILS;
@@ -338,7 +305,7 @@ export function createScheduleRepository(store: MockStore): ScheduleRepository {
       assertCan(actor, "staffArea.view");
       return store.read((rows) => {
         if (!workerOf(rows, actor.staffId)) return null;
-        const active = new Set(activeDuties(rows, actor.staffId, campusOf(actor), store.now()).map(({ service }) => service.id));
+        const today = new Set(dutiesToday(rows, actor.staffId, campusOf(actor), store.now()).map(({ service }) => service.id));
         return openDuties(rows, actor.staffId).map(({ posts, service }) => ({
           serviceId: service.id,
           serviceName: service.name,
@@ -346,8 +313,7 @@ export function createScheduleRepository(store: MockStore): ScheduleRepository {
           startTime: service.startTime,
           arrivalTime: rows.service_schedules.find((item) => item.serviceId === service.id)?.arrivalTime ?? null,
           place: posts.map((post) => postName(rows, post)).join(", "),
-          opensNow: active.has(service.id),
-          isCurrent: actor.dutyServiceId === service.id,
+          isToday: today.has(service.id),
         }));
       });
     },

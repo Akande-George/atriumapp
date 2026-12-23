@@ -31,8 +31,8 @@ export interface FamilyRepository {
   removeGuardian(actor: Actor, guardianId: Id): Promise<void>;
   savePickup(actor: Actor, familyId: Id, pickupId: Id | null, input: PickupInput): Promise<void>;
   removePickup(actor: Actor, pickupId: Id): Promise<void>;
-  /** Desk staff can set a first PIN. Only coordinators and admins can replace one. */
+  /** Workers can set a first PIN. Only the HOD and admins can replace one. */
   setPin(actor: Actor, familyId: Id, pin: string): Promise<void>;
-  /** Church admins only. Past attendance stays with the campus where it happened. */
+  /** Head admins only. Past attendance stays with the campus where it happened. */
   transfer(actor: Actor, familyId: Id, toCampusId: Id): Promise<void>;
 }

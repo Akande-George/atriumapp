@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { FamilyChoice, NewChildInput } from "@/data/contracts";
 import { verifyPin } from "@/lib/pin";
-import type { Role } from "@/types";
 import { createTestData, forbidden, notFound, TODAY, type TestData } from "./helpers";
 
 let t: TestData;
@@ -19,15 +18,15 @@ const familyIn = async (campusName: string, index = 0) => {
 
 describe("families", () => {
   it("are found by parent, child or phone, inside one campus", async () => {
-    const desk = t.actor("desk");
+    const worker = t.actor("worker");
     const family = await familyIn("Ilorin");
-    const [match] = await t.data.families.search(desk, "0800 000 0001");
+    const [match] = await t.data.families.search(worker, "0800 000 0001");
     expect(match.id).toBe(family.id);
-    expect((await t.data.families.search(desk, match.guardianName)).map((item) => item.id)).toContain(family.id);
-    expect((await t.data.families.search(desk, match.childNames[0])).map((item) => item.id)).toContain(family.id);
-    expect(await t.data.families.search(desk, "08")).toEqual([]);
+    expect((await t.data.families.search(worker, match.guardianName)).map((item) => item.id)).toContain(family.id);
+    expect((await t.data.families.search(worker, match.childNames[0])).map((item) => item.id)).toContain(family.id);
+    expect(await t.data.families.search(worker, "08")).toEqual([]);
     // The same phone is also used in the Lagos demo data.
-    expect(await t.data.families.search(desk, "0800 000 0001")).toHaveLength(1);
+    expect(await t.data.families.search(worker, "0800 000 0001")).toHaveLength(1);
   });
 
   it("cannot be opened or changed from another campus", async () => {
@@ -48,10 +47,10 @@ describe("families", () => {
     await expect(t.data.families.saveGuardian(admin, own.id, otherGuardian.id, guardian)).rejects.toMatchObject(notFound);
   });
 
-  it.each(["teacher", "kiosk"] as Role[])("cannot be searched or opened by a %s", async (role) => {
+  it("cannot be searched or opened by the kiosk", async () => {
     const family = await familyIn("Ilorin");
-    await expect(t.data.families.search(t.actor(role), "Sample")).rejects.toMatchObject(forbidden);
-    await expect(t.data.families.get(t.actor(role), family.id)).rejects.toMatchObject(forbidden);
+    await expect(t.data.families.search(t.actor("kiosk"), "Sample")).rejects.toMatchObject(forbidden);
+    await expect(t.data.families.get(t.actor("kiosk"), family.id)).rejects.toMatchObject(forbidden);
   });
 
   it("keep at least one parent", async () => {
@@ -64,9 +63,9 @@ describe("families", () => {
     expect((await t.data.families.get(admin, family.id)).guardians).toMatchObject([{ phone: "+2348005550009", isPrimary: true }]);
   });
 
-  it("store the PIN as a hash, and desk staff cannot replace one", async () => {
+  it("store the PIN as a hash, and workers cannot replace one", async () => {
     const family = await familyIn("Ilorin");
-    await expect(t.data.families.setPin(t.actor("desk"), family.id, "4821")).rejects.toMatchObject(forbidden);
+    await expect(t.data.families.setPin(t.actor("worker"), family.id, "4821")).rejects.toMatchObject(forbidden);
     await expect(t.data.families.setPin(t.actor("campus_admin"), family.id, "48a1")).rejects.toMatchObject({ code: "invalid" });
     for (const easy of ["0000", "1234", "8765"]) {
       await expect(t.data.families.setPin(t.actor("campus_admin"), family.id, easy)).rejects.toMatchObject({ code: "invalid" });
@@ -111,11 +110,9 @@ describe("moving a family to another campus", () => {
 describe("photos", () => {
   const childWithPhotoConsent = async (granted: boolean) => {
     const rows = await t.rows();
-    const teacher = t.actor("teacher");
     return rows.consents.find(
       (item) =>
-        item.kind === "photo" && item.granted === granted && item.campusId === teacher.campusId &&
-        teacher.classIds.includes(rows.children.find((child) => child.id === item.childId)!.classId),
+        item.kind === "photo" && item.granted === granted && item.campusId === t.campus("Ilorin").id,
     )!.childId;
   };
 
@@ -148,26 +145,16 @@ describe("photos", () => {
     const id = await childWithPhotoConsent(true);
     await t.data.files.setChildPhoto(t.actor("campus_admin"), id, JPEG);
     const fileId = (await t.rows()).children.find((child) => child.id === id)!.photoFileId!;
-    for (const actor of [t.actor("campus_admin"), t.actor("teacher"), t.actor("desk"), t.actor("church_admin", null)]) {
+    for (const actor of [t.actor("campus_admin"), t.actor("hod"), t.actor("worker"), t.actor("church_admin", null)]) {
       expect(await t.data.files.open(actor, fileId)).toEqual({ bytes: JPEG, contentType: "image/jpeg", name: null });
     }
-    for (const actor of [t.actor("campus_admin", "Lagos"), t.actor("teacher", "Ilorin", 1), t.actor("kiosk")]) {
+    for (const actor of [t.actor("campus_admin", "Lagos"), t.actor("worker", "Lagos"), t.actor("kiosk")]) {
       await expect(t.data.files.open(actor, fileId)).rejects.toMatchObject(notFound);
     }
   });
 });
 
-describe("families outside a coordinator's blocks", () => {
-  const outside = async () => {
-    const coordinator = t.actor("coordinator");
-    const { children, families, guardians } = await t.rows();
-    const family = families.find((item) => {
-      const kids = children.filter((child) => child.familyId === item.id);
-      return item.campusId === coordinator.campusId && kids.length > 0 && kids.every((child) => !coordinator.classIds.includes(child.classId));
-    })!;
-    const child = children.find((item) => item.familyId === family.id)!;
-    return { coordinator, family, child, guardian: guardians.find((item) => item.familyId === family.id)! };
-  };
+describe("adding to a family that is already here", () => {
   const input = (child: { firstName: string; lastName: string; dateOfBirth: string }, family: FamilyChoice): NewChildInput => ({
     firstName: child.firstName,
     lastName: child.lastName,
@@ -186,36 +173,34 @@ describe("families outside a coordinator's blocks", () => {
     consentGivenBy: "Robin Samplechild",
   });
 
-  it("do not appear in search, by name or by phone", async () => {
-    const { coordinator, family, guardian } = await outside();
-    for (const query of [guardian.fullName, guardian.phone]) {
-      expect((await t.data.families.search(coordinator, query)).map((item) => item.id)).not.toContain(family.id);
-      expect((await t.data.families.search(t.actor("desk"), query)).map((item) => item.id)).toContain(family.id);
-    }
+  const existing = async () => {
+    const family = await familyIn("Ilorin");
+    const { children, guardians } = await t.rows();
+    return { family, child: children.find((item) => item.familyId === family.id)!, guardian: guardians.find((item) => item.familyId === family.id)! };
+  };
+  const sibling = { firstName: "Zuri", lastName: "Samplechild", dateOfBirth: "2025-01-10" };
+
+  it("works for a worker, whichever block the family's other children are in", async () => {
+    const { family } = await existing();
+    await expect(t.data.children.create(t.actor("worker"), input(sibling, { familyId: family.id }), true)).resolves.toMatchObject({ saved: true });
+    await expect(t.data.children.create(t.actor("worker", "Lagos"), input(sibling, { familyId: family.id }), true)).rejects.toMatchObject(notFound);
   });
 
-  it("cannot be joined, one at a time or in an import", async () => {
-    const { coordinator, family, guardian } = await outside();
-    const sibling = { firstName: "Zuri", lastName: "Samplechild", dateOfBirth: "2025-01-10" };
-    await expect(t.data.children.create(coordinator, input(sibling, { familyId: family.id }), true)).rejects.toMatchObject(notFound);
-    const samePhone = input(sibling, { parentName: "Robin Samplechild", relationship: "Parent", phone: guardian.phone });
-    await expect(t.data.children.createMany(coordinator, [samePhone])).rejects.toMatchObject(notFound);
-  });
-
-  it("are not named by the duplicate warning", async () => {
-    const { coordinator, child, guardian } = await outside();
+  it("is offered by the duplicate warning, but never across campuses", async () => {
+    const { family, child, guardian } = await existing();
     const attempt = input(child, { parentName: "Robin Samplechild", relationship: "Parent", phone: guardian.phone });
-    const results = [await t.data.children.create(coordinator, attempt, false), await t.data.children.findDuplicates(coordinator, [attempt])];
-    const text = JSON.stringify(results);
-    expect(text).toContain("another block");
-    for (const secret of [child.firstName, guardian.fullName, guardian.familyId]) expect(text).not.toContain(secret);
+    const [matches] = await t.data.children.findDuplicates(t.actor("hod"), [attempt]);
+    expect(matches.map((match) => match.familyId)).toContain(family.id);
+    const inLagos = await t.data.children.findDuplicates(t.actor("campus_admin", "Lagos"), [attempt]);
+    expect(JSON.stringify(inLagos)).not.toContain(family.id);
   });
 
-  it("can still be made in one import, with brothers and sisters in different blocks", async () => {
-    const coordinator = t.actor("coordinator");
+  it("puts brothers and sisters from one import in one family", async () => {
     const parent = { parentName: "Robin Samplechild", relationship: "Parent", phone: "0800 555 0001" };
     const older = input({ firstName: "Zuri", lastName: "Samplechild", dateOfBirth: "2016-01-10" }, parent);
     const younger = input({ firstName: "Kito", lastName: "Samplechild", dateOfBirth: "2025-01-10" }, parent);
-    expect(await t.data.children.createMany(coordinator, [older, younger])).toBe(2);
+    expect(await t.data.children.createMany(t.actor("hod"), [older, younger])).toBe(2);
+    const added = (await t.rows()).children.filter((item) => item.lastName === "Samplechild");
+    expect(new Set(added.map((item) => item.familyId)).size).toBe(1);
   });
 });

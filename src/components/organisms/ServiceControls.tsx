@@ -62,7 +62,7 @@ export function ServiceControls(props: NewServiceProps | EditServiceProps) {
         open={open === "close"}
         onClose={hide}
         title="Close this service?"
-        description="Every child or worker on the schedule without a mark becomes absent. After this, only a coordinator or admin can correct the register."
+        description="Every child or worker on the schedule without a mark becomes absent. After this, only the HOD or an admin can correct the register."
       >
         <FormError message={closing.error} />
         <Button disabled={closing.pending} onClick={() => closing.run({ id: props.serviceId })}>

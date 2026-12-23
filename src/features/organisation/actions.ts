@@ -134,7 +134,7 @@ export async function updateStaffAction(input: z.input<typeof staffUpdateSchema>
     permission: "staff.manage",
     schema: staffUpdateSchema,
     input,
-    run: (actor, { staffId, ...access }) => data.staff.updateAccess(actor, staffId, access),
+    run: (actor, { staffId, role }) => data.staff.updateRole(actor, staffId, role),
   });
 }
 

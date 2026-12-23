@@ -14,17 +14,24 @@
 - Phase 10, final check: done
 - Next: phase 11, connect Supabase. Do not start until asked. The plan is in `SUPABASE-PLAN.md`
 
-- After phase 10, on request: duties per service, schedule with PDF, class reports with PDF, and a new look: done
+- After phase 10, on request: duties per service, schedule with PDF, class reports with PDF, a new look, and new roles: done
 
 ## Decisions
 
-- **Nobody belongs to a class.** Accounts are "Worker", "Coordinator" and so on. A worker becomes a teacher or reception only through the schedule of one service (`service_posts`, `service_duties`), worked out in `resolveActor` on every request. The roles `teacher` and `desk` exist only in the session, never in stored accounts.
-- **When a duty gives access:** from the day of the service until it closes, and at most the day after. Someone with two open duties chooses one (`DutySwitcher`), and the choice is kept in the session and checked each time.
+- **Roles, set by the church on 23 December 2026.** `src/lib/permissions.ts` is the only place that says who may do what.
+  - Head admin: every campus. Stored as `church_admin`.
+  - Campus admin: everything in one campus.
+  - HOD of Atrium: the same as the campus admin. They differ only in accounts.
+  - Worker: sees everything in their campus, and does the work of the day. Cannot open or close services, change the schedule, add staff or workers, or make announcements.
+  - Kiosk: the sign-in screen only.
+- **Accounts by level:** people add and change accounts below their own level only (`outranks`). The HOD manages workers and kiosks. A campus admin also manages the HOD. Only a head admin manages campus admins.
+- **This replaced the limits per class and per block.** Before, a worker saw one class at one service. Now every worker in a campus can open every child's record there, care notes included. Each opening of care notes is still logged.
+- **Nobody belongs to a class.** The schedule of each service (`service_posts`, `service_duties`) says who serves where. It decides who is expected, whose announcements someone gets and what shows under "Your duties". It gives no extra access.
 - **Schedule:** a row is a class or joined classes, a door manager, reception, or another job. The first person leads. One person can hold several rows, but never a class and reception at the same service. Each class sits in one row. Changes are written to the audit log without names.
-- **One schedule for several services:** "Use for other services" on the change schedule page copies the rows, people, team, dress code and note to any open services, all or none (`schedules.copyTo`). Afterwards each schedule is its own. It replaces what was there, but a coordinator's copy touches only the rows they may change, never reception. The resumption time goes only to services with the same start time. Someone already marked present cannot be dropped this way.
+- **One schedule for several services:** "Use for other services" on the change schedule page copies the rows, people, team, dress code and note to any open services, all or none (`schedules.copyTo`). Afterwards each schedule is its own. It replaces what was there. The resumption time goes only to services with the same start time. Someone already marked present cannot be dropped this way.
 - **Class reports** follow the church's paper form, one for each class at each service. Children's names come from the register each time and are never saved in the report. Each PDF download is written to the audit log. Campus and overall reports still hold numbers only.
 - **PDFs that can change** (schedule, class report) are sent with `no-store`, so nobody opens an old one.
-- **Demo data saved before schedules** still opens (`upgrade.ts`), but its past services have no duties. `npm run mock:reset` gives a full history.
+- **Demo data saved by an older version** still opens (`upgrade.ts`). Coordinators become HODs, so a campus with two of them has two HODs. Past services from before schedules have no duties. `npm run mock:reset` gives a full history.
 - **Look:** taken from a picture the church sent on 23 December 2026: grey frame, white rounded panel, line under the title, pill filters, status chips and tables with "View" and "Download". The orange and the fonts stayed. Use `RecordTable` for a list of records, `FilterSelect` for a filter, and `TextField`'s `action` for a button beside a box.
 
 - **Versions:** Next.js 16.5, React 19, Tailwind 4, shadcn/ui with Radix (`radix-nova` style), Vitest 5. TypeScript stays on 5.x because the lint tools do not support 7 yet.
@@ -42,14 +49,14 @@
 - **Searching children** happens in the browser, so names and phone numbers never go in an address. Export sends the ids shown, and the server checks each one again.
 - **`runAction`** reloads the page data after a change. Pass `changesPage: false` for lookups.
 - **Page titles** never contain a child's name, because titles are kept in browser history.
-- **Register:** `src/hooks/use-register.ts` keeps each tap on screen until the server has it, resends failed taps when the connection returns, and loads other people's marks every 20 seconds. Totals are counted in the browser from the same rows with `src/lib/attendance.ts`.
+- **Register:** `src/hooks/use-register.ts` keeps each tap on screen until the server has it, resends taps that never arrived when the connection returns, again 2 seconds later, and then every 20 seconds, and loads other people's marks every 20 seconds. Totals are counted in the browser from the same rows with `src/lib/attendance.ts`.
 - **Marking present** also signs the child in (`check_ins`), so every present child needs a recorded pickup. Undo removes both.
 - **Pickup** has one way out, `pickups.release`. Phase 5 adds codes to it.
 - **WhatsApp links** need the parent's number in the link, because that is how WhatsApp opens a chat. The ready-made message never holds a child's name.
 - **Kiosk data:** `KioskChild` in `src/data/contracts/kiosk.ts` is everything a kiosk may know: first name, class and sign-in state. A test checks the exact fields.
 - **Wrong tries** are saved, not thrown, inside `kiosk.ts`, because a thrown error undoes the change and would lose the count. Unknown phone numbers lock in the same way as real ones, so the error never shows which numbers exist.
 - **Limits per device** use an extra table, `rate_limits`, with hashed keys. The device is the kiosk's own sign-in (`deviceId`). Limits are 60 phone and PIN checks (about 30 families) and 10 wrong codes in 5 minutes. Wrong codes are also counted for the campus (40), because a new kiosk session gets a new `deviceId`.
-- **Pickup codes** stay attached. Undoing a sign-in keeps the code open, so marking the child again cannot skip it, and only a coordinator or admin can undo one.
+- **Pickup codes** stay attached. Undoing a sign-in keeps the code open, so marking the child again cannot skip it, and only the HOD or an admin can undo one.
 - **"Do not release to" notes:** the server refuses a release until that worker has opened the current note. It checks this in the audit log.
 - **Announcements** are one row each. A church-wide one has no `campusId` and lists its campuses in `campusIds` (empty means all). Draft, scheduled, published and expired are worked out from the dates, not stored.
 - **Public notices:** `/notices/[campus]` uses the campus name in the address, for example `/notices/lagos-maryland`. Renaming a campus changes its address. Only published announcements for parents are returned, and a picture stops working when its announcement is no longer shown.
@@ -64,7 +71,7 @@
 - **Security headers** are set in `next.config.ts`. Scripts may come from this site only. Inline scripts are allowed, because blocking them needs a new code on every request, which would stop Next.js saving ready-made pages. Reconsider this in phase 11.
 - **Campus isolation:** `tests/unit/campus-isolation.test.ts` calls every repository method as each Lagos role with Ilorin's ids. A new method without an entry there fails the type check.
 - **Security review in phase 10** found nothing critical and no way to another campus's records. Its six smaller findings were fixed, each with a test except the greeting in the worker's WhatsApp link.
-- **Family PIN guessing:** 5 wrong tries lock for 10 minutes. 15 in a day lock that phone number until the next day, or until a coordinator or admin sets a new PIN. PINs such as 0000 and 1234 are refused.
+- **Family PIN guessing:** 5 wrong tries lock for 10 minutes. 15 in a day lock that phone number until the next day, or until the HOD or an admin sets a new PIN. PINs such as 0000 and 1234 are refused.
 - **Report downloads** use `download`, which writes to the audit log. Service names and lesson topics are checked for children's names when a report is submitted.
 - **Campus names** that would share one parents' page address are refused.
 - **No logo picture for now:** the orange arch was removed on request on 23 December 2026, from the app and the PDFs. The name "Atrium" stays. To add a logo later, change `Logo.tsx` and `PdfPage.tsx`.
@@ -78,26 +85,24 @@
 ## Assumptions
 
 - The mock store runs in one server process. That is fine for a demo, not for real use.
-- A door manager or helper sees no child's record, because the job does not need one.
-- Every worker can see the schedule (names of workers only) and all the campus's lessons, so they can prepare for any class.
-- Coordinators see the details of workers who have served in their blocks, in jobs with no block, or nowhere yet, and only that part of the attendance. Only being present or late at a closed service counts, because coordinators write the schedule themselves. A coordinator who records false attendance and closes the service could still get in; that leaves a record. They can put any worker's name on the schedule.
-- Coordinators plan the classes and doors of their own blocks, and jobs with no block. Only admins plan reception, because it opens every family in the campus. Only admins make a worker inactive.
+- "See everything else" was read as reading, plus the jobs of the day. So a worker can also mark children, sign families in, register first-timers, set a family's first PIN, confirm a pickup and write class reports.
+- A worker cannot edit or delete saved children, import or export, correct a closed register, release a child without the code, change lessons, change worker records or mark worker attendance, write service reports, or open staff accounts and settings. The church did not name these. They were kept with leaders as the safer choice.
+- A worker sees a service report after it is submitted, not the draft.
+- Workers see each other's phone numbers and attendance, because they can see everything in their campus.
 - A new service starts with the rows of the one before it and nobody in them.
 - Only people on the schedule are expected, so only they are marked absent when a service closes.
 - Someone whose attendance is marked cannot be taken off the schedule until the mark is cleared.
-- The people in a class write its report before the service closes. Coordinators and admins can write it at any time.
-- A coordinator's access follows their assigned blocks.
+- Anyone who works in the campus can write a class report, at any time.
 - Weeks run Monday to Sunday in the campus timezone.
 - The class list editor changes names and ages. It cannot add or remove classes, because all history points to these 10.
-- Campus admins cannot invite campus admins. Church admin accounts cannot be made in the app.
+- Head admin accounts cannot be made in the app.
 - An invitation sends no email in the demo. "Accept invitation" in the staff list stands in for the person accepting it.
 - Removed blocks are archived, so past records can still name them.
 - The "do not release to" note is kept with each child's care notes.
 - The audit log is written but has no viewing screen, because none was listed.
 - A child cannot be saved without data consent. A photo needs photo consent, and refusing it later deletes the photo.
-- Desk staff can open only the "do not release to" note, not the other care notes. Opening care notes or the edit page is written to the audit log.
-- Desk staff can set a family's first PIN. Only coordinators and admins can replace one.
-- A coordinator can find, open or join a family only through a child in their own blocks. The duplicate warning says "another block" without naming anyone. The desk or an admin adds a brother or sister in that case.
+- Opening care notes or the edit page is written to the audit log.
+- Workers can set a family's first PIN. Only the HOD and admins can replace one.
 - A child kept in a class on purpose after a birthday stays off the move-up list.
 - The export leaves out care notes.
 - Permanent delete also removes the child's attendance, sign-ins, consents and history, and the family if it was the last child.
@@ -106,41 +111,36 @@
 - A first-timer is a child who joined within 6 days of the service and has never been present before. An import without a "Date joined" counts as joining today.
 - Attendance percentage is days present out of days present plus absent. Excused days are left out, and do not break or add to a run of absences.
 - The absent number for one service still includes people who came to the other service that day.
-- A teacher cannot undo a sign-in made by a parent or the desk. A coordinator or admin can, until pickup starts.
-- Closing a service covers the whole campus, including when a coordinator of one block does it. A closed service cannot be opened again, only corrected.
-- Someone looking at an old register sees totals for children who have since moved class or campus, but not their names.
-- Desk staff do not see the register. They use the "Sign-in" screen.
+- A worker cannot undo a sign-in made at the kiosk or at the "Sign-in" screen. The HOD or an admin can, until pickup starts.
+- A closed service cannot be opened again, only corrected.
+- An old register counts children who have since moved to another campus, without their names.
 - One code covers the whole family for a service. A brother or sister who arrives later uses the same code, which is not shown again.
 - A code can be shown again only within 2 minutes, in case the reply was lost. After that it counts as a lost code.
 - A kiosk signs children in only for a service open today. If several are open, the parent chooses.
 - Kiosk entry screens clear themselves after 60 seconds without a touch.
 - A manual release can be to someone who is not on the list. The name is saved with the sign-in, and only the reason goes in the audit log.
 - "Close kiosk" signs the kiosk out. In the demo that leads back to the demo login.
-- Coordinators see and mark attendance for people serving in their blocks and in jobs with no block. Only admins link a sign-in account.
+- The HOD and admins mark worker attendance and link sign-in accounts.
 - A worker with rows in two blocks at one service is counted once, in the block of their class.
 - Closing a service marks unmarked workers absent, as it does for children. Late counts as served in totals and percentages.
 - Marking a worker present or late saves the time now, in the campus timezone. It can be changed while the service is open.
-- All staff in a campus can see worker photos.
-- Coordinators can write to all workers, parents, or their own blocks and classes. They edit only their own announcements. Campus admins edit all in their campus.
+- The HOD and admins write and edit all announcements of their campus. A worker sees one for a class or block once they are on an open schedule there.
 - A block audience is offered only for one campus, because blocks differ between campuses.
-- Teachers see birthdays for their own class and for all workers, but no worker phone numbers.
+- Workers see every birthday in the campus. The birthday page shows no worker phone numbers or ages to them.
 - The ready-made birthday message holds no name, because the words travel in a WhatsApp link. The sender can add one.
 - Parent announcements do not appear on the staff dashboard. They appear on the kiosk and the parents' page.
-- A church admin on "All campuses" makes shared series. With one campus chosen, they make a series for that campus and can share it later.
-- A coordinator can edit a series only when every class in it is in their blocks. They can set dates, teachers and taught status for any lesson they can see.
+- A head admin on "All campuses" makes shared series. With one campus chosen, they make a series for that campus and can share it later.
+- The HOD and campus admins can edit every series of their campus. In a shared one, they set only dates, teachers and taught status.
 - A lesson cannot be marked taught before its day, and a taught lesson must be set back to planned before it is moved.
 - Moving a lesson for one class shifts only that class's later lessons.
 - PDFs are built with a PDF library on the server, so the text is selectable. Only submitted reports have a PDF.
 - Reports count closed services only. Someone marked excused is not counted as absent.
-- A coordinator sees only their own blocks under "Reports". In a service report they see the whole campus's numbers, because the report is about the whole campus.
 - The overall report lists every active campus, also those not set up. A campus with some services submitted is included, and the missing ones are named as not counted.
 - "Change from previous period" compares with the same number of days just before, and says how many campuses that covered.
 - Different children in an overall report are counted from the attendance when the report is made, for submitted services only.
 - Report file names end in `-v2` and so on for a revised version, and include the service name when a campus had two services that day. An overall report for dates that are not a full week has both dates in its name.
 - The all-campuses home page shows closed services in the last 7 days, whether or not a report was submitted.
 
-- A coordinator can move a child they can see into a class outside their blocks. After that, they no longer see the child.
-- Desk staff can open a child's full record except the care notes, and see parents' phone numbers on birthdays.
 - Someone at a kiosk who types many wrong pickup codes can stop code entry at that campus for 5 minutes. Staff can still release children by hand.
 
 ## How to test by hand
@@ -148,7 +148,7 @@
 1. Run `npm run dev` and open http://localhost:3000/dev/components
 2. Try the page at 360px, 768px and 1280px wide
 3. Tap "Present", then "Undo". Tap "Try again" on the failed row
-4. Run `npm run dev`, open http://localhost:3000 and sign in as church admin
+4. Run `npm run dev`, open http://localhost:3000 and sign in as head admin
 5. Pick Uyo in the campus menu, open "Blocks", choose "Two blocks" and finish setup
 6. Sign in as an Ilorin worker and type `/staff` in the address bar. You should see the no-access page
 7. Sign in as Ilorin campus admin, open "Children" and search for `0800 000 0001`. Two children appear
@@ -160,25 +160,25 @@
 13. On the closed service, choose "Correct" beside a child and give a reason
 14. Open a service, sign out, and sign in as Kiosk. Use a phone and PIN from `SETUP.md`, sign in both children and note the code
 15. Choose "Collect children" and enter the code. Sign in as campus admin and open the service. A banner says who is waiting
-16. As a worker placed at reception, open "Sign-in" to sign in a family without the kiosk
+16. As a worker, open "Sign-in" to sign in a family without the kiosk
 17. Open "Workers" and add one. Put them on the schedule of an open service. Then choose "Worker attendance", mark someone late and change the arrival time
 18. Sign in as a worker and open "My attendance"
 19. Open "Birthdays", choose "Send wishes", change the words and open WhatsApp
 20. Open "Announcements" and publish one for parents with a picture. Look at "Parents' page" and the kiosk
-21. As church admin on "All campuses", publish one for two campuses
+21. As head admin on "All campuses", publish one for two campuses
 22. Open "Lessons", try the list and calendar, open a lesson, add a file and move it with the later ones
-23. As church admin on "All campuses", make a series. Then sign in at another campus and set a teacher
+23. As head admin on "All campuses", make a series. Then sign in at another campus and set a teacher
 24. Open "Reports", choose a class and dates, then "Export CSV" and "Print"
 25. As Manchester campus admin, open "Reports" and the newest service's report. Write remarks, submit it, download the PDF, then choose "Correct this report"
-26. As church admin on "All campuses", open "Reports", then "Overall report". Start it for last week, finish it and choose "Share"
+26. As head admin on "All campuses", open "Reports", then "Overall report". Start it for last week, finish it and choose "Share"
 
 27. At the kiosk, enter a wrong PIN 5 times. It locks for 10 minutes
 28. Open a register and mark a child using only the Tab and Enter keys
 
 29. As campus admin, open a service, choose "Schedule", then "Change schedule". Put "Ilorin Worker 1" in Masterpiece 1 and "Ilorin Worker 2" at reception. Fill in the team and dress code, then "Download PDF"
-30. Sign in as Worker 1. Only Masterpiece 1 shows. Mark children, open "Class reports", write one and download it
-31. Sign in as Worker 3, who has no duty. There is no register and there are no children
-32. Close the service, then sign in as Worker 1 again. The class is no longer open to them
+30. Sign in as Worker 1. "Your duties" shows Masterpiece 1. Mark children, open "Class reports", write one and download it
+31. Sign in as Worker 3, who has no duty. They see every child, worker, report and register too. There is no "Open a service", "Close service", "Change schedule", "Add worker", "Announcements" or "Staff"
+32. Sign in as HOD of Atrium. The menu matches the campus admin's. Under "Staff", only workers and the kiosk can be changed
 
 33. Add two more services for coming days. On the first one's "Change schedule" page, choose "Use for other services", tick both and copy
 

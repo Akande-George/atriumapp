@@ -13,7 +13,7 @@ type CampusSwitcherProps = {
   selectCampus: ServerAction<{ campusId: string | null }>;
 };
 
-/** Church admins only. Everyone else sees their campus name as plain text. */
+/** Head admins only. Everyone else sees their campus name as plain text. */
 export function CampusSwitcher({ campuses, selectedId, selectCampus }: CampusSwitcherProps) {
   const { run, pending, error } = useAction(selectCampus);
   return (

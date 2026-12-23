@@ -32,7 +32,7 @@ type PickupListProps = {
   countryCode: string;
   viewWarning: ViewWarning;
   release: ServerAction<{ checkInId: string; collectorId: string }>;
-  /** Coordinators and admins only. */
+  /** The HOD and admins only. */
   releaseManually?: ServerAction<ManualRelease>;
 };
 

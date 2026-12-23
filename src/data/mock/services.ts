@@ -2,7 +2,7 @@ import type { ServiceRepository, ServiceSummary } from "@/data/contracts";
 import { AppError, notFoundError } from "@/lib/errors";
 import { assertCan, campusOf } from "@/lib/permissions";
 import type { Actor, Id, Service } from "@/types";
-import { campusRow, coversClass, isInCampus, servesAt, todayAt } from "./access";
+import { campusRow, isInCampus, todayAt } from "./access";
 import { markRestAbsent } from "./attendance";
 import { startSchedule } from "./schedule-rules";
 import type { MockStore } from "./store";
@@ -11,11 +11,11 @@ import { markRestOfWorkersAbsent } from "./workers";
 
 export function findService(rows: Rows, actor: Actor, id: Id): Service {
   const service = rows.services.find((item) => item.id === id);
-  if (!service || !isInCampus(actor, service) || !servesAt(actor, id)) throw notFoundError();
+  if (!service || !isInCampus(actor, service)) throw notFoundError();
   return service;
 }
 
-export function summarise(rows: Rows, actor: Actor, service: Service): ServiceSummary {
+export function summarise(rows: Rows, service: Service): ServiceSummary {
   const { id, campusId, date, name, startTime, status } = service;
   return {
     id,
@@ -24,7 +24,7 @@ export function summarise(rows: Rows, actor: Actor, service: Service): ServiceSu
     name,
     startTime,
     status,
-    present: rows.child_attendance.filter((item) => item.serviceId === id && item.status === "present" && coversClass(actor, item.classId)).length,
+    present: rows.child_attendance.filter((item) => item.serviceId === id && item.status === "present").length,
     signedIn: rows.check_ins.filter((item) => item.serviceId === id && !item.signedOutAt).length,
   };
 }
@@ -42,15 +42,15 @@ export function createServiceRepository(store: MockStore): ServiceRepository {
       const campusId = campusOf(actor);
       return store.read((rows) =>
         rows.services
-          .filter((service) => service.campusId === campusId && servesAt(actor, service.id))
+          .filter((service) => service.campusId === campusId)
           .sort((a, b) => `${b.date}${b.startTime}`.localeCompare(`${a.date}${a.startTime}`))
-          .map((service) => summarise(rows, actor, service)),
+          .map((service) => summarise(rows, service)),
       );
     },
 
     async get(actor, id) {
       assertCan(actor, "services.view");
-      return store.read((rows) => summarise(rows, actor, findService(rows, actor, id)));
+      return store.read((rows) => summarise(rows, findService(rows, actor, id)));
     },
 
     async create(actor, input) {
@@ -84,7 +84,7 @@ export function createServiceRepository(store: MockStore): ServiceRepository {
         const service = findService(tx.rows, actor, id);
         if (service.status === "closed") return;
         if (service.date > todayAt(tx.rows, service.campusId, tx.now)) throw new AppError("invalid", "This service has not started yet.");
-        const { signedIn } = summarise(tx.rows, actor, service);
+        const { signedIn } = summarise(tx.rows, service);
         if (signedIn > 0) {
           const who = signedIn === 1 ? "1 child is" : `${signedIn} children are`;
           throw new AppError("conflict", `${who} still signed in. Record each pickup before closing.`);

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ACCOUNT_ROLES } from "@/types";
+import { ROLES } from "@/types";
 
 const text = (label: string, max = 100) =>
   z.string().trim().min(1, `Enter ${label}.`).max(max, `Keep this under ${max} characters.`);
@@ -47,14 +47,11 @@ export const classListSchema = z.object({
 });
 export type ClassListValues = z.infer<typeof classListSchema>;
 
-export const staffAccessSchema = z.object({
-  role: z.enum(ACCOUNT_ROLES),
-  blockIds: z.array(z.uuid()),
-});
-export const staffInviteSchema = staffAccessSchema.extend({
+export const staffInviteSchema = z.object({
+  role: z.enum(ROLES),
   fullName: text("a name"),
   email: z.email("Enter a valid email address."),
 });
 export type StaffInviteValues = z.infer<typeof staffInviteSchema>;
-export const staffUpdateSchema = staffAccessSchema.extend({ staffId: z.uuid() });
+export const staffUpdateSchema = staffInviteSchema.pick({ role: true }).extend({ staffId: z.uuid() });
 export const staffStatusSchema = z.object({ staffId: z.uuid(), status: z.enum(["active", "inactive"]) });

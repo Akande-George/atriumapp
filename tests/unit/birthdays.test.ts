@@ -37,17 +37,16 @@ describe("birthdays", () => {
     expect(list.map((item) => item.id)).not.toContain(child.id);
   });
 
-  it("shows a teacher only their own class, and no worker ages or phone numbers", async () => {
-    const teacher = t.actor("teacher");
-    const [colleague] = (await t.rows()).workers.filter((item) => item.campusId === teacher.campusId && item.birthDay);
+  it("shows a worker every child in the campus, but no worker ages or phone numbers", async () => {
+    const worker = t.actor("worker");
+    const [colleague] = (await t.rows()).workers.filter((item) => item.campusId === worker.campusId && item.birthDay);
     await t.store.write(null, (tx) => void tx.update("workers", colleague.id, { birthYear: 1990 }));
     const forAdmin = await t.data.birthdays.list(t.actor("campus_admin"), "2027-01-01", "2027-12-31");
     expect(forAdmin.find((item) => item.id === colleague.id)?.turning).toBe(37);
-    const year = await t.data.birthdays.list(teacher, "2027-01-01", "2027-12-31");
-    const mine = new Set((await t.data.children.list(teacher)).map((child) => child.id));
+    const year = await t.data.birthdays.list(worker, "2027-01-01", "2027-12-31");
     const children = year.filter((item) => item.kind === "child");
     expect(children.length).toBeGreaterThan(0);
-    expect(children.every((item) => mine.has(item.id))).toBe(true);
+    expect(children).toHaveLength(forAdmin.filter((item) => item.kind === "child").length);
     expect(year.filter((item) => item.kind === "worker").every((item) => item.contact === null && item.turning === null)).toBe(true);
   });
 

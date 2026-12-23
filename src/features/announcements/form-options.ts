@@ -9,14 +9,10 @@ export async function announcementFormOptions(actor: Actor, campusId: Id | null)
     campusId === null ? data.campuses.list(actor) : [],
     campusId === null || actor.campusId === null ? null : data.setup.getLayout(actor),
   ]);
-  const isCoordinator = actor.role === "coordinator";
   return {
     campuses: campusId === null ? campuses.filter((item) => item.active).map(({ id, name }) => ({ value: id, label: name })) : undefined,
-    classes: classes.filter((item) => !isCoordinator || actor.classIds.includes(item.id)).map(({ id, name }) => ({ value: id, label: name })),
+    classes: classes.map(({ id, name }) => ({ value: id, label: name })),
     // With one block, "all workers" already says the same thing.
-    blocks:
-      layout && layout.blocks.length > 1
-        ? layout.blocks.filter((item) => !isCoordinator || actor.blockIds.includes(item.id)).map(({ id, name }) => ({ value: id, label: name }))
-        : [],
+    blocks: layout && layout.blocks.length > 1 ? layout.blocks.map(({ id, name }) => ({ value: id, label: name })) : [],
   };
 }

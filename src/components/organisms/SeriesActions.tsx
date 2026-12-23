@@ -13,7 +13,7 @@ type SeriesActionsProps = {
   title: string;
   startDate: string;
   duplicate: ServerAction<{ id: string; title: string; startDate: string }>;
-  /** Church admins only, for a series that belongs to one campus. */
+  /** Head admins only, for a series that belongs to one campus. */
   share?: ServerAction<{ id: string }>;
   /** Left out for people who may not change this series. */
   archive?: ServerAction<{ id: string }>;
@@ -69,7 +69,7 @@ export function SeriesActions({ seriesId, title, startDate, duplicate, share, ar
         open={open === "share"}
         onClose={hide}
         title="Share with all campuses?"
-        description="Every campus will see this series and set its own dates and teachers. After this, only a church admin can change the lessons."
+        description="Every campus will see this series and set its own dates and teachers. After this, only a head admin can change the lessons."
       >
         <FormError message={sharing.error} />
         <Button disabled={sharing.pending} onClick={() => sharing.run({ id: seriesId })}>

@@ -21,7 +21,7 @@ type AnnouncementFormProps = {
   hasImage: boolean;
   blocks: SelectOption[];
   classes: SelectOption[];
-  /** Given only when a church admin may choose campuses. */
+  /** Given only when a head admin may choose campuses. */
   campuses?: SelectOption[];
   save: ServerAction<FormData>;
 };

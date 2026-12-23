@@ -2,12 +2,12 @@ import type {
   CampusRepository,
   ClassRepository,
   SetupRepository,
-  StaffAccess,
   StaffRepository,
 } from "@/data/contracts";
 import { campusSlug } from "@/lib/campus-link";
 import { AppError, forbiddenError, notFoundError } from "@/lib/errors";
-import { assertCan, assertSameCampus, campusOf } from "@/lib/permissions";
+import { ROLE_LABELS } from "@/lib/labels";
+import { assertCan, assertSameCampus, campusOf, outranks } from "@/lib/permissions";
 import { STARTING_LAYOUTS } from "@/lib/starting-layouts";
 import type { Actor, Block, Id, StaffProfile } from "@/types";
 import { audit } from "./audit";
@@ -189,10 +189,6 @@ export function createSetupRepository(store: MockStore): SetupRepository {
         if (tx.rows.campus_class_blocks.some((item) => item.campusId === campusId && item.blockId === blockId)) {
           throw new AppError("conflict", "Move this block's classes to another block first.");
         }
-        for (const assignment of tx.rows.staff_assignments.filter((item) => item.blockId === blockId)) {
-          tx.remove("staff_assignments", assignment.id);
-          audit(tx, actor, "staff.updated", { campusId, entityId: assignment.staffId, detail: "Block removed, so access to it ended" });
-        }
         tx.update("blocks", blockId, { archived: true });
       }),
 
@@ -255,30 +251,13 @@ export function createClassRepository(store: MockStore): ClassRepository {
 }
 
 export function createStaffRepository(store: MockStore): StaffRepository {
-  const isAbove = (actor: Actor, role: StaffProfile["role"]) =>
-    actor.role !== "church_admin" && (role === "campus_admin" || role === "church_admin");
-
   function assertCanEdit(tx: Transaction, actor: Actor, staffId: Id): StaffProfile {
     const staff = tx.rows.staff_profiles.find((item) => item.id === staffId);
     assertSameCampus(actor, staff);
     const found = staff as StaffProfile;
     if (found.id === actor.staffId) throw new AppError("forbidden", "You cannot change your own account.");
-    if (isAbove(actor, found.role) || found.role === "church_admin") throw forbiddenError();
+    if (!outranks(actor, found.role)) throw forbiddenError();
     return found;
-  }
-
-  function setAccess(tx: Transaction, actor: Actor, staffId: Id, campusId: Id, access: StaffAccess): void {
-    if (isAbove(actor, access.role) || access.role === "church_admin") throw forbiddenError();
-    const blockIds = access.role === "coordinator" ? [...new Set(access.blockIds)] : [];
-    if (access.role === "coordinator" && blockIds.length === 0) {
-      throw new AppError("invalid", "Choose at least one block for a coordinator.");
-    }
-    const campusBlocks = activeBlocks(tx.rows, campusId).map((block) => block.id);
-    if (blockIds.some((id) => !campusBlocks.includes(id))) throw notFoundError();
-    for (const row of tx.rows.staff_assignments.filter((item) => item.staffId === staffId)) {
-      tx.remove("staff_assignments", row.id);
-    }
-    for (const blockId of blockIds) tx.insert("staff_assignments", { campusId, staffId, blockId });
   }
 
   return {
@@ -288,7 +267,6 @@ export function createStaffRepository(store: MockStore): StaffRepository {
         rows.staff_profiles
           .filter((staff) => actor.campusId === null || staff.campusId === actor.campusId)
           .map(({ id, campusId, fullName, email, role, status }) => {
-            const assignments = rows.staff_assignments.filter((item) => item.staffId === id);
             return {
               id,
               campusId,
@@ -297,16 +275,16 @@ export function createStaffRepository(store: MockStore): StaffRepository {
               role,
               status,
               campusName: rows.campuses.find((campus) => campus.id === campusId)?.name ?? null,
-              blockIds: assignments.map((item) => item.blockId),
-              canEdit: id !== actor.staffId && role !== "church_admin" && !isAbove(actor, role),
+              canEdit: id !== actor.staffId && outranks(actor, role),
             };
           })
           .sort((a, b) => a.fullName.localeCompare(b.fullName)),
       );
     },
 
-    async invite(actor, { fullName, email, ...access }) {
+    async invite(actor, { fullName, email, role }) {
       assertCan(actor, "staff.manage");
+      if (!outranks(actor, role)) throw forbiddenError();
       const campusId = campusOf(actor);
       return store.write(actor.staffId, (tx) => {
         const address = email.trim().toLowerCase();
@@ -317,24 +295,22 @@ export function createStaffRepository(store: MockStore): StaffRepository {
           campusId,
           fullName: fullName.trim(),
           email: address,
-          role: access.role,
+          role,
           status: "invited",
         });
-        setAccess(tx, actor, staff.id, campusId, access);
-        audit(tx, actor, "staff.invited", { campusId, entityId: staff.id, detail: `Invited as ${access.role}` });
+        audit(tx, actor, "staff.invited", { campusId, entityId: staff.id, detail: `Invited as ${ROLE_LABELS[role]}` });
         return staff.id;
       });
     },
 
-    async updateAccess(actor, staffId, access) {
+    async updateRole(actor, staffId, role) {
       assertCan(actor, "staff.manage");
+      if (!outranks(actor, role)) throw forbiddenError();
       await store.write(actor.staffId, (tx) => {
         const staff = assertCanEdit(tx, actor, staffId);
-        const campusId = staff.campusId as Id;
-        setAccess(tx, actor, staffId, campusId, access);
-        const detail = `Role changed from ${staff.role} to ${access.role}`;
-        tx.update("staff_profiles", staffId, { role: access.role });
-        audit(tx, actor, "staff.updated", { campusId, entityId: staffId, detail });
+        const detail = `Role changed from ${ROLE_LABELS[staff.role]} to ${ROLE_LABELS[role]}`;
+        tx.update("staff_profiles", staffId, { role });
+        audit(tx, actor, "staff.updated", { campusId: staff.campusId, entityId: staffId, detail });
       });
     },
 

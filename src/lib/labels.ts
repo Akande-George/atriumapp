@@ -1,12 +1,10 @@
 import type { AnnouncementStatus, ChildAttendanceStatus, ChildStatus, Gender, LessonStatus, PostKind, Role, StaffStatus, WorkerAttendanceStatus } from "@/types";
 
 export const ROLE_LABELS: Record<Role, string> = {
-  church_admin: "Church admin",
+  church_admin: "Head admin",
   campus_admin: "Campus admin",
-  coordinator: "Coordinator",
+  hod: "HOD of Atrium",
   worker: "Worker",
-  teacher: "Teacher",
-  desk: "Reception",
   kiosk: "Kiosk",
 };
 

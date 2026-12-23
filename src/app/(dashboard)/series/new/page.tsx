@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "New series" };
 
 export default async function NewSeriesPage() {
   const actor = await requirePage("series.manage");
-  const classes = await seriesClassOptions(actor);
+  const classes = await seriesClassOptions();
   return (
     <DetailPageTemplate
       back={{ href: "/series", label: "Sermon series" }}

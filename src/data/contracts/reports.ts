@@ -61,7 +61,7 @@ export interface ReportRepository {
   /** Rows for a CSV file, with a heading row. Written to the audit log. */
   exportRows(actor: Actor, filter: ReportFilter, view: ReportView): Promise<(string | number | null)[][]>;
   dashboard(actor: Actor): Promise<DashboardNumbers>;
-  /** Church admins only. Live numbers for every active campus. */
+  /** Head admins only. Live numbers for every active campus. */
   campusTotals(actor: Actor, period: Period): Promise<CampusTotals[]>;
 }
 
@@ -81,7 +81,7 @@ export interface ServiceReportRepository {
   forService(actor: Actor, serviceId: Id): Promise<ServiceReportPage>;
   /** Only after the service closes. After a report is submitted, this starts a correction. */
   saveDraft(actor: Actor, serviceId: Id, texts: ReportTexts): Promise<void>;
-  /** Campus and church admins only. Keeps a fixed copy of the numbers. */
+  /** The HOD and admins only. Keeps a fixed copy of the numbers. */
   submit(actor: Actor, serviceId: Id, texts: ReportTexts): Promise<void>;
   /** One submitted version, for its PDF. Written to the audit log. */
   download(actor: Actor, id: Id): Promise<{ report: SubmittedServiceReport; sharesDay: boolean; timezone: string }>;
@@ -94,7 +94,7 @@ export type CampusSubmissions = {
 };
 export type OverallReportSummary = Pick<OverallReport, "id" | "from" | "to" | "version" | "status" | "preparedByName" | "submittedAt">;
 
-/** Church admins only. */
+/** Head admins only. */
 export interface OverallReportRepository {
   list(actor: Actor): Promise<OverallReportSummary[]>;
   /** Who has submitted, for every active campus. */

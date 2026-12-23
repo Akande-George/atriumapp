@@ -7,7 +7,7 @@ export type SeriesInput = Pick<Series, "title" | "season" | "theme" | "descripti
 export type SeriesSummary = Pick<Series, "id" | "title" | "season" | "theme" | "startDate" | "endDate" | "coverFileId"> & {
   classes: NamedClass[];
   lessonCount: number;
-  /** Made by a church admin for every campus. */
+  /** Made by a head admin for every campus. */
   isShared: boolean;
   canEdit: boolean;
 };
@@ -45,10 +45,10 @@ export interface SeriesRepository {
   /** Shared series and the campus's own, for the classes this person covers. Newest first. */
   list(actor: Actor): Promise<SeriesSummary[]>;
   get(actor: Actor, id: Id): Promise<SeriesDetails>;
-  /** A church admin on "All campuses" makes a shared series. Everyone else makes one for their campus. */
+  /** A head admin on "All campuses" makes a shared series. Everyone else makes one for their campus. */
   create(actor: Actor, input: SeriesInput): Promise<Id>;
   update(actor: Actor, id: Id, input: SeriesInput): Promise<void>;
-  /** Church admins only. The campus that made it keeps its own dates. */
+  /** Head admins only. The campus that made it keeps its own dates. */
   share(actor: Actor, id: Id): Promise<void>;
   /** Copies the lessons and files with new dates. Nothing in the copy is marked taught. */
   duplicate(actor: Actor, id: Id, input: { title: string; startDate: IsoDate }): Promise<Id>;

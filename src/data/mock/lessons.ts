@@ -3,7 +3,7 @@ import { addDays, daysBetween, isRealDate } from "@/lib/dates";
 import { AppError, notFoundError } from "@/lib/errors";
 import { assertCan, can, campusOf } from "@/lib/permissions";
 import type { Actor, CampusLesson, Id, IsoDate, Lesson, Series } from "@/types";
-import { coversLessons, isInCampus, todayAt } from "./access";
+import { isInCampus, todayAt } from "./access";
 import { canEditSeries, canSeeSeries, findEditableSeries, seriesClasses } from "./series";
 import type { MockStore, Transaction } from "./store";
 import type { Rows } from "./tables";
@@ -28,7 +28,7 @@ export function planOf(rows: Rows, actor: Actor, lesson: Lesson): Plan {
 
 export function canSeeLesson(rows: Rows, actor: Actor, lesson: Lesson): boolean {
   const series = rows.series.find((item) => item.id === lesson.seriesId) as Series;
-  return !lesson.archived && canSeeSeries(rows, actor, series) && (lesson.classId === null || coversLessons(actor, lesson.classId));
+  return !lesson.archived && canSeeSeries(actor, series);
 }
 
 export const lessonsOf = (rows: Rows, actor: Actor, series: Series): Lesson[] =>
@@ -113,7 +113,7 @@ export function createLessonRepository(store: MockStore): LessonRepository {
             .map((file) => ({ id: file.id, name: file.name ?? "File", size: file.size })),
           teacherWorkerId: planOf(rows, actor, lesson).teacherWorkerId,
           isShared: series.campusId === null,
-          canEdit: canEditSeries(rows, actor, series),
+          canEdit: canEditSeries(actor, series),
           canSchedule: can(actor, "series.manage") && planCampus(actor, lesson) !== null,
         };
       });

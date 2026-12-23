@@ -44,18 +44,18 @@ describe("attendance reports", () => {
     expect((await t.data.reports.attendance(t.actor("campus_admin", "Lagos"), everything)).blocks).toEqual([]);
   });
 
-  it("gives a coordinator only their own blocks, and nothing to teachers, desk or kiosk", async () => {
-    const coordinator = t.actor("coordinator");
-    const own = await t.data.reports.attendance(coordinator, everything);
+  it("gives the HOD and workers the whole campus, lets only leaders export, and gives the kiosk nothing", async () => {
     const all = await t.data.reports.attendance(t.actor("campus_admin"), everything);
-    expect(own.totals.present).toBeGreaterThan(0);
-    expect(own.totals.present).toBeLessThan(all.totals.present);
-    expect(own.classes.every((item) => coordinator.classIds.includes(item.id))).toBe(true);
-    for (const role of ["teacher", "desk", "kiosk"] as Role[]) {
-      await expect(t.data.reports.attendance(t.actor(role), everything)).rejects.toMatchObject(forbidden);
+    expect(all.totals.present).toBeGreaterThan(0);
+    for (const role of ["hod", "worker"] as Role[]) expect(await t.data.reports.attendance(t.actor(role), everything)).toEqual(all);
+    await expect(t.data.reports.exportRows(t.actor("hod"), everything, "children")).resolves.toBeTruthy();
+    await expect(t.data.reports.attendance(t.actor("kiosk"), everything)).rejects.toMatchObject(forbidden);
+    for (const role of ["worker", "kiosk"] as Role[]) {
       await expect(t.data.reports.exportRows(t.actor(role), everything, "children")).rejects.toMatchObject(forbidden);
     }
-    await expect(t.data.reports.campusTotals(t.actor("campus_admin"), LAST_WEEK)).rejects.toMatchObject(forbidden);
+    for (const role of ["campus_admin", "hod", "worker"] as Role[]) {
+      await expect(t.data.reports.campusTotals(t.actor(role), LAST_WEEK)).rejects.toMatchObject(forbidden);
+    }
   });
 
   it("writes exports to the audit log without names", async () => {
@@ -65,12 +65,11 @@ describe("attendance reports", () => {
     expect(entry.detail).not.toContain(String(list[1][0]));
   });
 
-  it("limits a teacher's dashboard to their class", async () => {
-    const mine = await t.data.reports.dashboard(t.actor("teacher"));
+  it("shows a worker the same dashboard as an admin", async () => {
     const all = await t.data.reports.dashboard(t.actor("campus_admin"));
     expect(all.trend).toHaveLength(8);
     expect(all.trend.at(-1)?.date).toBe(SUNDAY);
-    expect(mine.trend.at(-1)!.present).toBeLessThan(all.trend.at(-1)!.present);
+    expect(await t.data.reports.dashboard(t.actor("worker"))).toEqual(all);
     await expect(t.data.reports.dashboard(t.actor("kiosk"))).rejects.toMatchObject(forbidden);
   });
 });
@@ -96,17 +95,21 @@ describe("service reports", () => {
     expect(ilorin.live.blocks).toHaveLength(2);
   });
 
-  it("is drafted by a coordinator and submitted by a campus admin", async () => {
+  it("is written and submitted by leaders, and a worker sees it only once it is submitted", async () => {
     const admin = t.actor("campus_admin", "Manchester");
-    const coordinator = t.actor("coordinator", "Manchester");
+    const [hod, worker] = [t.actor("hod", "Manchester"), t.actor("worker", "Manchester")];
     const serviceId = await serviceOn("Manchester");
-    await t.data.serviceReports.saveDraft(coordinator, serviceId, words({ highlights: "Good singing" }));
-    await expect(t.data.serviceReports.submit(coordinator, serviceId, words())).rejects.toMatchObject(forbidden);
+    await t.data.serviceReports.saveDraft(hod, serviceId, words({ highlights: "Good singing" }));
+    expect((await t.data.serviceReports.forService(admin, serviceId)).draft).toMatchObject({ highlights: "Good singing" });
+    expect(await t.data.serviceReports.forService(worker, serviceId)).toMatchObject({ draft: null, submitted: [] });
+    await expect(t.data.serviceReports.saveDraft(worker, serviceId, words())).rejects.toMatchObject(forbidden);
+    await expect(t.data.serviceReports.submit(worker, serviceId, words())).rejects.toMatchObject(forbidden);
     await t.data.serviceReports.submit(admin, serviceId, words({ highlights: "Great singing" }));
-    const { draft, submitted } = await t.data.serviceReports.forService(admin, serviceId);
+    const { draft, submitted } = await t.data.serviceReports.forService(worker, serviceId);
     expect(draft).toBeNull();
     expect(submitted).toHaveLength(1);
-    expect(submitted[0]).toMatchObject({ version: 1, highlights: "Great singing", preparedByName: coordinator.name, submittedByName: admin.name });
+    expect(submitted[0]).toMatchObject({ version: 1, highlights: "Great singing", preparedByName: hod.name, submittedByName: admin.name });
+    await expect(t.data.serviceReports.submit(hod, serviceId, words({ highlights: "Corrected" }))).resolves.toBeUndefined();
   });
 
   it("keeps a fixed copy, and a correction makes a new version", async () => {
@@ -155,16 +158,14 @@ describe("service reports", () => {
     expect((await t.rows()).audit_logs).toContainEqual(expect.objectContaining({ action: "data.exported", entityId: id, actorName: admin.name }));
   });
 
-  it("cannot be read or written from another campus, or by other roles", async () => {
+  it("cannot be read or written from another campus, or by the kiosk", async () => {
     const lagos = t.actor("campus_admin", "Lagos");
     const serviceId = await serviceOn("Ilorin");
     const [{ id }] = (await t.data.serviceReports.forService(t.actor("campus_admin"), serviceId)).submitted;
     await expect(t.data.serviceReports.forService(lagos, serviceId)).rejects.toMatchObject(notFound);
     await expect(t.data.serviceReports.download(lagos, id)).rejects.toMatchObject(notFound);
     await expect(t.data.serviceReports.submit(lagos, serviceId, words())).rejects.toMatchObject(notFound);
-    for (const role of ["teacher", "desk", "kiosk"] as Role[]) {
-      await expect(t.data.serviceReports.download(t.actor(role), id)).rejects.toMatchObject(forbidden);
-    }
+    await expect(t.data.serviceReports.download(t.actor("kiosk"), id)).rejects.toMatchObject(forbidden);
   });
 });
 
@@ -211,10 +212,10 @@ describe("the overall report", () => {
     expect(await t.data.overallReports.list(church)).toHaveLength(2);
   });
 
-  it("is for church admins only, and needs at least one submitted report", async () => {
+  it("is for head admins only, and needs at least one submitted report", async () => {
     const church = t.actor("church_admin", null);
     const id = await t.data.overallReports.start(church, LAST_WEEK);
-    for (const role of ["campus_admin", "coordinator", "teacher", "desk", "kiosk"] as Role[]) {
+    for (const role of ["campus_admin", "hod", "worker", "kiosk"] as Role[]) {
       const actor = t.actor(role);
       for (const attempt of [
         t.data.overallReports.list(actor),

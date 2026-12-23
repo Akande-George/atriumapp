@@ -68,7 +68,7 @@ export type WorkerRegister = {
 };
 
 export interface WorkerAttendanceRepository {
-  /** Everyone on the schedule. A coordinator gets their own blocks, and jobs that belong to no block. */
+  /** Everyone on the schedule. */
   register(actor: Actor, serviceId: Id): Promise<WorkerRegister>;
   /** Safe to send twice. Null clears the mark. The time now is used when no arrival time is given. */
   mark(actor: Actor, serviceId: Id, workerId: Id, mark: WorkerMark | null): Promise<WorkerMark | null>;

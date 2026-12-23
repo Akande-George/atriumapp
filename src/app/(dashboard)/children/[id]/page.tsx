@@ -76,7 +76,6 @@ export default async function ChildPage({ params }: PageProps<"/children/[id]">)
           childId={child.id}
           hasAlert={child.hasCareAlert}
           countryCode={child.countryCode}
-          pickupWarningOnly={actor.role === "desk"}
           view={viewCareNotesAction}
         />
       </PageSection>

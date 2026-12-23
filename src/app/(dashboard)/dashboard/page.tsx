@@ -63,13 +63,11 @@ export default async function DashboardPage() {
 
   const today = todayIn(current.timezone);
   const sunday = addDays(mondayOf(today), 6);
-  const seesLessons = can(actor, "lessons.view");
-  const seesNumbers = can(actor, "services.view");
   const [notices, birthdays, lessons, numbers, duties] = await Promise.all([
     data.announcements.forMe(actor),
     data.birthdays.list(actor, today, addDays(today, 7)),
-    seesLessons ? data.lessons.list(actor, sunday, sunday) : [],
-    seesNumbers ? data.reports.dashboard(actor) : null,
+    data.lessons.list(actor, sunday, sunday),
+    data.reports.dashboard(actor),
     can(actor, "attendance.own") ? data.schedules.mine(actor) : undefined,
   ]);
   return (
@@ -79,7 +77,7 @@ export default async function DashboardPage() {
           {duties === null ? (
             <p className="text-muted-foreground">Your account is not linked to a worker record yet. Ask a campus admin to link it.</p>
           ) : duties.length === 0 ? (
-            <p className="text-muted-foreground">You are not on a schedule yet. When a coordinator adds you, it shows here.</p>
+            <p className="text-muted-foreground">You are not on a schedule yet. When the HOD or an admin adds you, it shows here.</p>
           ) : (
             <ul className="divide-y rounded-xl border">
               {duties.map((duty) => (
@@ -95,7 +93,7 @@ export default async function DashboardPage() {
                         {duty.arrivalTime ? `. Resumption time ${duty.arrivalTime}` : ""}
                       </span>
                     </span>
-                    {duty.isCurrent ? <StatusDot tone="success" label="On duty now" /> : null}
+                    {duty.isToday ? <StatusDot tone="success" label="Today" /> : null}
                   </Link>
                 </li>
               ))}
@@ -103,41 +101,37 @@ export default async function DashboardPage() {
           )}
         </PageSection>
       )}
-      {numbers ? (
-        <PageSection title="Today">
-          {numbers.today.length === 0 ? <p className="text-muted-foreground">No service has been opened today.</p> : null}
-          {numbers.today.map((service) => (
-            <div key={service.id} className="grid gap-3">
-              <h3 className="font-medium">
-                <Link href={`/services/${service.id}`} className="inline-flex min-h-11 items-center underline underline-offset-4">
-                  {service.name}, {service.startTime}
-                </Link>
-              </h3>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <StatCard label="Present" value={service.counts.present} />
-                <StatCard label="Still signed in" value={service.signedIn} />
-                <StatCard label="First-timers" value={service.counts.firstTimers} />
-                <StatCard label="Absent" value={service.counts.absent} note={service.status === "open" ? "Filled in when it closes" : undefined} />
-              </div>
+      <PageSection title="Today">
+        {numbers.today.length === 0 ? <p className="text-muted-foreground">No service has been opened today.</p> : null}
+        {numbers.today.map((service) => (
+          <div key={service.id} className="grid gap-3">
+            <h3 className="font-medium">
+              <Link href={`/services/${service.id}`} className="inline-flex min-h-11 items-center underline underline-offset-4">
+                {service.name}, {service.startTime}
+              </Link>
+            </h3>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <StatCard label="Present" value={service.counts.present} />
+              <StatCard label="Still signed in" value={service.signedIn} />
+              <StatCard label="First-timers" value={service.counts.firstTimers} />
+              <StatCard label="Absent" value={service.counts.absent} note={service.status === "open" ? "Filled in when it closes" : undefined} />
             </div>
-          ))}
-        </PageSection>
-      ) : null}
-      {seesLessons ? (
-        <PageSection title="This Sunday" description={formatDate(sunday, "day")}>
-          {lessons.length === 0 ? (
-            <p className="text-muted-foreground">No lesson is planned for this Sunday.</p>
-          ) : (
-            <ul className="divide-y rounded-xl border">
-              {lessons.map((lesson) => (
-                <li key={lesson.id}>
-                  <LessonRow lesson={lesson} showSeries />
-                </li>
-              ))}
-            </ul>
-          )}
-        </PageSection>
-      ) : null}
+          </div>
+        ))}
+      </PageSection>
+      <PageSection title="This Sunday" description={formatDate(sunday, "day")}>
+        {lessons.length === 0 ? (
+          <p className="text-muted-foreground">No lesson is planned for this Sunday.</p>
+        ) : (
+          <ul className="divide-y rounded-xl border">
+            {lessons.map((lesson) => (
+              <li key={lesson.id}>
+                <LessonRow lesson={lesson} showSeries />
+              </li>
+            ))}
+          </ul>
+        )}
+      </PageSection>
       <PageSection title="Announcements">
         <StaffNotices items={notices} markRead={markAnnouncementReadAction} />
       </PageSection>
@@ -152,11 +146,9 @@ export default async function DashboardPage() {
       >
         <BirthdayList items={birthdays} today={today} message={birthdayMessage(current.logoText)} emptyText="No birthdays in the next 7 days." />
       </PageSection>
-      {numbers ? (
-        <PageSection title="Children present" description="The last 8 closed services">
-          <TrendChart services={numbers.trend} />
-        </PageSection>
-      ) : null}
+      <PageSection title="Children present" description="The last 8 closed services">
+        <TrendChart services={numbers.trend} />
+      </PageSection>
     </ListPageTemplate>
   );
 }

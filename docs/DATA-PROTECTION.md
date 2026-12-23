@@ -12,9 +12,9 @@ Atrium holds children's names, birth dates, photos, addresses, health and allerg
 4. **What proves consent?** Atrium saves who agreed, the date and who recorded it, for data and for photos. Is that enough, or is a signature needed?
 5. **What happens when a parent changes their mind?** Refusing photo consent deletes the photo. Decide what happens when someone withdraws consent for the data itself.
 6. **What if parents disagree, or a guardian brings the child?** Decide who may give consent, and how staff check.
-7. **Who may see care notes?** Atrium logs every viewing. Decide who checks that log, and how often.
+7. **Who may see children's records and care notes?** Every worker in a campus can open every child's record there at any time: address, parents' phone numbers, allergies and medical notes. The church chose this on 23 December 2026. Ask your adviser whether every worker needs all of it, or only the children they look after that day. Atrium logs every viewing of care notes. Decide who checks that log, and how often.
 8. **What about WhatsApp?** Birthday wishes and follow-ups open WhatsApp with the parent's number. Tell parents about this.
-9. **What do workers agree to?** Workers' phone numbers, birthdays and photos are held too.
+9. **What do workers agree to?** Workers' phone numbers, birthdays and photos are held too, and every other worker in the campus can see the phone numbers and attendance.
 
 ## How long to keep records
 
@@ -59,7 +59,7 @@ Start with the regulator's guide on [children's information](https://ico.org.uk/
 5. **Retention.** UK law sets no fixed period. You must choose one and be able to explain it.
 6. **Breaches.** Confirm who reports to the regulator, and how fast.
 7. **Data protection fee.** Confirm whether the church must pay it or is exempt.
-8. **Nigeria seeing Manchester's records.** A church admin in Nigeria can open them. Under UK rules that may count as sending data abroad. Confirm whether an [agreement for international transfers](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/international-transfers/a-brief-guide-to-international-transfers/) is needed. The overall report holds numbers only, but it does name staff who prepared reports.
+8. **Nigeria seeing Manchester's records.** A head admin in Nigeria can open them. Under UK rules that may count as sending data abroad. Confirm whether an [agreement for international transfers](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/international-transfers/a-brief-guide-to-international-transfers/) is needed. The overall report holds numbers only, but it does name staff who prepared reports.
 9. **Safeguarding.** Confirm with your UK safeguarding lead how long sign-in and collection records must be kept.
 
 ## Before real records go in

@@ -5,7 +5,7 @@ import { getActor } from "@/features/session";
 import { formatDate, todayIn } from "@/lib/dates";
 import { overallReportFileName } from "@/lib/report-text";
 
-/** A finished report for all campuses. The repository allows church admins only. */
+/** A finished report for all campuses. The repository allows head admins only. */
 export async function GET(_request: Request, { params }: RouteContext<"/files/reports/overall/[id]">): Promise<Response> {
   const actor = await getActor();
   if (!actor) return new Response(null, { status: 401 });

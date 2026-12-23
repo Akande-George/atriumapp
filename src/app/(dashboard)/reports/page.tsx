@@ -17,6 +17,7 @@ import { exportReportAction } from "@/features/reports/actions";
 import { REPORT_VIEWS, reportFilterSchema } from "@/features/reports/schemas";
 import { requirePage } from "@/features/session";
 import { addDays, formatDate, todayIn } from "@/lib/dates";
+import { can } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Reports" };
 
@@ -137,7 +138,9 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
       description={[campus.name, period, ...place.map((item) => item.name)].join(", ")}
       action={
         <div className="flex flex-wrap gap-3">
-          <ExportButton input={{ filter, view }} fileName={`atrium-${view}-${from}-to-${to}.csv`} exportCsv={exportReportAction} />
+          {can(actor, "data.export") ? (
+            <ExportButton input={{ filter, view }} fileName={`atrium-${view}-${from}-to-${to}.csv`} exportCsv={exportReportAction} />
+          ) : null}
           <PrintButton />
         </div>
       }

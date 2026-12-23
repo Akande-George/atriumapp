@@ -10,7 +10,7 @@ export const announcementSchema = z
     audience: z.enum(["workers", "block", "class", "parents"]),
     blockId: optionalId,
     classId: optionalId,
-    /** Used only by church admins writing for more than one campus. Empty means all. */
+    /** Used only by head admins writing for more than one campus. Empty means all. */
     campusIds: z.array(z.uuid()).max(100),
     publishOn: z.string().refine(isRealDate, "Enter a date."),
     expiresOn: z.union([z.literal(""), z.string().refine(isRealDate, "Enter a date.")]).transform((value) => value || null),

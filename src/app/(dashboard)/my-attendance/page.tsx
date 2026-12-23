@@ -11,7 +11,7 @@ export default async function MyAttendancePage() {
   const actor = await requirePage("attendance.own");
   const history = await data.workers.mine(actor);
   return (
-    <ListPageTemplate title="My attendance" description="Only you and your coordinators can see this.">
+    <ListPageTemplate title="My attendance" description="Everyone who works in your campus can see this too, on your worker record.">
       {history ? (
         <AttendanceHistory
           percentage={history.percentage}

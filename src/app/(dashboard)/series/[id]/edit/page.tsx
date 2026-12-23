@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Edit series" };
 export default async function EditSeriesPage({ params }: PageProps<"/series/[id]/edit">) {
   const actor = await requirePage("series.manage");
   const { id } = await params;
-  const [series, classes] = await Promise.all([loadOrStop(data.series.get(actor, id)), seriesClassOptions(actor)]);
+  const [series, classes] = await Promise.all([loadOrStop(data.series.get(actor, id)), seriesClassOptions()]);
   if (!series.canEdit) forbidden();
   return (
     <DetailPageTemplate back={{ href: `/series/${id}`, label: series.title }} title="Edit series">

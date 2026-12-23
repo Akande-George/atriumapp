@@ -53,10 +53,10 @@ test("a worker is added, marked late with a time, and shown as served", async ({
   await expect(page.getByLabel("Arrival time for Aatest Sampleworker")).toHaveValue("09:25");
 });
 
-test("a worker sees only their own attendance", async ({ page }) => {
+test("a worker sees their own attendance, and everyone who serves", async ({ page }) => {
   await signIn(page, "Ilorin", /^Worker/);
   await page.goto("/my-attendance");
   await expect(page.getByText("of 12 days")).toBeVisible();
   await page.goto("/workers");
-  await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("Workers");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Workers");
 });

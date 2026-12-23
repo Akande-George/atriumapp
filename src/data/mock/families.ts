@@ -5,7 +5,7 @@ import { assertCan, can, campusOf } from "@/lib/permissions";
 import { phoneMatches } from "@/lib/phone";
 import { hashPin } from "@/lib/pin";
 import type { Actor, Id } from "@/types";
-import { campusRow, canSeeChild, canSeeFamily, childName, findFamily, primaryGuardian, toPhone } from "./access";
+import { campusRow, canSeeChild, childName, findFamily, primaryGuardian, toPhone } from "./access";
 import { audit } from "./audit";
 import { clearTries, dailyLoginKey } from "./limits";
 import type { MockStore, Transaction } from "./store";
@@ -30,7 +30,7 @@ export function createFamilyRepository(store: MockStore, removeFile: (id: Id) =>
       if (term.length < 3) return [];
       return store.read((rows) =>
         rows.families
-          .filter((family) => family.campusId === campusId && canSeeFamily(rows, actor, family))
+          .filter((family) => family.campusId === campusId)
           .filter(
             (family) =>
               rows.guardians.some(

@@ -19,7 +19,7 @@ let other: Id;
 let classes: { id: Id; name: string }[];
 
 const open = (startTime = "17:00", date = TODAY) => t.data.services.create(admin, { name: `Service at ${startTime}`, date, startTime });
-const now = async (chosen?: Id) => resolveActor(await t.rows(), me.staffId, t.store.now(), { serviceId: chosen })!;
+const worker = async () => resolveActor(await t.rows(), me.staffId)!;
 const rowsOf = async (id = serviceId) => (await t.data.schedules.get(admin, id)).rows;
 const rowOf = async (classId: Id) => (await rowsOf()).find((row) => row.classIds.includes(classId))!;
 
@@ -34,109 +34,36 @@ beforeEach(async () => {
   classes = (await t.data.schedules.plan(admin, serviceId)).classes;
 });
 
-describe("what a duty opens", () => {
-  it("is nothing for a worker who is on no schedule", async () => {
-    const actor = await now();
-    expect(actor).toMatchObject({ role: "worker", classIds: [], dutyServiceId: null });
-    await expect(t.data.children.list(actor)).rejects.toMatchObject(forbidden);
-    await expect(t.data.services.get(actor, serviceId)).rejects.toMatchObject(forbidden);
-    await expect(t.data.classReports.list(actor, serviceId)).rejects.toMatchObject(forbidden);
-    // They can still see who serves where, and their own attendance.
-    await expect(t.data.schedules.get(actor, serviceId)).resolves.toBeTruthy();
-    await expect(t.data.workers.mine(actor)).resolves.toBeTruthy();
-  });
-
-  it("is one class at one service, and any class can be given", async () => {
-    for (const { id } of [classes[0], classes.at(-1)!]) {
-      const postId = await t.schedule(admin, serviceId, { classId: id }, [me.workerId]);
-      const actor = await now();
-      expect(actor).toMatchObject({ role: "teacher", classIds: [id], dutyServiceId: serviceId });
-      const { rows } = await t.data.attendance.register(actor, serviceId);
-      expect(rows.length).toBeGreaterThan(0);
-      expect(new Set(rows.map((row) => row.classId))).toEqual(new Set([id]));
-      await t.data.schedules.removePerson(admin, postId, me.workerId);
-    }
-    expect((await now()).role).toBe("worker");
-  });
-
-  it("is not the same class at another service", async () => {
-    const [past] = (await t.data.services.list(admin)).filter((item) => item.status === "closed");
+describe("a duty", () => {
+  it("changes nothing about what a worker can open", async () => {
+    const before = await worker();
+    await expect(t.data.children.list(before)).resolves.not.toEqual([]);
+    await expect(t.data.attendance.register(before, serviceId)).resolves.toBeTruthy();
     await t.schedule(admin, serviceId, { classId: classes[0].id }, [me.workerId]);
-    const later = await open("19:00");
-    const actor = await now();
-    for (const id of [past.id, later]) {
-      await expect(t.data.attendance.register(actor, id)).rejects.toMatchObject(notFound);
-      await expect(t.data.classReports.get(actor, id, classes[0].id)).rejects.toMatchObject(notFound);
-    }
+    expect(await worker()).toEqual(before);
   });
 
-  it("is every class of a joined row", async () => {
-    const [first, second] = classes;
-    const { postId } = await rowOf(first.id);
-    await t.data.schedules.savePost(admin, serviceId, postId, { kind: "class", name: "", classIds: [first.id, second.id], blockId: null });
-    await t.data.schedules.addPerson(admin, postId, me.workerId);
-    expect((await now()).classIds.sort()).toEqual([first.id, second.id].sort());
-  });
-
-  it("is the reception for someone placed there, without any register", async () => {
-    await t.schedule(admin, serviceId, { kind: "reception" }, [me.workerId]);
-    const actor = await now();
-    expect(actor).toMatchObject({ role: "desk", classIds: [], dutyServiceId: serviceId });
-    expect((await t.data.signIns.openServices(actor)).map((item) => item.id)).toEqual([serviceId]);
-    await expect(t.data.attendance.register(actor, serviceId)).rejects.toMatchObject(forbidden);
-    await expect(t.data.classReports.list(actor, serviceId)).rejects.toMatchObject(forbidden);
-  });
-
-  it("is no child's record for a door manager or helper", async () => {
-    await t.schedule(admin, serviceId, { kind: "door" }, [me.workerId]);
-    await t.schedule(admin, serviceId, { kind: "other" }, [me.workerId]);
-    expect(await now()).toMatchObject({ role: "worker", classIds: [], dutyServiceId: null });
-  });
-
-  it("starts on the day, and ends when the service closes or a day later", async () => {
+  it("is listed for the worker, with those of today marked", async () => {
     const tomorrow = await open("09:00", "2027-03-11");
-    await t.schedule(admin, tomorrow, { classId: classes[0].id }, [me.workerId]);
-    const roleAt = async (time: string) => {
-      t.clock.set(new Date(time));
-      return (await now()).role;
-    };
-    expect(await roleAt("2027-03-10T10:00:00.000Z")).toBe("worker");
+    await t.schedule(admin, serviceId, { classId: classes[0].id }, [me.workerId]);
+    await t.schedule(admin, tomorrow, { kind: "reception" }, [me.workerId]);
+    const mine = async () => (await t.data.schedules.mine(await worker()))!.map(({ serviceId: id, isToday }) => ({ id, isToday }));
+    expect(await mine()).toEqual([{ id: serviceId, isToday: true }, { id: tomorrow, isToday: false }]);
     // Midnight in Lagos is 23:00 the day before in London.
-    expect(await roleAt("2027-03-10T23:30:00.000Z")).toBe("teacher");
-    expect(await roleAt("2027-03-12T10:00:00.000Z")).toBe("teacher");
-    expect(await roleAt("2027-03-13T10:00:00.000Z")).toBe("worker");
-    expect(await roleAt("2027-03-11T12:00:00.000Z")).toBe("teacher");
-    await t.data.services.close(admin, tomorrow);
-    expect((await now()).role).toBe("worker");
-  });
-
-  it("can differ at two services on one day, and only their own can be chosen", async () => {
-    const second = await open("19:00");
-    const third = await open("21:00");
-    await t.schedule(admin, serviceId, { classId: classes[0].id }, [me.workerId]);
-    await t.schedule(admin, second, { kind: "reception" }, [me.workerId]);
-    expect(await now()).toMatchObject({ role: "teacher", dutyServiceId: serviceId });
-    expect(await now(second)).toMatchObject({ role: "desk", classIds: [], dutyServiceId: second });
-    // A service they do not serve at is ignored, even if the session asks for it.
-    expect(await now(third)).toMatchObject({ role: "teacher", dutyServiceId: serviceId });
-    const duties = await t.data.schedules.mine(await now(second));
-    expect(duties!.map(({ serviceId: id, opensNow, isCurrent }) => ({ id, opensNow, isCurrent }))).toEqual([
-      { id: serviceId, opensNow: true, isCurrent: false },
-      { id: second, opensNow: true, isCurrent: true },
-    ]);
-  });
-
-  it("ends at once for a worker who is made inactive", async () => {
-    await t.schedule(admin, serviceId, { classId: classes[0].id }, [me.workerId]);
+    t.clock.set(new Date("2027-03-10T23:30:00.000Z"));
+    expect(await mine()).toEqual([{ id: serviceId, isToday: false }, { id: tomorrow, isToday: true }]);
     await t.data.workers.setStatus(admin, me.workerId, "inactive");
-    expect((await now()).role).toBe("worker");
+    expect(await mine()).toEqual([]);
   });
 
-  it("is shown beside the account on the demo sign-in page", async () => {
-    const scope = async () => demoAccounts(await t.rows(), t.store.now()).find((item) => item.staffId === me.staffId)!.scope;
-    expect(await scope()).toBe("No duty today");
+  it("is shown beside the person's name on the demo sign-in page", async () => {
+    const accounts = async () => demoAccounts(await t.rows(), t.store.now()).filter((item) => item.campusId === admin.campusId);
+    const scope = async () => (await accounts()).find((item) => item.staffId === me.staffId)!.scope;
+    const { name } = await worker();
+    expect(await scope()).toBe(name);
     await t.schedule(admin, serviceId, { classId: classes[0].id }, [me.workerId]);
-    expect(await scope()).toBe(`${classes[0].name} (Service at 17:00)`);
+    expect(await scope()).toBe(`${name}, ${classes[0].name} (Service at 17:00)`);
+    expect((await accounts()).map((item) => item.role)).toEqual(["campus_admin", "hod", "worker", "worker", "worker", "kiosk"]);
   });
 });
 
@@ -151,9 +78,9 @@ describe("planning a schedule", () => {
     expect(next.flatMap((row) => row.people)).toEqual([]);
   });
 
-  it("is for admins and coordinators only, and everyone who works in the campus can read it", async () => {
+  it("is for leaders only, and everyone who works in the campus can read it", async () => {
     const { postId } = await rowOf(classes[0].id);
-    for (const role of ["worker", "teacher", "desk", "kiosk"] as Role[]) {
+    for (const role of ["worker", "kiosk"] as Role[]) {
       const actor = t.actor(role);
       await expect(t.data.schedules.plan(actor, serviceId)).rejects.toMatchObject(forbidden);
       await expect(t.data.schedules.addPerson(actor, postId, me.workerId)).rejects.toMatchObject(forbidden);
@@ -165,30 +92,18 @@ describe("planning a schedule", () => {
       await expect(t.data.schedules.savePost(actor, serviceId, null, input)).rejects.toMatchObject(forbidden);
       if (role === "kiosk") await expect(t.data.schedules.get(actor, serviceId)).rejects.toMatchObject(forbidden);
       else await expect(t.data.schedules.get(actor, serviceId)).resolves.toBeTruthy();
+      await expect(t.data.schedules.copyTo(actor, serviceId, [serviceId])).rejects.toMatchObject(forbidden);
     }
   });
 
-  it("lets a coordinator place people in their own blocks only", async () => {
-    const [one, two] = [t.actor("coordinator", "Ilorin", 0), t.actor("coordinator", "Ilorin", 1)];
-    const theirs = (await rowOf(two.classIds[0])).postId;
-    await t.data.schedules.addPerson(one, (await rowOf(one.classIds[0])).postId, me.workerId);
-    await t.schedule(one, serviceId, { kind: "other" }, [other]);
-    // Reception opens every family in the campus, so a coordinator cannot give it to anyone.
-    const reception = (await rowsOf()).find((row) => row.kind === "reception")!.postId;
-    await expect(t.data.schedules.addPerson(one, reception, other)).rejects.toMatchObject(forbidden);
-    await expect(t.data.schedules.removePost(one, reception)).rejects.toMatchObject(forbidden);
-    const another = { kind: "reception" as const, name: "Reception 2", classIds: [], blockId: null };
-    await expect(t.data.schedules.savePost(one, serviceId, null, another)).rejects.toMatchObject(forbidden);
-    expect((await t.data.schedules.plan(one, serviceId)).kinds).not.toContain("reception");
-    await expect(t.data.schedules.addPerson(one, theirs, me.workerId)).rejects.toMatchObject(forbidden);
-    await expect(t.data.schedules.removePost(one, theirs)).rejects.toMatchObject(forbidden);
-    const take = { kind: "class" as const, name: "", classIds: [two.classIds[0]], blockId: null };
-    await expect(t.data.schedules.savePost(one, serviceId, null, take)).rejects.toMatchObject(invalid);
-    const door = { kind: "door" as const, name: "Door", classIds: [], blockId: two.blockIds[0] };
-    await expect(t.data.schedules.savePost(one, serviceId, null, door)).rejects.toMatchObject(invalid);
-    const plan = await t.data.schedules.plan(one, serviceId);
-    expect(plan.classes.map((item) => item.id).sort()).toEqual([...one.classIds].sort());
-    expect(plan.rows.find((row) => row.postId === theirs)?.canChange).toBe(false);
+  it("lets the HOD plan every row, the reception included", async () => {
+    const hod = t.actor("hod");
+    await t.schedule(hod, serviceId, { classId: t.block(1).classIds[0] }, [me.workerId]);
+    await t.schedule(hod, serviceId, { kind: "reception" }, [other]);
+    expect((await t.data.schedules.plan(hod, serviceId)).classes).toEqual(classes);
+    const second = await open("19:00");
+    expect(await t.data.schedules.copyTo(hod, serviceId, [second])).toEqual([]);
+    expect((await rowsOf(second)).flatMap((row) => row.people)).toHaveLength(2);
   });
 
   it("lets one person hold several rows, but not a class and the reception together", async () => {
@@ -297,35 +212,12 @@ describe("one schedule for several services", () => {
     expect((await placesAt(third))[0]).toContain(other);
   });
 
-  it("copies only a coordinator's own rows, never the reception", async () => {
-    const [one, two] = [t.actor("coordinator", "Ilorin", 0), t.actor("coordinator", "Ilorin", 1)];
-    const second = await open("19:00");
-    const spare = (await t.rows()).workers.filter((item) => item.campusId === admin.campusId && item.status === "active" && ![me.workerId, other].includes(item.id));
-    await t.schedule(admin, serviceId, { kind: "reception" }, [spare[0].id]);
-    await t.schedule(admin, serviceId, { classId: two.classIds[0] }, [spare[1].id]);
-    await t.schedule(one, serviceId, { classId: one.classIds[0] }, [me.workerId, other]);
-    await t.schedule(admin, second, { classId: two.classIds[0] }, [spare[2].id]);
-    await t.schedule(admin, second, { kind: "reception" }, [other]);
-
-    const skipped = await t.data.schedules.copyTo(one, serviceId, [second]);
-    expect(skipped).toMatchObject([{ serviceId: second, reason: "reception" }]);
-    const rows = await rowsOf(second);
-    const at = (test: (row: (typeof rows)[number]) => boolean) => rows.filter(test).flatMap((row) => row.people.map((item) => item.workerId));
-    expect(at((row) => row.classIds.includes(one.classIds[0]))).toEqual([me.workerId]);
-    expect(at((row) => row.classIds.includes(two.classIds[0]))).toEqual([spare[2].id]);
-    expect(at((row) => row.kind === "reception")).toEqual([other]);
-    expect(rows.flatMap((row) => row.classIds)).toHaveLength(classes.length);
-    for (const role of ["worker", "teacher", "desk", "kiosk"] as Role[]) {
-      await expect(t.data.schedules.copyTo(t.actor(role), serviceId, [second])).rejects.toMatchObject(forbidden);
-    }
-  });
-
   it("leaves out someone who had not joined yet, and says so", async () => {
     const input = { fullName: "Newly Joined", phone: "0803 555 0199", email: null, birthDay: null, birthMonth: null, birthYear: null, roleTitle: "Teacher", staffId: null };
     const late = await t.data.workers.create(admin, { ...input, dateJoined: TODAY });
     const yesterday = await open("17:00", "2027-03-09");
     await t.schedule(admin, serviceId, { classId: classes[0].id }, [late, me.workerId]);
-    expect(await t.data.schedules.copyTo(admin, serviceId, [yesterday])).toEqual([{ workerName: "Newly Joined", serviceId: yesterday, reason: "inactive" }]);
+    expect(await t.data.schedules.copyTo(admin, serviceId, [yesterday])).toEqual([{ workerName: "Newly Joined", serviceId: yesterday }]);
     expect((await placesAt(yesterday))[0].slice(1)).toEqual([me.workerId]);
   });
 });
@@ -340,20 +232,22 @@ describe("names of joined classes", () => {
   });
 });
 
-describe("demo data saved before schedules", () => {
-  it("still opens, with teachers and the desk as workers and no fixed classes", async () => {
+describe("demo data saved by an older version", () => {
+  it("still opens, with coordinators as HODs, and teachers and the desk as workers", async () => {
     const old = structuredClone(await t.rows()) as Partial<Rows>;
     delete old.service_posts;
     delete old.service_duties;
     delete old.service_schedules;
     delete old.class_reports;
-    const staff = old.staff_profiles!.find((item) => item.id === me.staffId)!;
-    Object.assign(staff, { role: "teacher" });
-    old.staff_assignments!.push({ ...old.staff_assignments![0], staffId: me.staffId, blockId: null, classId: classes[0].id } as never);
+    Object.assign(old, { staff_assignments: [{ id: "old", staffId: me.staffId, blockId: t.block().id }] });
+    const hodId = t.actor("hod").staffId;
+    Object.assign(old.staff_profiles!.find((item) => item.id === me.staffId)!, { role: "teacher" });
+    Object.assign(old.staff_profiles!.find((item) => item.id === hodId)!, { role: "coordinator", fullName: "Ilorin Coordinator 2" });
     const rows = upgradeSaved(old);
     expect(rows).toMatchObject({ service_posts: [], service_duties: [], service_schedules: [], class_reports: [] });
+    expect(rows).not.toHaveProperty("staff_assignments");
     expect(rows.children).toHaveLength(old.children!.length);
-    expect(resolveActor(rows, me.staffId, t.store.now())).toMatchObject({ role: "worker", classIds: [] });
-    expect(rows.staff_assignments.some((item) => item.staffId === me.staffId)).toBe(false);
+    expect(resolveActor(rows, me.staffId)).toMatchObject({ role: "worker" });
+    expect(resolveActor(rows, hodId)).toMatchObject({ role: "hod", name: "Ilorin HOD 2" });
   });
 });

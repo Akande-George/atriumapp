@@ -26,19 +26,6 @@ export async function signOutAction(): Promise<void> {
   redirect("/login");
 }
 
-export async function selectDutyAction(input: { serviceId: string }): Promise<ActionResult> {
-  const parsed = z.object({ serviceId: z.uuid() }).safeParse(input);
-  const actor = await getActor();
-  if (!parsed.success || !actor) return { ok: false, message: "Choose a duty from the list." };
-  try {
-    await data.auth.selectDuty(actor, parsed.data.serviceId);
-  } catch (error) {
-    if (error instanceof AppError) return { ok: false, message: "That duty has ended. Reload the page." };
-    throw error;
-  }
-  redirect("/dashboard");
-}
-
 export async function selectCampusAction(input: { campusId: string | null }): Promise<ActionResult> {
   const parsed = z.object({ campusId: z.uuid().nullable() }).safeParse(input);
   const actor = await getActor();

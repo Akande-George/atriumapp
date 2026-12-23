@@ -62,7 +62,7 @@ export default async function FamilyPage({ params }: PageProps<"/families/[id]">
         {canManage || !family.hasPin ? (
           <FamilyPinForm familyId={id} hasPin={family.hasPin} setPin={setFamilyPinAction} />
         ) : (
-          <p className="text-muted-foreground">A coordinator or admin can replace it.</p>
+          <p className="text-muted-foreground">The HOD or an admin can replace it.</p>
         )}
       </PageSection>
       {campuses.length > 0 ? (

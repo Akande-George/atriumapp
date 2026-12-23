@@ -11,8 +11,6 @@ export type ScheduleRow = {
   blockId: Id | null;
   /** The first person leads. */
   people: { workerId: Id; name: string }[];
-  /** False for a row in another coordinator's block. */
-  canChange: boolean;
 };
 /** Names of workers only, so everyone who works in the campus may see it. */
 export type Schedule = {
@@ -24,15 +22,13 @@ export type Schedule = {
 };
 export type SchedulePlan = Schedule & {
   workers: { workerId: Id; name: string; /** Without an account, a duty opens nothing for them. */ hasAccount: boolean; place: string | null }[];
-  /** What this person may put in a row. */
-  kinds: PostKind[];
   classes: { id: Id; name: string }[];
   blocks: { id: Id; name: string }[];
   /** The campus's other open services, soonest first, which can be given the same schedule. */
   others: (Omit<ScheduleService, "status"> & { people: number })[];
 };
-/** Someone who could not be put on one of the other schedules, and why. */
-export type CopySkip = { workerName: string; serviceId: Id; reason: "inactive" | "reception" };
+/** Someone who is not active on the day of one of the other services, so they were left off it. */
+export type CopySkip = { workerName: string; serviceId: Id };
 export type PostInput = { kind: PostKind; name: string; classIds: Id[]; blockId: Id | null };
 
 export type ScheduleSummary = ScheduleService & { team: string | null; people: number; /** The signed-in person's own duty. */ mine: string | null };
@@ -44,10 +40,7 @@ export type MyDuty = {
   startTime: ClockTime;
   arrivalTime: ClockTime | null;
   place: string;
-  /** Opens a class or the reception now. Others are still to come, or are jobs that need no records. */
-  opensNow: boolean;
-  /** The one being used, when someone serves at two open services. */
-  isCurrent: boolean;
+  isToday: boolean;
 };
 
 export interface ScheduleRepository {
@@ -64,8 +57,8 @@ export interface ScheduleRepository {
   removePerson(actor: Actor, postId: Id, workerId: Id): Promise<void>;
   makeLead(actor: Actor, postId: Id, workerId: Id): Promise<void>;
   /**
-   * Gives other open services the same rows and people, all at once or not at all. What was there is replaced, but only the
-   * rows this person may change. The arrival time is copied only to services that start at the same time.
+   * Gives other open services the same rows and people, all at once or not at all. What was there is replaced.
+   * The arrival time is copied only to services that start at the same time.
    */
   copyTo(actor: Actor, serviceId: Id, targetIds: Id[]): Promise<CopySkip[]>;
   /** The signed-in person's duties at open services, soonest first. Null when their account is not linked to a worker. */

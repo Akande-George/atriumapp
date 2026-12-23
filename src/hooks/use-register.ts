@@ -7,6 +7,8 @@ type SaveState = "saving" | "saved" | "failed";
 type Tap<Value> = { value: Value; state: SaveState; message?: string };
 
 const REFRESH_MS = 20_000;
+/** A phone often says it is online a moment before it really is. */
+const SECOND_TRY_MS = 2_000;
 const NOT_SENT = "Not saved. Check the connection and try again.";
 
 type Options<Data extends { rows: unknown[] }, Value> = {
@@ -22,7 +24,7 @@ type Options<Data extends { rows: unknown[] }, Value> = {
 
 /**
  * Keeps every tap on screen until the server has it. A failed tap stays marked as failed, and is sent
- * again when the connection comes back. Marks from other phones arrive in the background.
+ * again by itself when the connection comes back. Marks from other phones arrive in the background.
  */
 export function useRegister<Data extends { rows: unknown[] }, Value>({ initial, live, idOf, apply, mark, load }: Options<Data, Value>) {
   const [register, setRegister] = useState(initial);
@@ -67,18 +69,30 @@ export function useRegister<Data extends { rows: unknown[] }, Value>({ initial, 
 
   useEffect(() => {
     if (!live) return;
-    const timer = setInterval(() => document.visibilityState === "visible" && void refresh(), REFRESH_MS);
+    let secondTry: ReturnType<typeof setTimeout> | undefined;
+    // A tap the server refused would be refused again, so only those that never arrived are sent.
     const resend = () => {
-      for (const [id, tap] of Object.entries(latest.current)) if (tap.state === "failed") void send(id, tap.value);
+      for (const [id, tap] of Object.entries(latest.current)) if (tap.state === "failed" && tap.message === NOT_SENT) void send(id, tap.value);
     };
+    const reconnect = () => {
+      resend();
+      clearTimeout(secondTry);
+      secondTry = setTimeout(resend, SECOND_TRY_MS);
+    };
+    const timer = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      resend();
+      void refresh();
+    }, REFRESH_MS);
     const warn = (event: BeforeUnloadEvent) => {
       if (Object.values(latest.current).some((tap) => tap.state !== "saved")) event.preventDefault();
     };
-    window.addEventListener("online", resend);
+    window.addEventListener("online", reconnect);
     window.addEventListener("beforeunload", warn);
     return () => {
       clearInterval(timer);
-      window.removeEventListener("online", resend);
+      clearTimeout(secondTry);
+      window.removeEventListener("online", reconnect);
       window.removeEventListener("beforeunload", warn);
     };
   }, [live, refresh, send]);

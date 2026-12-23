@@ -43,7 +43,7 @@ export function CheckInPanel({ serviceId, findChildren, signIn, onDone }: CheckI
       <div className="grid gap-6">
         <h1 className="font-display text-5xl leading-none">Hello</h1>
         <ChildPicker items={family.map(({ firstName, ...child }) => ({ ...child, name: firstName }))} chosen={chosen} onChange={setChosen} />
-        {anyoneReady ? null : <p className="text-lg">Everyone is signed in already. If you have lost your code, ask a coordinator.</p>}
+        {anyoneReady ? null : <p className="text-lg">Everyone is signed in already. If you have lost your code, ask the HOD.</p>}
         <FormError message={confirm.error} />
         <Button
           size="kiosk"

@@ -15,11 +15,9 @@ export type RecordBase = {
   createdBy: Id | null;
 };
 
-/** What an account can be. Nobody is permanently a teacher or on the desk. */
-export const ACCOUNT_ROLES = ["church_admin", "campus_admin", "coordinator", "worker", "kiosk"] as const;
-export type AccountRole = (typeof ACCOUNT_ROLES)[number];
-/** What someone is right now. A worker becomes a teacher or the desk through their duty at a service. */
-export type Role = AccountRole | "teacher" | "desk";
+/** "church_admin" is shown as "Head admin". Nobody is permanently a teacher or at reception: the schedule says who serves where. */
+export const ROLES = ["church_admin", "campus_admin", "hod", "worker", "kiosk"] as const;
+export type Role = (typeof ROLES)[number];
 
 export type Campus = RecordBase & {
   name: string;
@@ -57,19 +55,12 @@ export type CampusClassBlock = RecordBase & { campusId: Id; classId: Id; blockId
 
 export type StaffStatus = "invited" | "active" | "inactive";
 export type StaffProfile = RecordBase & {
-  /** Null only for church admins. */
+  /** Null only for head admins. */
   campusId: Id | null;
   fullName: string;
   email: string;
-  role: AccountRole;
+  role: Role;
   status: StaffStatus;
-};
-
-/** The blocks a coordinator looks after. */
-export type StaffAssignment = RecordBase & {
-  campusId: Id;
-  staffId: Id;
-  blockId: Id;
 };
 
 export type Family = RecordBase & {
@@ -453,12 +444,8 @@ export type Actor = {
   staffId: Id;
   name: string;
   role: Role;
-  /** Null only for a church admin looking at all campuses. */
+  /** Null only for a head admin looking at all campuses. */
   campusId: Id | null;
-  blockIds: Id[];
-  classIds: Id[];
-  /** The one service a teacher or desk person may open. Null for everyone whose access does not come from a duty. */
-  dutyServiceId: Id | null;
   /** This sign-in on this device. Used to limit guessing at a kiosk. */
   deviceId: string;
 };

@@ -50,7 +50,7 @@ const details = ({ firstName, lastName, otherName, preferredName, gender, dateOf
 describe("who can see children", () => {
   it("keeps every campus role inside its own campus, even with a real id", async () => {
     const [other] = await childrenIn("Lagos");
-    for (const role of ["campus_admin", "coordinator", "teacher", "desk"] as Role[]) {
+    for (const role of ["campus_admin", "hod", "worker"] as Role[]) {
       const actor = t.actor(role);
       const seen = await t.data.children.list(actor);
       expect(seen.length).toBeGreaterThan(0);
@@ -73,23 +73,12 @@ describe("who can see children", () => {
     expect(await t.data.children.exportRows(admin, [other.id])).toHaveLength(1);
   });
 
-  it("shows a teacher only their own class", async () => {
-    const teacher = t.actor("teacher");
-    const seen = await t.data.children.list(teacher);
-    expect(new Set(seen.map((child) => child.classId))).toEqual(new Set(teacher.classIds));
-    const outside = (await childrenIn("Ilorin")).find((child) => !teacher.classIds.includes(child.classId));
-    await expect(t.data.children.get(teacher, outside!.id)).rejects.toMatchObject(notFound);
-    for (const { id } of seen) {
-      for (const sibling of (await t.data.children.get(teacher, id)).siblings) {
-        expect(seen.map((child) => child.id)).toContain(sibling.id);
-      }
+  it("shows a worker and the HOD every child in the campus, with or without a duty", async () => {
+    const everyone = (await t.data.children.list(t.actor("campus_admin"))).map((child) => child.id).sort();
+    for (const role of ["hod", "worker"] as Role[]) {
+      expect((await t.data.children.list(t.actor(role))).map((child) => child.id).sort()).toEqual(everyone);
+      await expect(t.data.children.get(t.actor(role), everyone[0])).resolves.toMatchObject({ id: everyone[0] });
     }
-  });
-
-  it("shows a coordinator only their own blocks", async () => {
-    const coordinator = t.actor("coordinator");
-    const seen = await t.data.children.list(coordinator);
-    expect(new Set(seen.map((child) => child.blockId))).toEqual(new Set(coordinator.blockIds));
   });
 
   it("gives the kiosk nothing", async () => {
@@ -98,13 +87,13 @@ describe("who can see children", () => {
     await expect(t.data.children.get(t.actor("kiosk"), child.id)).rejects.toMatchObject(forbidden);
   });
 
-  it("shows a church admin on all campuses everyone", async () => {
+  it("shows a head admin on all campuses everyone", async () => {
     const seen = await t.data.children.list(t.actor("church_admin", null));
     expect(new Set(seen.map((child) => child.campusName)).size).toBe(3);
   });
 
-  it.each(["teacher", "desk"] as Role[])("a %s cannot edit, export, move or delete", async (role) => {
-    const actor = t.actor(role);
+  it("a worker cannot edit, export, move or delete", async () => {
+    const actor = t.actor("worker");
     const [{ id }] = await t.data.children.list(actor);
     await expect(t.data.children.update(actor, id, details(newChild()), noCare)).rejects.toMatchObject(forbidden);
     await expect(t.data.children.exportRows(actor, [id])).rejects.toMatchObject(forbidden);
@@ -126,23 +115,25 @@ describe("care notes", () => {
     expect(log?.detail).not.toContain("demo note");
   });
 
-  it("give desk staff only the do not release note", async () => {
-    const row = (await t.rows()).child_care_notes.find((item) => item.campusId === t.campus("Ilorin").id && item.doNotReleaseTo);
-    const notes = await t.data.children.viewCareNotes(t.actor("desk"), row!.childId);
-    expect(notes).toEqual({ ...noCare, doNotReleaseTo: row!.doNotReleaseTo });
+  it("open for a worker, and each time is logged under their name", async () => {
+    const worker = t.actor("worker");
+    const row = (await t.rows()).child_care_notes.find((item) => item.campusId === worker.campusId && item.doNotReleaseTo)!;
+    expect(await t.data.children.viewCareNotes(worker, row.childId)).toMatchObject({ allergies: row.allergies, doNotReleaseTo: row.doNotReleaseTo });
+    expect((await t.rows()).audit_logs.at(-1)).toMatchObject({ action: "care_notes.viewed", entityId: row.childId, actorName: worker.name });
+    await expect(t.data.children.viewCareNotes(t.actor("kiosk"), row.childId)).rejects.toMatchObject(forbidden);
   });
 });
 
 describe("registering", () => {
   it("suggests the class on the birthday and records consent", async () => {
-    const desk = t.actor("desk");
-    const result = await t.data.children.create(desk, newChild(), false);
+    const worker = t.actor("worker");
+    const result = await t.data.children.create(worker, newChild(), false);
     if (!result.saved) throw new Error("Not saved");
-    const child = await t.data.children.get(desk, result.id);
+    const child = await t.data.children.get(worker, result.id);
     expect(child).toMatchObject({ className: "Sparkling Stars 2", ageYears: 2, guardianPhone: "+2348005550001" });
     expect(child.missing).toEqual(["Gender", "Home address", "Emergency contact", "Photo consent answer"]);
     expect(child.consents).toEqual([
-      { kind: "data", granted: true, givenBy: "Robin Samplechild", recordedOn: TODAY, recordedByName: desk.name },
+      { kind: "data", granted: true, givenBy: "Robin Samplechild", recordedOn: TODAY, recordedByName: worker.name },
     ]);
   });
 
@@ -160,23 +151,23 @@ describe("registering", () => {
   });
 
   it("warns about the same child, and about a phone written another way", async () => {
-    const desk = t.actor("desk");
-    await t.data.children.create(desk, newChild(), false);
+    const worker = t.actor("worker");
+    await t.data.children.create(worker, newChild(), false);
     const sameChild = await t.data.children.create(
-      desk,
+      worker,
       newChild({ firstName: " zuri ", family: { parentName: "B", relationship: "Aunt", phone: "0800 555 0002" } }),
       false,
     );
     expect(sameChild).toMatchObject({ saved: false, matches: [{ kind: "child" }] });
     const samePhone = await t.data.children.create(
-      desk,
+      worker,
       newChild({ firstName: "Kito", family: { parentName: "B", relationship: "Aunt", phone: "+234 800 555 0001" } }),
       false,
     );
     expect(samePhone).toMatchObject({ saved: false, matches: [{ kind: "phone" }] });
-    expect((await t.data.children.list(desk)).filter((child) => child.name.endsWith("Samplechild"))).toHaveLength(1);
+    expect((await t.data.children.list(worker)).filter((child) => child.name.endsWith("Samplechild"))).toHaveLength(1);
     if (samePhone.saved) throw new Error("Should have warned");
-    const joined = await t.data.children.create(desk, newChild({ firstName: "Kito", family: { familyId: samePhone.matches[0].familyId! } }), false);
+    const joined = await t.data.children.create(worker, newChild({ firstName: "Kito", family: { familyId: samePhone.matches[0].familyId } }), false);
     expect(joined.saved).toBe(true);
   });
 
@@ -251,7 +242,7 @@ describe("removing a record", () => {
     const admin = t.actor("campus_admin");
     const result = await t.data.children.create(admin, newChild({ photoConsent: true }), false);
     if (!result.saved) throw new Error("Not saved");
-    await expect(t.data.children.deletePermanently(t.actor("coordinator"), result.id, "Zuri Samplechild")).rejects.toMatchObject(forbidden);
+    await expect(t.data.children.deletePermanently(t.actor("worker"), result.id, "Zuri Samplechild")).rejects.toMatchObject(forbidden);
     await expect(t.data.children.deletePermanently(admin, result.id, "Zuri")).rejects.toMatchObject({ code: "invalid" });
     const { familyId } = await t.data.children.get(admin, result.id);
     await t.data.children.deletePermanently(admin, result.id, "zuri samplechild");

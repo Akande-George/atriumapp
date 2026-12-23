@@ -4,12 +4,12 @@ import { todayIn } from "@/lib/dates";
 import { AppError, notFoundError } from "@/lib/errors";
 import { assertCan, can, campusOf } from "@/lib/permissions";
 import type { Actor, Announcement, AnnouncementStatus, Campus, Id, IsoDate } from "@/types";
-import { coversClass, isInCampus, todayAt } from "./access";
+import { isInCampus, todayAt } from "./access";
 import { blockOfPost, classIdsOf, openDuties } from "./schedule-rules";
 import type { MockStore } from "./store";
 import type { Rows } from "./tables";
 
-/** Used for the status only when a church admin is not looking at one campus. */
+/** Used for the status only when a head admin is not looking at one campus. */
 const CHURCH_TIMEZONE = "Africa/Lagos";
 
 function statusOf({ isDraft, publishOn, expiresOn }: Announcement, today: IsoDate): AnnouncementStatus {
@@ -30,13 +30,13 @@ const live = (rows: Rows, campusId: Id, today: IsoDate): Announcement[] =>
     .filter((item) => !item.archived && reachesCampus(item, campusId) && statusOf(item, today) === "published")
     .sort(inOrder);
 
-/** A worker gets the words for a class or its block once they have a duty there, so they can read them before the day. */
+/** Leaders get everything. A worker gets the words for a class or its block once they have a duty there. */
 function isFor(rows: Rows, actor: Actor, item: Announcement): boolean {
   if (item.audience === "parents") return false;
-  if (item.audience === "workers" || actor.role === "church_admin" || actor.role === "campus_admin") return true;
+  if (item.audience === "workers" || can(actor, "announcements.manage")) return true;
   const posts = openDuties(rows, actor.staffId).flatMap((duty) => duty.posts);
-  if (item.audience === "class") return [...actor.classIds, ...classIdsOf(posts)].includes(item.classId as Id);
-  return actor.blockIds.includes(item.blockId as Id) || posts.some((post) => blockOfPost(rows, post) === item.blockId);
+  if (item.audience === "class") return classIdsOf(posts).includes(item.classId as Id);
+  return posts.some((post) => blockOfPost(rows, post) === item.blockId);
 }
 
 /** The picture follows the words: leaders see what is in their list, everyone else only what is on their dashboard. */
@@ -47,11 +47,11 @@ export function canSeeAnnouncement(rows: Rows, actor: Actor, item: Announcement,
   return campusId !== null && live(rows, campusId, todayAt(rows, campusId, now)).includes(item) && isFor(rows, actor, item);
 }
 
-/** Admins edit everything in their campus. A coordinator edits only their own. Church-wide ones are for church admins. */
+/** Church-wide ones are for head admins. */
 function canEdit(actor: Actor, item: Announcement): boolean {
   if (item.archived) return false;
   if (item.campusId === null) return actor.role === "church_admin";
-  return isInCampus(actor, item) && (actor.role !== "coordinator" || item.createdBy === actor.staffId);
+  return isInCampus(actor, item);
 }
 
 export function findEditableAnnouncement(rows: Rows, actor: Actor, id: Id): Announcement {
@@ -91,14 +91,13 @@ function describe(rows: Rows, actor: Actor, item: Announcement, today: IsoDate):
   };
 }
 
-function assertAudience(rows: Rows, actor: Actor, campusId: Id | null, input: AnnouncementInput): void {
+function assertAudience(rows: Rows, campusId: Id | null, input: AnnouncementInput): void {
   if (input.audience === "block") {
     const block = rows.blocks.find((item) => item.id === input.blockId && item.campusId === campusId && !item.archived);
-    if (!block || (actor.role === "coordinator" && !actor.blockIds.includes(block.id))) throw new AppError("invalid", "Choose a block.");
+    if (!block) throw new AppError("invalid", "Choose a block.");
   }
   if (input.audience === "class") {
-    const schoolClass = rows.classes.find((item) => item.id === input.classId);
-    if (!schoolClass || !coversClass(actor, schoolClass.id)) throw new AppError("invalid", "Choose a class.");
+    if (!rows.classes.some((item) => item.id === input.classId)) throw new AppError("invalid", "Choose a class.");
   }
   if (campusId === null && input.campusIds.some((id) => !rows.campuses.some((campus) => campus.id === id && campus.active))) {
     throw new AppError("invalid", "Choose campuses from the list.");
@@ -141,7 +140,7 @@ export function createAnnouncementRepository(store: MockStore, storage: FileStor
         // Where it belongs is set once, from the session. The browser cannot change it.
         const campusId = current ? current.campusId : actor.campusId;
         if (campusId === null && actor.role !== "church_admin") campusOf(actor);
-        assertAudience(tx.rows, actor, campusId, input);
+        assertAudience(tx.rows, campusId, input);
         const values = {
           ...input,
           campusIds: campusId === null ? input.campusIds : [],

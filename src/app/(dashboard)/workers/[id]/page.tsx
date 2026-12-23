@@ -19,7 +19,8 @@ import { formatPhone } from "@/lib/phone";
 export const metadata: Metadata = { title: "Worker" };
 
 export default async function WorkerPage({ params }: PageProps<"/workers/[id]">) {
-  const actor = await requireCampusPage("workers.manage");
+  const actor = await requireCampusPage("workers.view");
+  const canManage = can(actor, "workers.manage");
   const { id } = await params;
   const worker = await loadOrStop(data.workers.get(actor, id));
   const { birthDay, birthMonth, birthYear, history } = worker;
@@ -35,7 +36,7 @@ export default async function WorkerPage({ params }: PageProps<"/workers/[id]">)
           initials={worker.initials}
           photoFileId={worker.photoFileId}
           label={worker.fullName}
-          save={saveWorkerPhotoAction}
+          save={canManage ? saveWorkerPhotoAction : undefined}
         />
       }
       summary={
@@ -45,9 +46,11 @@ export default async function WorkerPage({ params }: PageProps<"/workers/[id]">)
         </div>
       }
       action={
-        <Button asChild>
-          <Link href={`/workers/${id}/edit`}>Edit details</Link>
-        </Button>
+        canManage ? (
+          <Button asChild>
+            <Link href={`/workers/${id}/edit`}>Edit details</Link>
+          </Button>
+        ) : undefined
       }
     >
       <PageSection title="Details">
@@ -74,7 +77,7 @@ export default async function WorkerPage({ params }: PageProps<"/workers/[id]">)
           }))}
         />
       </PageSection>
-      {can(actor, "staff.manage") && (
+      {canManage && (
         <PageSection title="Manage this record">
           <WorkerStatus workerId={id} status={worker.status} setStatus={setWorkerStatusAction} />
         </PageSection>

@@ -52,7 +52,7 @@ export async function saveChildEditAction(
   { child }: { child: z.input<typeof newChildSchema> },
 ): Promise<ActionResult<SaveChildResult>> {
   const result = await updateChildAction({ id, details: child, care: child });
-  return result.ok ? { ok: true, data: { saved: true, id, visible: true } } : result;
+  return result.ok ? { ok: true, data: { saved: true, id } } : result;
 }
 
 export async function viewCareNotesAction(input: z.input<typeof childIdSchema>): Promise<ActionResult<CareNotes>> {

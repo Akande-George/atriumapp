@@ -40,6 +40,8 @@ type RegisterData = {
 type WorkerRegisterProps = {
   serviceId: string;
   isOpen: boolean;
+  /** False for workers, who can only look. */
+  canChange: boolean;
   register: RegisterData;
   mark: ServerAction<{ serviceId: string; workerId: string; mark: Mark | null }, Mark | null>;
   load: ServerAction<{ id: string }, RegisterData>;
@@ -53,7 +55,7 @@ const MENU = [
 ] as const;
 const served = (status: WorkerAttendanceStatus | null) => status === "present" || status === "late";
 
-export function WorkerRegister({ serviceId, isOpen, register: initial, mark, load, correct }: WorkerRegisterProps) {
+export function WorkerRegister({ serviceId, isOpen, canChange, register: initial, mark, load, correct }: WorkerRegisterProps) {
   const { register, rows, taps, unsaved, send } = useRegister<RegisterData, Mark | null>({
     initial,
     live: isOpen,
@@ -85,7 +87,7 @@ export function WorkerRegister({ serviceId, isOpen, register: initial, mark, loa
         <StatCard label="Excused" value={total.excused} />
       </div>
 
-      <PageSection title="Workers" description={isOpen ? "Each tap is saved straight away, with the time now as the arrival time." : undefined}>
+      <PageSection title="Workers" description={isOpen && canChange ? "Each tap is saved straight away, with the time now as the arrival time." : undefined}>
         {unsaved > 0 ? (
           <Alert variant="destructive">
             <AlertTitle>{unsaved === 1 ? "1 mark is not saved" : `${unsaved} marks are not saved`}</AlertTitle>
@@ -120,16 +122,16 @@ export function WorkerRegister({ serviceId, isOpen, register: initial, mark, loa
                     <p className="leading-snug font-medium break-words">{row.name}</p>
                     <p className="text-sm text-muted-foreground">{[row.roleTitle, row.place].filter(Boolean).join(", ")}</p>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      {row.status && !(isOpen && row.status === "present") ? (
+                      {row.status && !(isOpen && canChange && row.status === "present") ? (
                         <StatusDot tone={ATTENDANCE_TONES[row.status]} label={WORKER_ATTENDANCE_LABELS[row.status]} className="text-xs" />
                       ) : null}
-                      {row.arrivalTime && !isOpen ? (
+                      {row.arrivalTime && !(isOpen && canChange) ? (
                         <span className="text-xs text-muted-foreground">Arrived {row.arrivalTime}</span>
                       ) : null}
                       {tap?.state === "failed" ? <span className="basis-full text-xs text-destructive">{tap.message}</span> : null}
                     </div>
                   </div>
-                  {isOpen ? (
+                  {!canChange ? null : isOpen ? (
                     <div className="flex shrink-0 items-center">
                       <AttendanceToggle
                         personName={row.name}
@@ -147,7 +149,7 @@ export function WorkerRegister({ serviceId, isOpen, register: initial, mark, loa
                       Correct
                     </Button>
                   )}
-                  {served(row.status) && isOpen ? (
+                  {served(row.status) && isOpen && canChange ? (
                     <label className="flex basis-full items-center gap-2 pl-13 text-sm text-muted-foreground">
                       Arrived
                       <Input

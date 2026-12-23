@@ -1,7 +1,7 @@
 import type { ServiceReportRepository, SubmittedServiceReport } from "@/data/contracts";
 import { countAttendance, countWorkers } from "@/lib/attendance";
 import { AppError, notFoundError } from "@/lib/errors";
-import { assertCan } from "@/lib/permissions";
+import { assertCan, can } from "@/lib/permissions";
 import type { Actor, Id, ReportTexts, Service, ServiceReport, ServiceReportNumbers } from "@/types";
 import { campusRow, isInCampus } from "./access";
 import { audit } from "./audit";
@@ -128,7 +128,8 @@ export function createServiceReportRepository(store: MockStore): ServiceReportRe
         return {
           service: { id, date, name, startTime, status },
           live: reportNumbers(rows, service),
-          draft: latest?.status === "draft" ? latest : null,
+          // Unfinished words are only for the people who write them.
+          draft: latest?.status === "draft" && can(actor, "reports.submit") ? latest : null,
           submitted: versionsOf(rows, serviceId).filter(isSubmitted),
           sharesDay: sharesDay(rows, service),
         };
@@ -136,7 +137,7 @@ export function createServiceReportRepository(store: MockStore): ServiceReportRe
     },
 
     async saveDraft(actor, serviceId, texts) {
-      assertCan(actor, "reports.view");
+      assertCan(actor, "reports.submit");
       await store.write(actor.staffId, (tx) => void saveTexts(tx, actor, serviceId, texts));
     },
 

@@ -14,9 +14,9 @@
 
 1. Open http://localhost:3000. The login page appears.
 2. Pick a campus, then a role. No password is needed.
-3. For the church admin, leave the campus on "All campuses".
+3. For the head admin, leave the campus on "All campuses".
 4. To change role, choose "Sign out" and pick another. On a phone, it is under "More".
-5. Workers have no duty at first. To see a register as a teacher, sign in as campus admin, open a service, choose "Schedule" and put a worker in a class. Then sign in as that worker.
+5. Workers have no duty at first. To see "Your duties", sign in as campus admin or HOD, open a service, choose "Schedule" and put a worker in a class. Then sign in as that worker.
 6. To put the starting data back, run `npm run mock:reset`.
 
 ## Demo family PINs
@@ -34,7 +34,7 @@ These are made up and only exist in the demo data.
 
 ## Import children from a file
 
-1. Sign in as a coordinator or admin and open "Children", then "Import".
+1. Sign in as the HOD or an admin and open "Children", then "Import".
 2. Choose "Download empty file" and fill in one row for each child. Use made-up details only.
 3. Choose the file. Atrium lists any rows with a problem, and nothing is saved yet.
 4. Choose "Import" to save the rows that are ready.
@@ -68,6 +68,6 @@ Do not start this yet. It is phase 11, and it begins only when you ask.
 2. Create a Supabase account and two projects, one for testing and one for real use.
 3. Choose the region for the real project. `SUPABASE-PLAN.md` explains the choice.
 4. Choose a hosting account, a web address and an email sending service.
-5. Write down the first church admin's name and email, and each campus's address and blocks.
+5. Write down the first head admin's name and email, and each campus's address and blocks.
 6. Ask for phase 11. You will then be told which keys to put in a file named `.env.local`. Never paste keys into a chat or save them in git.
 7. Test every role on the testing project before any real record goes in.

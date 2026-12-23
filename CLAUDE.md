@@ -16,12 +16,14 @@ All of these must pass before a phase ends. Never skip, delete or weaken a test 
 - Next.js here is newer than most training data. Read `node_modules/next/dist/docs/` before using an API.
 - Server Components by default. Changes go through Server Actions that validate with Zod and check permission every time.
 - Pages and server actions use repositories from `@/data`. Components never import data. ESLint enforces this.
-- Take the campus from the session, never from the browser. A church admin's chosen campus is checked on the server.
+- Take the campus from the session, never from the browser. A head admin's chosen campus is checked on the server.
 - A record in another campus is "not found", so its existence is not revealed.
 - Atomic imports only go downward: ui, atoms, molecules, organisms, templates, then route files in `src/app`.
 - One component per file, PascalCase, typed props. Look for an existing component first.
-- Nobody belongs to a class. What a worker can open comes from the schedule of one service, and ends when it closes.
-- Class reports may name children, for that class's workers and leaders only. All other reports hold numbers only.
+- Roles: head admin (`church_admin`, all campuses), campus admin, HOD of Atrium (`hod`), worker, kiosk. Only `src/lib/permissions.ts` says what each may do.
+- Workers see everything in their campus. They cannot open or close services, change the schedule, add people or make announcements.
+- Nobody belongs to a class. The schedule says who serves where; it gives no extra access.
+- Class reports may name children, for people who work in that campus only. All other reports hold numbers only.
 - Never assume one service a day. Some campuses hold several on a Sunday.
 - Never assume two blocks, or the names "Atrium 1" and "Atrium 2".
 - Never put children's names, phone numbers or PINs in URLs, logs or analytics.

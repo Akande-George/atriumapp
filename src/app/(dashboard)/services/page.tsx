@@ -35,7 +35,7 @@ export default async function ServicesPage() {
       }
     >
       {services.length === 0 ? (
-        <EmptyState title="No services yet" description="A coordinator or admin opens a service, and its register appears here." />
+        <EmptyState title="No services yet" description="The HOD or an admin opens a service, and its register appears here." />
       ) : (
         <RecordTable
           titleLabel="Date"

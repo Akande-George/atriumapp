@@ -30,7 +30,6 @@ import type {
   ServicePost,
   ServiceReport,
   ServiceSchedule,
-  StaffAssignment,
   StaffProfile,
   StoredFile,
   Worker,
@@ -44,7 +43,6 @@ export type Tables = {
   classes: SchoolClass;
   campus_class_blocks: CampusClassBlock;
   staff_profiles: StaffProfile;
-  staff_assignments: StaffAssignment;
   stored_files: StoredFile;
   families: Family;
   guardians: Guardian;
@@ -96,10 +94,6 @@ export const RULES: { [Name in TableName]: Rule<Name> } = {
   classes: { unique: [["name"]] },
   campus_class_blocks: { unique: [["campusId", "classId"]], links: { ...campus, classId: "classes", blockId: "blocks" } },
   staff_profiles: { unique: [["email"]], links: campus },
-  staff_assignments: {
-    unique: [["staffId", "blockId"]],
-    links: { ...campus, staffId: "staff_profiles", blockId: "blocks" },
-  },
   stored_files: { links: campus },
   families: { links: campus },
   guardians: { links: { ...campus, familyId: "families" } },

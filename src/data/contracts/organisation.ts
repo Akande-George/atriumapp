@@ -1,10 +1,10 @@
 import type { StartingLayout } from "@/lib/starting-layouts";
-import type { AccountRole, Actor, Block, Campus, CampusSettings, Id, SchoolClass, StaffProfile, StaffStatus } from "@/types";
+import type { Role, Actor, Block, Campus, CampusSettings, Id, SchoolClass, StaffProfile, StaffStatus } from "@/types";
 
 export type CampusInput = Pick<Campus, "name" | "address" | "timezone" | "phoneCountryCode" | "logoText">;
 
 export interface CampusRepository {
-  /** Church admins see every campus. Everyone else sees only their own. */
+  /** Head admins see every campus. Everyone else sees only their own. */
   list(actor: Actor): Promise<Campus[]>;
   get(actor: Actor, id: Id): Promise<Campus>;
   /** For the login screen and public pages. Names only. */
@@ -40,18 +40,16 @@ export interface ClassRepository {
   updateAll(actor: Actor, classes: ClassInput[]): Promise<void>;
 }
 
-export type StaffAccess = { role: AccountRole; blockIds: Id[] };
 export type StaffMember = Pick<StaffProfile, "id" | "campusId" | "fullName" | "email" | "role" | "status"> & {
   campusName: string | null;
-  blockIds: Id[];
-  /** False for your own account, and for accounts above your level. */
+  /** False for your own account, and for accounts at your level or above. */
   canEdit: boolean;
 };
-export type StaffInvite = StaffAccess & Pick<StaffProfile, "fullName" | "email">;
+export type StaffInvite = Pick<StaffProfile, "fullName" | "email" | "role">;
 
 export interface StaffRepository {
   list(actor: Actor): Promise<StaffMember[]>;
   invite(actor: Actor, input: StaffInvite): Promise<Id>;
-  updateAccess(actor: Actor, staffId: Id, access: StaffAccess): Promise<void>;
+  updateRole(actor: Actor, staffId: Id, role: Role): Promise<void>;
   setStatus(actor: Actor, staffId: Id, status: Exclude<StaffStatus, "invited">): Promise<void>;
 }

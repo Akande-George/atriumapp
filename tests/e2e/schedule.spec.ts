@@ -28,7 +28,7 @@ for (const width of [360, 768, 1280]) {
   });
 }
 
-test("a coordinator plans a service, joins two classes, and everyone can download it", async ({ page }) => {
+test("an admin plans a service, joins two classes, and everyone can download it", async ({ page }) => {
   await signIn(page, "Ilorin", "Campus admin");
   const service = await openService(page);
   await expect(page.getByText("Nobody is on the schedule yet")).toBeVisible();
@@ -93,10 +93,9 @@ test("one schedule is used for several services in one step", async ({ page }) =
   }
 });
 
-test("someone serving at two services chooses which one they are using", async ({ page }) => {
+test("someone serving at two services sees both duties, and today's are marked", async ({ page }) => {
   await signIn(page, "Ilorin", "Campus admin");
-  const first = await openService(page);
-  await putOnDuty(page, first, "Masterpiece 1");
+  await putOnDuty(page, await openService(page), "Masterpiece 1");
   await page.goto("/services");
   await page.getByRole("button", { name: "Open a service" }).click();
   await page.getByRole("dialog").getByLabel("Name").fill("Second service");
@@ -105,27 +104,25 @@ test("someone serving at two services chooses which one they are using", async (
   await page.waitForURL(/\/services\/[0-9a-f-]{36}$/);
   await putOnDuty(page, page.url(), "Reception");
 
-  await signIn(page, "Ilorin", /^Worker/);
-  const menu = page.getByRole("navigation", { name: "Main" });
-  await expect(menu.getByRole("link", { name: "Services" })).toBeVisible();
-  await page.getByLabel("Your duty now").filter({ visible: true }).selectOption({ label: "Reception, Second service" });
-  await expect(menu.getByRole("link", { name: "Sign-in" })).toBeVisible();
-  await expect(menu.getByRole("link", { name: "Services" })).toHaveCount(0);
+  await signIn(page, "Ilorin", /^Worker.*Masterpiece 1.*Reception/);
+  const duties = page.getByRole("region", { name: "Your duties" });
+  await expect(duties).toContainText("Masterpiece 1");
+  await expect(duties).toContainText("Reception");
+  await expect(duties.getByText("Today", { exact: true })).toHaveCount(2);
 });
 
 test.describe("class reports", () => {
   test.use({ expectedErrors: [/403|404/] });
 
-  test("a teacher writes one for their class, and nobody off duty can open it", async ({ page }) => {
+  test("a worker writes one for a class, and another campus cannot open it", async ({ page }) => {
     await signIn(page, "Ilorin", "Campus admin");
     const service = await openService(page);
     await putOnDuty(page, service, "Masterpiece 1");
     await signIn(page, "Ilorin", /^Worker/);
     await page.goto(service);
-    await page.getByRole("button", { name: /^Mark .* present$/ }).first().click();
+    await page.getByRole("listitem").filter({ hasText: "Masterpiece 1" }).getByRole("button", { name: /^Mark .* present$/ }).first().click();
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Class reports" }).click();
-    await expect(page.getByRole("link", { name: /^View / })).toHaveCount(1);
     await page.getByRole("link", { name: /^(View )?Masterpiece 1( |\d+ present|$)/ }).click();
     await expect(page.getByText(/^1: /)).toBeVisible();
     await expect(page.getByText(/Do not write health/)).toBeVisible();
@@ -140,11 +137,9 @@ test.describe("class reports", () => {
     const pdf = await page.request.get(file);
     expect(pdf.headers()).toMatchObject({ "content-type": "application/pdf", "cache-control": "private, no-store" });
 
-    await signIn(page, "Ilorin", /^Worker.*No duty/);
-    expect((await page.request.get(file)).status()).toBeGreaterThanOrEqual(403);
+    await signIn(page, "Lagos (Maryland)", /^Worker/);
     await page.goto(report);
-    await expect(page.getByRole("heading", { name: "You do not have access to this page" })).toBeVisible();
-    await signIn(page, "Lagos (Maryland)", "Campus admin");
+    await expect(page.getByRole("heading", { name: "We could not find that" })).toBeVisible();
     expect((await page.request.get(file)).status()).toBe(404);
     await page.context().clearCookies();
     expect((await page.request.get(file)).status()).toBe(401);

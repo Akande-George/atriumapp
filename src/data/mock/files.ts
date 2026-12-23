@@ -13,7 +13,7 @@ import { canSeeLesson, findEditableLesson } from "./lessons";
 import { canSeeSeries, findEditableSeries } from "./series";
 import type { MockStore, Transaction } from "./store";
 import type { Rows } from "./tables";
-import { findManagedWorker } from "./workers";
+import { findWorker } from "./workers";
 
 /** Phones send photos of about 200 KB, because they are made smaller before upload. */
 export const MAX_PHOTO_BYTES = 900_000;
@@ -42,7 +42,7 @@ function canOpen(rows: Rows, actor: Actor, file: StoredFile, now: Date): boolean
     return rows.announcements.some((item) => item.imageFileId === file.id && canSeeAnnouncement(rows, actor, item, now));
   }
   if (file.purpose === "series_cover") {
-    return rows.series.some((item) => item.coverFileId === file.id && canSeeSeries(rows, actor, item));
+    return rows.series.some((item) => item.coverFileId === file.id && canSeeSeries(actor, item));
   }
   if (file.purpose === "lesson_file") {
     const lessonIds = new Set(rows.lesson_files.filter((item) => item.fileId === file.id).map((item) => item.lessonId));
@@ -167,7 +167,7 @@ export function createFileRepository(store: MockStore, storage: FileStorage): Fi
 
     setWorkerPhoto: (actor, workerId, bytes) =>
       replace(actor, "worker_photo", bytes, (tx, photoFileId) => {
-        const worker = findManagedWorker(tx.rows, actor, workerId);
+        const worker = findWorker(tx.rows, actor, workerId);
         const oldFileId = worker.photoFileId;
         tx.update("workers", workerId, { photoFileId });
         return { campusId: worker.campusId, entityId: workerId, oldFileId };

@@ -19,15 +19,13 @@ type ServiceReportFormProps = {
   /** True when a submitted version already exists. */
   isCorrection: boolean;
   saveDraft: ServerAction<Input>;
-  /** Left out for coordinators, who write the draft only. */
-  submit?: ServerAction<Input>;
+  submit: ServerAction<Input>;
 };
 
 export function ServiceReportForm({ serviceId, initial, isCorrection, saveDraft, submit }: ServiceReportFormProps) {
   const [confirming, setConfirming] = useState<ReportTextValues | null>(null);
   const drafting = useAction(saveDraft, { success: "Draft saved" });
-  const none = async () => ({ ok: false as const, message: "" });
-  const submitting = useAction(submit ?? none, { success: "Report submitted" });
+  const submitting = useAction(submit, { success: "Report submitted" });
   const {
     register,
     handleSubmit,
@@ -43,16 +41,13 @@ export function ServiceReportForm({ serviceId, initial, isCorrection, saveDraft,
       <TextAreaField label="Other remarks" rows={4} error={errors.remarks?.message} {...register("remarks")} />
       <FormError message={drafting.error} />
       <div className="flex flex-wrap gap-3">
-        {submit ? (
-          <Button type="button" size="lg" onClick={() => void handleSubmit(setConfirming)()}>
-            {isCorrection ? "Submit revised report" : "Submit report"}
-          </Button>
-        ) : null}
+        <Button type="button" size="lg" onClick={() => void handleSubmit(setConfirming)()}>
+          {isCorrection ? "Submit revised report" : "Submit report"}
+        </Button>
         <Button type="submit" size="lg" variant="outline" disabled={drafting.pending}>
           {drafting.pending ? "Saving" : "Save draft"}
         </Button>
       </div>
-      {submit ? null : <p className="text-sm text-muted-foreground">A campus admin submits the report when it is ready.</p>}
       <FormDialog
         open={confirming !== null}
         onClose={() => setConfirming(null)}

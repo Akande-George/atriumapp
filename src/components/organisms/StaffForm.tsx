@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
-import { CheckboxGroupField } from "@/components/molecules/CheckboxGroupField";
 import { FormError } from "@/components/molecules/FormError";
 import { SelectField, type SelectOption } from "@/components/molecules/SelectField";
 import { TextField } from "@/components/molecules/TextField";
@@ -15,12 +14,11 @@ type StaffFormProps = {
   /** Left out when inviting someone new. */
   member?: StaffInviteValues;
   roles: SelectOption[];
-  blocks: SelectOption[];
   save: ServerAction<StaffInviteValues>;
   onSaved: () => void;
 };
 
-export function StaffForm({ member, roles, blocks, save, onSaved }: StaffFormProps) {
+export function StaffForm({ member, roles, save, onSaved }: StaffFormProps) {
   const { run, pending, error } = useAction(save, {
     success: member ? "Access changed" : "Invitation recorded",
     onSuccess: onSaved,
@@ -32,18 +30,12 @@ export function StaffForm({ member, roles, blocks, save, onSaved }: StaffFormPro
     formState: { errors },
   } = useForm<StaffInviteValues>({
     resolver: zodResolver(staffInviteSchema),
-    defaultValues: member ?? { fullName: "", email: "", role: "worker", blockIds: [] },
+    defaultValues: member ?? { fullName: "", email: "", role: "worker" },
   });
   const role = useWatch({ control, name: "role" });
 
-  function submit(values: StaffInviteValues) {
-    // With one block there is nothing to choose, so the block question is not shown.
-    const onlyBlock = values.role === "coordinator" && blocks.length === 1;
-    run(onlyBlock ? { ...values, blockIds: [blocks[0].value] } : values);
-  }
-
   return (
-    <form noValidate onSubmit={handleSubmit(submit)} className="grid grid-cols-1 gap-4">
+    <form noValidate onSubmit={handleSubmit((values) => run(values))} className="grid grid-cols-1 gap-4">
       {member ? null : (
         <>
           <TextField label="Full name" autoComplete="off" error={errors.fullName?.message} {...register("fullName")} />
@@ -51,12 +43,10 @@ export function StaffForm({ member, roles, blocks, save, onSaved }: StaffFormPro
         </>
       )}
       <SelectField label="Role" options={roles} error={errors.role?.message} {...register("role")} />
-      {role === "coordinator" && blocks.length > 1 ? (
-        <CheckboxGroupField legend="Blocks they look after" options={blocks} {...register("blockIds")} />
-      ) : null}
       {role === "worker" ? (
         <p className="text-sm text-muted-foreground">
-          Workers have no fixed class. Link this account to their record under &quot;Workers&quot;, then put them on the schedule of each service.
+          Workers see everything in the campus and can mark the register. They cannot open or close services, change the schedule, add staff or
+          make announcements. Link this account to their record under &quot;Workers&quot;, so they see their own duties.
         </p>
       ) : null}
       <FormError message={error} />

@@ -21,7 +21,7 @@ export default async function SchedulesPage() {
           description={
             can(actor, "services.manage")
               ? "Add the service first, under \"Services\". It can be for a day that is still to come."
-              : "A coordinator or admin adds a service, and its schedule appears here."
+              : "The HOD or an admin adds a service, and its schedule appears here."
           }
         />
       ) : (

@@ -38,7 +38,7 @@ for (const width of [360, 768, 1280]) {
     const link = await page.getByRole("link", { name: /^Report for/ }).first().getAttribute("href");
     await check(link!);
     await check(`${link}?edit=1`);
-    await signIn(page, "All campuses", "Church admin");
+    await signIn(page, "All campuses", "Head admin");
     for (const url of ["/dashboard", "/reports", "/reports/overall"]) await check(url);
     await page.getByRole("button", { name: "Start the overall report" }).click();
     await page.waitForURL(/\/reports\/overall\/[0-9a-f-]{36}$/);
@@ -48,7 +48,7 @@ for (const width of [360, 768, 1280]) {
 }
 
 test("a campus writes, submits, downloads and corrects its report", async ({ page }) => {
-  await signIn(page, "Manchester", "Coordinator");
+  await signIn(page, "Manchester", /^HOD of Atrium/);
   await page.goto("/reports");
   await page.getByRole("link", { name: /^Report for/ }).first().click();
   await expect(page.getByText("Do not write children's names")).toBeVisible();
@@ -58,8 +58,12 @@ test("a campus writes, submits, downloads and corrects its report", async ({ pag
   await page.getByLabel("Highlights").fill("Ẹ ṣé, the children sang well.");
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByText("Draft saved")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Submit report" })).toHaveCount(0);
   const url = page.url();
+
+  await signIn(page, "Manchester", /^Worker/);
+  await page.goto(url);
+  await expect(page.getByRole("heading", { name: "This report is not ready yet" })).toBeVisible();
+  await expect(page.getByLabel("Highlights")).toHaveCount(0);
 
   await signIn(page, "Manchester", "Campus admin");
   await page.goto(url);
@@ -89,7 +93,7 @@ test("a campus writes, submits, downloads and corrects its report", async ({ pag
 });
 
 test("the overall report says who is included, and never names a child", async ({ page }) => {
-  await signIn(page, "All campuses", "Church admin");
+  await signIn(page, "All campuses", "Head admin");
   await page.goto("/children");
   const names = await page.locator("tbody tr td:first-child, tbody tr th:first-child").allInnerTexts();
   await page.goto("/reports/overall");

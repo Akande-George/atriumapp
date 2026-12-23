@@ -22,21 +22,19 @@ export type StaffListItem = StaffInviteValues & {
   id: string;
   status: StaffStatus;
   campusName: string | null;
-  scope: string;
   canEdit: boolean;
 };
 type StaffListProps = {
   staff: StaffListItem[];
   roles: SelectOption[];
-  blocks: SelectOption[];
-  /** False when a church admin is looking at all campuses together. */
+  /** False when a head admin is looking at all campuses together. */
   canInvite: boolean;
   invite: ServerAction<StaffInviteValues>;
-  update: ServerAction<Pick<StaffInviteValues, "role" | "blockIds"> & { staffId: string }>;
+  update: ServerAction<Pick<StaffInviteValues, "role"> & { staffId: string }>;
   setStatus: ServerAction<{ staffId: string; status: "active" | "inactive" }>;
 };
 
-export function StaffList({ staff, roles, blocks, canInvite, invite, update, setStatus }: StaffListProps) {
+export function StaffList({ staff, roles, canInvite, invite, update, setStatus }: StaffListProps) {
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<StaffListItem | "new" | null>(null);
   const status = useAction(setStatus);
@@ -67,7 +65,7 @@ export function StaffList({ staff, roles, blocks, canInvite, invite, update, set
               <div className="min-w-0 flex-1 basis-56">
                 <p className="font-medium">{item.fullName}</p>
                 <p className="text-sm break-words text-muted-foreground">{item.email}</p>
-                <p className="text-sm">{[ROLE_LABELS[item.role], item.scope, item.campusName].filter(Boolean).join(" · ")}</p>
+                <p className="text-sm">{[ROLE_LABELS[item.role], item.campusName].filter(Boolean).join(" · ")}</p>
               </div>
               <StatusDot tone={TONES[item.status]} label={STAFF_STATUS_LABELS[item.status]} />
               {item.canEdit ? (
@@ -103,11 +101,10 @@ export function StaffList({ staff, roles, blocks, canInvite, invite, update, set
             key={member?.id ?? "new"}
             member={member}
             roles={roles}
-            blocks={blocks}
-            save={({ role, blockIds, ...person }) =>
+            save={({ role, ...person }) =>
               member
-                ? update({ staffId: member.id, role, blockIds })
-                : invite({ ...person, role, blockIds })
+                ? update({ staffId: member.id, role })
+                : invite({ ...person, role })
             }
             onSaved={() => setEditing(null)}
           />

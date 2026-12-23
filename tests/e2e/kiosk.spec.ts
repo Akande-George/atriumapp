@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, expectAccessible, expectNoOverflow, openService, putOnDuty, signIn, test } from "./helpers";
+import { expect, expectAccessible, expectNoOverflow, openService, signIn, test } from "./helpers";
 
 const KIOSK_SIZES = [
   { width: 360, height: 740 },
@@ -87,10 +87,9 @@ test("a family signs in, asks for pickup, and a teacher releases each child", as
   await expect(page.getByRole("heading", { name: "Everyone has been collected" })).toBeVisible();
 });
 
-test("the desk signs in for a parent, and only a coordinator can release without the code", async ({ page }) => {
+test("a worker signs in for a parent, and only a leader can release without the code", async ({ page }) => {
   await signIn(page, "Ilorin", "Campus admin");
   const service = await openService(page);
-  await putOnDuty(page, service, "Reception");
   await change(page, /^Worker/);
   await page.goto("/sign-in");
   await page.getByLabel("Find a family").fill("0800 000 0001");
@@ -100,7 +99,11 @@ test("the desk signs in for a parent, and only a coordinator can release without
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByText("Your pickup code")).toBeVisible();
 
-  await change(page, "Campus admin");
+  await page.goto(`${service}/pickup`);
+  await expect(page.getByText("Waiting for the pickup code")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: /without a code$/ })).toHaveCount(0);
+
+  await change(page, /^HOD of Atrium/);
   await page.goto(`${service}/pickup`);
   await expect(page.getByText("Waiting for the pickup code")).toHaveCount(2);
   await expect(page.getByRole("button", { name: /^Record pickup for/ })).toHaveCount(0);

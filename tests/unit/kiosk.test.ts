@@ -56,7 +56,7 @@ describe("what the kiosk can see", () => {
   });
 
   it("is closed to every other role, and to another campus's service", async () => {
-    for (const role of ["campus_admin", "coordinator", "teacher", "desk"] as Role[]) {
+    for (const role of ["church_admin", "campus_admin", "hod", "worker"] as Role[]) {
       await expect(t.data.kiosk.findChildren(t.actor(role), serviceId, login)).rejects.toMatchObject(forbidden);
     }
     await expect(t.data.kiosk.findChildren(t.actor("kiosk", "Lagos"), serviceId, login)).rejects.toMatchObject(notFound);
@@ -205,16 +205,16 @@ describe("signing in", () => {
     expect(await t.data.kiosk.openServices(kiosk)).toEqual([]);
   });
 
-  it("can be done by the desk, for its own campus only", async () => {
-    const desk = t.actor("desk");
-    const [family] = await t.data.families.search(desk, login.phone);
-    const { hasPin, children } = await t.data.signIns.options(desk, serviceId, family.id);
+  it("can be done by a worker, for their own campus only", async () => {
+    const worker = t.actor("worker");
+    const [family] = await t.data.families.search(worker, login.phone);
+    const { hasPin, children } = await t.data.signIns.options(worker, serviceId, family.id);
     expect(hasPin).toBe(true);
-    const { code } = await t.data.signIns.signIn(desk, serviceId, family.id, [children[0].id]);
+    const { code } = await t.data.signIns.signIn(worker, serviceId, family.id, [children[0].id]);
     expect(code).toMatch(/^\d{4}$/);
-    const lagosDesk = t.actor("desk", "Lagos");
-    await expect(t.data.signIns.signIn(lagosDesk, serviceId, family.id, [children[1].id])).rejects.toMatchObject(notFound);
-    await expect(t.data.signIns.options(t.actor("teacher"), serviceId, family.id)).rejects.toMatchObject(forbidden);
+    const lagosWorker = t.actor("worker", "Lagos");
+    await expect(t.data.signIns.signIn(lagosWorker, serviceId, family.id, [children[1].id])).rejects.toMatchObject(notFound);
+    await expect(t.data.signIns.options(t.actor("kiosk"), serviceId, family.id)).rejects.toMatchObject(forbidden);
   });
 });
 
@@ -251,24 +251,24 @@ describe("collecting", () => {
 });
 
 describe("ways around the code or the warning", () => {
-  it("a teacher cannot drop the code by undoing and marking again", async () => {
-    const teacher = t.actor("teacher");
+  it("a worker cannot drop the code by undoing and marking again", async () => {
+    const worker = t.actor("worker");
     const { children, families, guardians } = await t.rows();
-    const child = children.find((item) => teacher.classIds.includes(item.classId) && item.campusId === teacher.campusId)!;
+    const child = children.find((item) => item.campusId === worker.campusId)!;
     const family = families.findIndex((item) => item.id === child.familyId);
     const phone = guardians.find((item) => item.familyId === child.familyId)!.phone;
     await t.data.families.setPin(t.actor("campus_admin"), families[family].id, "4821");
-    await t.data.attendance.mark(teacher, serviceId, child.id, "present");
+    await t.data.attendance.mark(worker, serviceId, child.id, "present");
     const login = { phone, pin: "4821" };
     const { code } = await t.data.kiosk.signIn(kiosk, serviceId, login, [child.id]);
 
-    await expect(t.data.attendance.mark(teacher, serviceId, child.id, null)).rejects.toMatchObject(conflict);
+    await expect(t.data.attendance.mark(worker, serviceId, child.id, null)).rejects.toMatchObject(conflict);
     await t.data.attendance.mark(t.actor("campus_admin"), serviceId, child.id, null);
     await expect(t.data.kiosk.requestPickup(kiosk, code!)).rejects.toMatchObject(conflict);
-    await t.data.attendance.mark(teacher, serviceId, child.id, "present");
-    const [item] = await t.data.pickups.listSignedIn(teacher, serviceId);
+    await t.data.attendance.mark(worker, serviceId, child.id, "present");
+    const [item] = await t.data.pickups.listSignedIn(worker, serviceId);
     expect(item.needsCode).toBe(true);
-    await expect(t.data.pickups.release(teacher, item.checkInId, item.collectors[0].id)).rejects.toMatchObject(conflict);
+    await expect(t.data.pickups.release(worker, item.checkInId, item.collectors[0].id)).rejects.toMatchObject(conflict);
   });
 
   it("the server refuses a release until this worker has opened the current warning", async () => {
@@ -295,10 +295,10 @@ describe("ways around the code or the warning", () => {
 describe("a lost code", () => {
   const input = { collectorId: null, otherName: "Robin Samplechild", reason: "Lost code, checked photo ID" };
 
-  it("is handled only by a coordinator or admin, with a reason in the audit log", async () => {
+  it("is handled only by the HOD or an admin, with a reason in the audit log", async () => {
     await signInAll();
     const [child] = await waiting();
-    for (const role of ["teacher", "desk", "kiosk"] as Role[]) {
+    for (const role of ["worker", "kiosk"] as Role[]) {
       await expect(t.data.pickups.releaseManually(t.actor(role), child.checkInId, input)).rejects.toMatchObject(forbidden);
     }
     const admin = t.actor("campus_admin");

@@ -106,7 +106,7 @@ export async function checkImport(actor: Actor, csv: string): Promise<{ preview:
   const rows = checked.map(({ name, input, problem }, index): ImportRow => {
     const line = index + 2;
     const found = input ? (matches.get(input) ?? []) : [];
-    const registered = found.find((match) => match.kind === "child" || match.familyId === null);
+    const registered = found.find((match) => match.kind === "child");
     if (!input || registered) return { line, name, problem: problem ?? registered?.description ?? null, note: null };
     ready.push(input);
     return { line, name, problem: null, note: found.length > 0 ? "Joins a family that uses the same phone number." : null };

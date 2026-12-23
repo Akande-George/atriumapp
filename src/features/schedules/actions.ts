@@ -9,7 +9,7 @@ import { copyScheduleSchema, personSchema, postIdSchema, saveDetailsSchema, save
 
 export async function saveScheduleDetailsAction(input: z.input<typeof saveDetailsSchema>): Promise<ActionResult> {
   return runAction({
-    permission: "workers.manage",
+    permission: "schedules.manage",
     schema: saveDetailsSchema,
     input,
     run: (actor, { serviceId, details }) => data.schedules.saveDetails(actor, serviceId, details),
@@ -18,7 +18,7 @@ export async function saveScheduleDetailsAction(input: z.input<typeof saveDetail
 
 export async function savePostAction(input: z.input<typeof savePostSchema>): Promise<ActionResult> {
   return runAction({
-    permission: "workers.manage",
+    permission: "schedules.manage",
     schema: savePostSchema,
     input,
     run: (actor, { serviceId, postId, post }) => data.schedules.savePost(actor, serviceId, postId, post),
@@ -27,7 +27,7 @@ export async function savePostAction(input: z.input<typeof savePostSchema>): Pro
 
 export async function removePostAction(input: z.input<typeof postIdSchema>): Promise<ActionResult> {
   return runAction({
-    permission: "workers.manage",
+    permission: "schedules.manage",
     schema: postIdSchema,
     input,
     run: (actor, { postId }) => data.schedules.removePost(actor, postId),
@@ -36,7 +36,7 @@ export async function removePostAction(input: z.input<typeof postIdSchema>): Pro
 
 export async function addPersonAction(input: z.input<typeof personSchema>): Promise<ActionResult> {
   return runAction({
-    permission: "workers.manage",
+    permission: "schedules.manage",
     schema: personSchema,
     input,
     run: (actor, { postId, workerId }) => data.schedules.addPerson(actor, postId, workerId),
@@ -45,7 +45,7 @@ export async function addPersonAction(input: z.input<typeof personSchema>): Prom
 
 export async function removePersonAction(input: z.input<typeof personSchema>): Promise<ActionResult> {
   return runAction({
-    permission: "workers.manage",
+    permission: "schedules.manage",
     schema: personSchema,
     input,
     run: (actor, { postId, workerId }) => data.schedules.removePerson(actor, postId, workerId),
@@ -54,7 +54,7 @@ export async function removePersonAction(input: z.input<typeof personSchema>): P
 
 export async function makeLeadAction(input: z.input<typeof personSchema>): Promise<ActionResult> {
   return runAction({
-    permission: "workers.manage",
+    permission: "schedules.manage",
     schema: personSchema,
     input,
     run: (actor, { postId, workerId }) => data.schedules.makeLead(actor, postId, workerId),
@@ -63,7 +63,7 @@ export async function makeLeadAction(input: z.input<typeof personSchema>): Promi
 
 export async function copyScheduleAction(input: z.input<typeof copyScheduleSchema>): Promise<ActionResult<CopySkip[]>> {
   return runAction({
-    permission: "workers.manage",
+    permission: "schedules.manage",
     schema: copyScheduleSchema,
     input,
     run: (actor, { serviceId, targetIds }) => data.schedules.copyTo(actor, serviceId, targetIds),

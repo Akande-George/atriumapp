@@ -1,12 +1,11 @@
 import { joinClassNames } from "@/lib/class-names";
-import { addDays } from "@/lib/dates";
 import type { Id, Service, ServicePost } from "@/types";
 import { todayAt } from "./access";
 import type { Transaction } from "./store";
 import type { Rows } from "./tables";
 
 /** One person's rows at one service. */
-export type DutyAt = { service: Service; posts: ServicePost[] };
+export type DutyAt = { service: Service; workerId: Id; posts: ServicePost[] };
 
 export const postsOf = (rows: Rows, serviceId: Id): ServicePost[] =>
   rows.service_posts.filter((item) => item.serviceId === serviceId).sort((a, b) => a.position - b.position);
@@ -50,21 +49,14 @@ export function openDuties(rows: Rows, staffId: Id): DutyAt[] {
   if (worker?.status !== "active") return [];
   return rows.services
     .filter((item) => item.campusId === worker.campusId && item.status === "open")
-    .map((service) => ({ service, posts: postsFor(rows, service.id, worker.id) }))
+    .map((service) => ({ service, workerId: worker.id, posts: postsFor(rows, service.id, worker.id) }))
     .filter(({ posts }) => posts.length > 0)
     .sort((a, b) => `${a.service.date}${a.service.startTime}`.localeCompare(`${b.service.date}${b.service.startTime}`));
 }
 
-/**
- * The duties that give access now: a class or the reception. A door manager or helper needs no child's record, so nothing opens for them.
- * They start on the day of the service and end when it closes.
- * The day after still counts, for a service that runs past midnight, but a service someone forgot to close does not stay open to people for weeks.
- */
-export function activeDuties(rows: Rows, staffId: Id, campusId: Id, now: Date): DutyAt[] {
+export function dutiesToday(rows: Rows, staffId: Id, campusId: Id, now: Date): DutyAt[] {
   const today = todayAt(rows, campusId, now);
-  const opens = ({ posts }: DutyAt) => posts.some((post) => post.kind === "class" || post.kind === "reception");
-  const active = openDuties(rows, staffId).filter(opens).filter(({ service }) => service.date <= today && service.date >= addDays(today, -1));
-  return [...active.filter(({ service }) => service.date === today), ...active.filter(({ service }) => service.date !== today)];
+  return openDuties(rows, staffId).filter(({ service }) => service.date === today);
 }
 
 /** A new service starts with the rows of the one before it, without the people. The first one gets a row for each class and the usual jobs. */

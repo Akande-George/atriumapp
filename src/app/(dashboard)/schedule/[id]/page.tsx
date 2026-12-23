@@ -25,7 +25,7 @@ export default async function SchedulePage({ params }: PageProps<"/schedule/[id]
       }
       action={
         <div className="flex flex-wrap gap-3">
-          {service.status === "open" && can(actor, "workers.manage") ? (
+          {service.status === "open" && can(actor, "schedules.manage") ? (
             <Button asChild>
               <Link href={`/schedule/${id}/edit`}>Change schedule</Link>
             </Button>

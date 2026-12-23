@@ -14,20 +14,16 @@ import { copySchema } from "@/features/schedules/schemas";
 import { useAction } from "@/hooks/use-action";
 import type { ServerAction } from "@/lib/action-result";
 
-type Skip = { workerName: string; serviceId: string; reason: "inactive" | "reception" };
+type Skip = { workerName: string; serviceId: string };
 type ScheduleCopyProps = {
   serviceId: string;
   /** The other open services, with how many people each one has now. */
   services: (SelectOption & { people: number })[];
-  /** True for a coordinator, who does not plan reception or other blocks. */
-  leavesReception: boolean;
   copy: ServerAction<{ serviceId: string; targetIds: string[] }, Skip[]>;
 };
 
-const REASONS = { inactive: "not active on that day", reception: "already at reception" };
-
 /** Plan one service, then use the same schedule for others in one step. */
-export function ScheduleCopy({ serviceId, services, leavesReception, copy }: ScheduleCopyProps) {
+export function ScheduleCopy({ serviceId, services, copy }: ScheduleCopyProps) {
   const [open, setOpen] = useState(false);
   const [skipped, setSkipped] = useState<Skip[]>([]);
   const {
@@ -63,12 +59,11 @@ export function ScheduleCopy({ serviceId, services, leavesReception, copy }: Sch
       >
         {skipped.length > 0 ? (
           <div className="grid gap-4">
-            <p>The schedule was copied, but these people were left out:</p>
+            <p>The schedule was copied, but these people were left out because they are not active on the day:</p>
             <ul className="grid gap-2 text-sm">
               {skipped.map((item) => (
                 <li key={`${item.serviceId} ${item.workerName}`}>
-                  <span className="font-semibold">{item.workerName}</span>, {REASONS[item.reason]}:{" "}
-                  {services.find((service) => service.value === item.serviceId)?.label}
+                  <span className="font-semibold">{item.workerName}</span>: {services.find((service) => service.value === item.serviceId)?.label}
                 </li>
               ))}
             </ul>
@@ -95,10 +90,7 @@ export function ScheduleCopy({ serviceId, services, leavesReception, copy }: Sch
               {...register("targetIds")}
             />
             <p className="text-sm text-muted-foreground">
-              {leavesReception
-                ? "Your rows on those schedules are replaced. Reception and other blocks stay as they are."
-                : "The rows and people already on those schedules are replaced."}{" "}
-              The resumption time is copied only to services that start at the same time.
+              The rows and people already on those schedules are replaced. The resumption time is copied only to services that start at the same time.
             </p>
             <FormError message={error} />
             <Button type="submit" className="w-fit" disabled={pending}>

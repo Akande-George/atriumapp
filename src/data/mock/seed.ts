@@ -3,7 +3,7 @@ import { addDays, birthdayInYear, mondayOf, todayIn } from "@/lib/dates";
 import type { ClassGroup } from "@/lib/class-groups";
 import { hashPin } from "@/lib/pin";
 import { STARTING_LAYOUTS, type StartingLayout } from "@/lib/starting-layouts";
-import type { AccountRole, Announcement, Block, Campus, Child, Id, IsoDate, SchoolClass, Series, StaffProfile } from "@/types";
+import type { Role, Announcement, Block, Campus, Child, Id, IsoDate, SchoolClass, Series, StaffProfile } from "@/types";
 import { startSchedule } from "./schedule-rules";
 import { reportNumbers } from "./service-reports";
 import { Transaction } from "./store";
@@ -105,9 +105,8 @@ function specialCases(today: IsoDate, classes: SchoolClass[], lastSunday: IsoDat
 function seedStaff(
   tx: Transaction,
   campus: Campus | null,
-  role: AccountRole,
+  role: Role,
   label: string,
-  blockId?: Id,
 ): StaffProfile {
   const place = campus?.name.split(" ")[0] ?? "Church";
   const staff = tx.insert("staff_profiles", {
@@ -117,7 +116,6 @@ function seedStaff(
     role,
     status: "active",
   });
-  if (campus && blockId) tx.insert("staff_assignments", { campusId: campus.id, staffId: staff.id, blockId });
   return staff;
 }
 
@@ -139,9 +137,7 @@ function seedCampusPeople(tx: Transaction, campus: Campus, plan: Required<Campus
   const blockOf = (classId: Id): Id =>
     tx.rows.campus_class_blocks.find((item) => item.campusId === campusId && item.classId === classId)?.blockId ?? blocks[0].id;
 
-  for (const [index, block] of blocks.entries()) {
-    seedStaff(tx, campus, "coordinator", `Coordinator ${index + 1}`, block.id);
-  }
+  seedStaff(tx, campus, "hod", "HOD");
   // At past services two were in a class and one at reception. They start with no duty at the next one.
   const accounts = [1, 2, 3].map((number) => seedStaff(tx, campus, "worker", `Worker ${number}`));
   seedStaff(tx, campus, "kiosk", "Kiosk");
@@ -474,7 +470,7 @@ export function buildSeed(now: Date = new Date()): Rows {
       serviceId: service.id,
       version: 1,
       status: "submitted",
-      preparedByName: `${place} Coordinator 1`,
+      preparedByName: `${place} HOD`,
       submittedByName: `${place} Campus Admin`,
       submittedAt: `${service.date}T15:00:00.000Z`,
       highlights: "The children acted out the story and joined in the songs.",

@@ -22,12 +22,10 @@ type CareNotesPanelProps = {
   childId: string;
   hasAlert: boolean;
   countryCode: string;
-  /** Reception sees only the pickup warning. */
-  pickupWarningOnly: boolean;
   view: ServerAction<{ id: string }, CareNotes>;
 };
 
-export function CareNotesPanel({ childId, hasAlert, countryCode, pickupWarningOnly, view }: CareNotesPanelProps) {
+export function CareNotesPanel({ childId, hasAlert, countryCode, view }: CareNotesPanelProps) {
   const [notes, setNotes] = useState<CareNotes | null>(null);
   const { run, pending, error } = useAction(view, { onSuccess: setNotes });
 
@@ -55,18 +53,14 @@ export function CareNotesPanel({ childId, hasAlert, countryCode, pickupWarningOn
           <AlertDescription className="whitespace-pre-line">{notes.doNotReleaseTo}</AlertDescription>
         </Alert>
       ) : null}
-      {pickupWarningOnly ? (
-        notes.doNotReleaseTo ? null : <p>There is no pickup warning for this child.</p>
-      ) : (
-        <DetailList
-          items={[
-            { label: "Allergies", value: notes.allergies },
-            { label: "Medical notes", value: notes.medicalNotes },
-            { label: "Special needs", value: notes.specialNeeds },
-            { label: "Emergency contact", value: [notes.emergencyContactName, phone].filter(Boolean).join(", ") },
-          ]}
-        />
-      )}
+      <DetailList
+        items={[
+          { label: "Allergies", value: notes.allergies },
+          { label: "Medical notes", value: notes.medicalNotes },
+          { label: "Special needs", value: notes.specialNeeds },
+          { label: "Emergency contact", value: [notes.emergencyContactName, phone].filter(Boolean).join(", ") },
+        ]}
+      />
     </div>
   );
 }

@@ -6,7 +6,7 @@ import { assertCan, campusOf } from "@/lib/permissions";
 import { normalisePhone } from "@/lib/phone";
 import { hashPin, verifyPin } from "@/lib/pin";
 import type { Actor, AttendanceSource, Child, Family, Id, Service } from "@/types";
-import { campusRow, canSeeChild, childName, findFamily, servesAt, todayAt } from "./access";
+import { campusRow, canSeeChild, childName, findFamily, todayAt } from "./access";
 import { signIn } from "./attendance";
 import { addTry, dailyLoginKey, triesUsed } from "./limits";
 import { findService } from "./services";
@@ -82,7 +82,7 @@ function signInFamily(tx: Transaction, service: Service, familyId: Id, children:
   const isOpen = code?.status === "open";
   const alreadyShown = isOpen && tx.now.getTime() - Date.parse(code.updatedAt) > REPEAT_WINDOW_MS;
   if (alreadyShown && states.every((state) => state === "signed_in")) {
-    throw new AppError("conflict", "These children are already signed in. If you have lost your code, ask a coordinator.");
+    throw new AppError("conflict", "These children are already signed in. If you have lost your code, ask the HOD.");
   }
 
   const current = isOpen
@@ -223,7 +223,7 @@ export function createSignInRepository(store: MockStore): SignInRepository {
     async openServices(actor) {
       assertCan(actor, "signin.assist");
       const campusId = campusOf(actor);
-      return store.read((rows) => listOpenServices(rows, campusId, store.now()).filter((item) => servesAt(actor, item.id)));
+      return store.read((rows) => listOpenServices(rows, campusId, store.now()));
     },
 
     async options(actor, serviceId, familyId) {

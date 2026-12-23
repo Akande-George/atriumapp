@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { absencesInARow, attendancePercentage, countAttendance, oneADay } from "@/lib/attendance";
 import type { Actor, Child, Id, Role } from "@/types";
-import { createTestData, forbidden, notFound, TODAY, type TestData } from "./helpers";
+import { createTestData, forbidden, LEADERS, notFound, TODAY, type TestData } from "./helpers";
 
 let t: TestData;
 beforeEach(async () => {
@@ -12,7 +12,7 @@ const conflict = { code: "conflict" };
 const input = { name: "Midweek service", date: TODAY, startTime: "17:00" };
 const openService = (campus = "Ilorin") => t.data.services.create(t.actor("campus_admin", campus), input);
 const childrenFor = async (actor: Actor): Promise<Child[]> =>
-  (await t.rows()).children.filter((child) => child.campusId === actor.campusId && (!actor.classIds.length || actor.classIds.includes(child.classId)));
+  (await t.rows()).children.filter((child) => child.campusId === actor.campusId);
 const recordOf = async (serviceId: Id, childId: Id) =>
   (await t.rows()).child_attendance.filter((item) => item.serviceId === serviceId && item.childId === childId);
 const checkInOf = async (serviceId: Id, childId: Id) =>
@@ -50,11 +50,15 @@ describe("services", () => {
     await expect(t.data.services.create(admin, { ...input, name: "Evening service" })).resolves.toBeTruthy();
   });
 
-  it("are opened and closed only by coordinators and admins", async () => {
+  it("are opened and closed only by the HOD and admins", async () => {
     const id = await openService();
-    for (const role of ["teacher", "desk", "kiosk"] as Role[]) {
+    for (const role of ["worker", "kiosk"] as Role[]) {
       await expect(t.data.services.create(t.actor(role), input)).rejects.toMatchObject(forbidden);
       await expect(t.data.services.close(t.actor(role), id)).rejects.toMatchObject(forbidden);
+    }
+    for (const role of LEADERS) {
+      const service = await t.data.services.create(t.actor(role), { ...input, name: `Opened by ${role}` });
+      await expect(t.data.services.close(t.actor(role), service)).resolves.toBeUndefined();
     }
   });
 
@@ -88,13 +92,13 @@ describe("services", () => {
 
 describe("marking attendance", () => {
   it("keeps one record however many times the same tap arrives", async () => {
-    const teacher = t.actor("teacher");
+    const worker = t.actor("worker");
     const id = await openService();
-    const [child] = await childrenFor(teacher);
-    await Promise.all([1, 2, 3].map(() => t.data.attendance.mark(teacher, id, child.id, "present")));
+    const [child] = await childrenFor(worker);
+    await Promise.all([1, 2, 3].map(() => t.data.attendance.mark(worker, id, child.id, "present")));
     expect(await recordOf(id, child.id)).toHaveLength(1);
     expect((await t.rows()).check_ins.filter((item) => item.serviceId === id)).toHaveLength(1);
-    await t.data.attendance.mark(teacher, id, child.id, null);
+    await t.data.attendance.mark(worker, id, child.id, null);
     expect(await recordOf(id, child.id)).toHaveLength(0);
     expect(await checkInOf(id, child.id)).toBeUndefined();
   });
@@ -127,80 +131,71 @@ describe("marking attendance", () => {
     expect((await recordOf(first, longTime.id))[0].isFirstTimer).toBe(false);
   });
 
-  it("stops a teacher marking another class, and everyone marking another campus", async () => {
-    const teacher = t.actor("teacher");
+  it("lets a worker mark any class, but nobody another campus", async () => {
     const id = await openService();
     const lagosService = await openService("Lagos");
-    const own = (await childrenFor(teacher))[0];
-    const other = (await childrenFor(t.actor("campus_admin"))).find((child) => !teacher.classIds.includes(child.classId))!;
+    const [own] = await childrenFor(t.actor("worker"));
     const [foreign] = await childrenFor(t.actor("campus_admin", "Lagos"));
-    await expect(t.data.attendance.mark(teacher, id, other.id, "present")).rejects.toMatchObject(notFound);
-    for (const role of ["campus_admin", "coordinator", "teacher"] as Role[]) {
+    for (const position of [1, 8]) {
+      const child = (await childrenFor(t.actor("worker"))).find((item) => item.classId === t.classId(position))!;
+      await expect(t.data.attendance.mark(t.actor("worker"), id, child.id, "present")).resolves.not.toThrow();
+    }
+    for (const role of ["campus_admin", "hod", "worker"] as Role[]) {
       await expect(t.data.attendance.mark(t.actor(role), id, foreign.id, "present")).rejects.toMatchObject(notFound);
       await expect(t.data.attendance.mark(t.actor(role), lagosService, own.id, "present")).rejects.toMatchObject(notFound);
       await expect(t.data.attendance.register(t.actor(role), lagosService)).rejects.toMatchObject(notFound);
     }
-    for (const role of ["desk", "kiosk"] as Role[]) {
-      await expect(t.data.attendance.mark(t.actor(role), id, own.id, "present")).rejects.toMatchObject(forbidden);
-      await expect(t.data.attendance.register(t.actor(role), id)).rejects.toMatchObject(forbidden);
-    }
+    await expect(t.data.attendance.mark(t.actor("kiosk"), id, own.id, "present")).rejects.toMatchObject(forbidden);
+    await expect(t.data.attendance.register(t.actor("kiosk"), id)).rejects.toMatchObject(forbidden);
   });
 
   it("cannot be undone after the child has been collected", async () => {
-    const teacher = t.actor("teacher");
+    const worker = t.actor("worker");
     const id = await openService();
-    const [child] = await childrenFor(teacher);
-    await t.data.attendance.mark(teacher, id, child.id, "present");
+    const [child] = await childrenFor(worker);
+    await t.data.attendance.mark(worker, id, child.id, "present");
     await releaseAll(id);
-    await expect(t.data.attendance.mark(teacher, id, child.id, null)).rejects.toMatchObject(conflict);
+    await expect(t.data.attendance.mark(worker, id, child.id, null)).rejects.toMatchObject(conflict);
   });
 });
 
 describe("the register", () => {
-  it("shows a teacher only their own class", async () => {
-    const teacher = t.actor("teacher");
+  it("shows a worker every class, as an admin sees it", async () => {
     const id = await openService();
-    const { rows, classes } = await t.data.attendance.register(teacher, id);
-    expect(rows.length).toBeGreaterThan(0);
-    expect(new Set(rows.map((row) => row.classId))).toEqual(new Set(teacher.classIds));
-    expect(classes).toHaveLength(1);
+    const { rows, classes } = await t.data.attendance.register(t.actor("worker"), id);
+    expect(classes.length).toBeGreaterThan(1);
+    expect(rows).toHaveLength((await t.data.attendance.register(t.actor("campus_admin"), id)).rows.length);
   });
 
-  it("counts a child who has since moved without naming them", async () => {
-    const teacher = t.actor("teacher");
+  it("counts a child who has since left without naming them", async () => {
+    const [worker, admin] = [t.actor("worker"), t.actor("campus_admin")];
     const service = await lastService();
-    const [child] = await childrenFor(teacher);
-    const before = await t.data.attendance.register(teacher, service.id);
-    const other = (await t.rows()).classes.find((item) => item.position === 9)!;
-    await t.data.children.changeClass(t.actor("campus_admin"), child.id, other.id, "Test move");
-    const after = await t.data.attendance.register(teacher, service.id);
-    expect(after.rows).toHaveLength(before.rows.length - 1);
-    expect(after.others).toHaveLength(1);
-    expect(JSON.stringify(after.others)).not.toContain(child.id);
+    const before = await t.data.attendance.register(worker, service.id);
+    const childId = before.rows.find((row) => row.status)!.childId;
+    await t.data.families.transfer(t.actor("church_admin", "Ilorin"), (await t.rows()).children.find((item) => item.id === childId)!.familyId, t.campus("Lagos").id);
+    const after = await t.data.attendance.register(worker, service.id);
+    expect(after.others.length).toBeGreaterThan(0);
+    expect(after.rows).toHaveLength(before.rows.length - after.others.length);
+    expect(JSON.stringify(after)).not.toContain(childId);
     expect(countAttendance([...after.rows, ...after.others])).toEqual(countAttendance(before.rows));
+    expect(await t.data.attendance.register(admin, service.id)).toEqual(after);
   });
 });
 
 describe("closed services", () => {
-  it("are changed only by a coordinator or admin, with a reason in the audit log", async () => {
+  it("are changed only by the HOD or an admin, with a reason in the audit log", async () => {
     const service = await lastService();
-    const teacher = t.actor("teacher");
-    const [child] = await childrenFor(teacher);
+    const worker = t.actor("worker");
+    const [child] = await childrenFor(worker);
     const [record] = await recordOf(service.id, child.id);
     const to = record.status === "excused" ? "absent" : "excused";
-    await expect(t.data.attendance.mark(teacher, service.id, child.id, to)).rejects.toMatchObject(conflict);
-    await expect(t.data.attendance.correct(teacher, service.id, child.id, to, "Told us later")).rejects.toMatchObject(forbidden);
-    await t.data.attendance.correct(t.actor("coordinator"), service.id, child.id, to, "Told us later");
+    await expect(t.data.attendance.mark(worker, service.id, child.id, to)).rejects.toMatchObject(conflict);
+    await expect(t.data.attendance.correct(worker, service.id, child.id, to, "Told us later")).rejects.toMatchObject(forbidden);
+    await t.data.attendance.correct(t.actor("hod"), service.id, child.id, to, "Told us later");
     expect((await recordOf(service.id, child.id))[0]).toMatchObject({ status: to, source: "correction" });
     const log = (await t.rows()).audit_logs.at(-1)!;
     expect(log).toMatchObject({ action: "attendance.corrected", entityId: record.id });
     expect(log.detail).toContain("Told us later");
-  });
-
-  it("cannot be corrected by a coordinator of another block", async () => {
-    const service = await lastService();
-    const [child] = await childrenFor(t.actor("coordinator", "Ilorin", 1));
-    await expect(t.data.attendance.correct(t.actor("coordinator"), service.id, child.id, "excused", "Test")).rejects.toMatchObject(notFound);
   });
 });
 
@@ -241,7 +236,7 @@ describe("two services on one day", () => {
     const first = await t.data.services.create(admin, { name: "First service", date: TODAY, startTime: "08:00" });
     const second = await t.data.services.create(admin, { name: "Second service", date: TODAY, startTime: "10:00" });
     const [{ id: workerId }] = (await t.data.workers.list(admin)).filter((item) => item.status === "active");
-    for (const id of [first, second]) await t.schedule(admin, id, { classId: t.actor("teacher").classIds[0] }, [workerId]);
+    for (const id of [first, second]) await t.schedule(admin, id, { classId: t.classId(2) }, [workerId]);
     await t.data.workerAttendance.mark(admin, first, workerId, { status: "late" });
     for (const id of [first, second]) await t.data.services.close(admin, id);
     const report = await t.data.reports.attendance(admin, { from: TODAY, to: TODAY, blockId: null, classId: null });
@@ -260,7 +255,7 @@ describe("follow-up", () => {
       expect(absencesInARow(history.entries.map((entry) => entry.status))).toBe(child.absences);
       expect(child.absences).toBeGreaterThanOrEqual(3);
     }
-    await expect(t.data.attendance.followUps(t.actor("teacher"))).rejects.toMatchObject(forbidden);
+    await expect(t.data.attendance.followUps(t.actor("kiosk"))).rejects.toMatchObject(forbidden);
   });
 
   it("keeps a transferred child's old attendance with the old campus", async () => {
@@ -282,43 +277,41 @@ describe("pickup", () => {
   };
 
   it("records when, who collected and who released", async () => {
-    const teacher = t.actor("teacher");
-    const { id, child, item } = await signedIn(teacher);
-    await t.data.pickups.release(teacher, item.checkInId, item.collectors[1].id);
+    const worker = t.actor("worker");
+    const { id, child, item } = await signedIn(worker);
+    await t.data.pickups.release(worker, item.checkInId, item.collectors[1].id);
     expect(await checkInOf(id, child.id)).toMatchObject({
       signedOutAt: "2027-03-10T10:00:00.000Z",
       collectedByName: item.collectors[1].fullName,
-      releasedByStaffId: teacher.staffId,
+      releasedByStaffId: worker.staffId,
       releaseMethod: "register",
     });
-    await expect(t.data.pickups.release(teacher, item.checkInId, item.collectors[1].id)).resolves.toBeUndefined();
-    await expect(t.data.pickups.release(teacher, item.checkInId, item.collectors[0].id)).rejects.toMatchObject(conflict);
+    await expect(t.data.pickups.release(worker, item.checkInId, item.collectors[1].id)).resolves.toBeUndefined();
+    await expect(t.data.pickups.release(worker, item.checkInId, item.collectors[0].id)).rejects.toMatchObject(conflict);
   });
 
   it("refuses anyone who is not on the family's list", async () => {
-    const teacher = t.actor("teacher");
-    const { child, item } = await signedIn(teacher);
+    const worker = t.actor("worker");
+    const { child, item } = await signedIn(worker);
     const stranger = (await t.rows()).guardians.find((guardian) => guardian.familyId !== child.familyId)!;
-    await expect(t.data.pickups.release(teacher, item.checkInId, stranger.id)).rejects.toMatchObject({ code: "invalid" });
+    await expect(t.data.pickups.release(worker, item.checkInId, stranger.id)).rejects.toMatchObject({ code: "invalid" });
   });
 
-  it("is closed to other classes, other campuses, the desk and the kiosk", async () => {
-    const { id, item } = await signedIn(t.actor("teacher"));
+  it("is closed to other campuses and the kiosk", async () => {
+    const { id, item } = await signedIn(t.actor("worker"));
     const collector = item.collectors[0].id;
-    for (const actor of [t.actor("teacher", "Ilorin", 1), t.actor("campus_admin", "Lagos")]) {
+    for (const actor of [t.actor("worker", "Lagos"), t.actor("campus_admin", "Lagos")]) {
       await expect(t.data.pickups.release(actor, item.checkInId, collector)).rejects.toMatchObject(notFound);
       await expect(t.data.pickups.viewWarning(actor, item.checkInId)).rejects.toMatchObject(notFound);
     }
-    for (const role of ["desk", "kiosk"] as Role[]) {
-      await expect(t.data.pickups.release(t.actor(role), item.checkInId, collector)).rejects.toMatchObject(forbidden);
-      await expect(t.data.pickups.listSignedIn(t.actor(role), id)).rejects.toMatchObject(forbidden);
-    }
+    await expect(t.data.pickups.release(t.actor("kiosk"), item.checkInId, collector)).rejects.toMatchObject(forbidden);
+    await expect(t.data.pickups.listSignedIn(t.actor("kiosk"), id)).rejects.toMatchObject(forbidden);
   });
 
   it("logs each time the pickup warning is opened", async () => {
-    const teacher = t.actor("teacher");
-    const { item } = await signedIn(teacher);
-    await t.data.pickups.viewWarning(teacher, item.checkInId);
+    const worker = t.actor("worker");
+    const { item } = await signedIn(worker);
+    await t.data.pickups.viewWarning(worker, item.checkInId);
     expect((await t.rows()).audit_logs.at(-1)).toMatchObject({ action: "care_notes.viewed", entityId: item.childId });
   });
 });

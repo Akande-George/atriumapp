@@ -16,7 +16,7 @@ export default async function SignInPage() {
   return (
     <ListPageTemplate title="Sign in children" description="Help a parent who cannot use the kiosk.">
       {services.length === 0 ? (
-        <EmptyState title="No service is open today" description="A coordinator or admin opens one under Services." />
+        <EmptyState title="No service is open today" description="The HOD or an admin opens one under Services." />
       ) : (
         <DeskSignIn
           services={services}

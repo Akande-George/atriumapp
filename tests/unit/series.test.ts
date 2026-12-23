@@ -102,44 +102,36 @@ describe("a campus's own series", () => {
     await expect(t.data.lessons.setTeacher(t.actor("campus_admin"), ids[0], lagosWorker.id)).rejects.toMatchObject(invalid);
   });
 
-  it("is read-only for every worker, whatever their class, and closed to the kiosk", async () => {
-    const teacher = t.actor("teacher");
+  it("is read-only for workers, whatever the class, and closed to the kiosk", async () => {
+    const worker = t.actor("worker");
     const { seriesId, ids } = await plan(t.actor("campus_admin"));
-    const other = await t.data.series.create(t.actor("campus_admin"), input({ classIds: classIds.filter((id) => !teacher.classIds.includes(id)) }));
-    await expect(t.data.series.get(teacher, seriesId)).resolves.toMatchObject({ canEdit: false });
-    // Nobody belongs to a class, so a worker can prepare any lesson.
-    await expect(t.data.series.get(teacher, other)).resolves.toMatchObject({ canEdit: false });
-    await expect(t.data.series.create(teacher, input())).rejects.toMatchObject(forbidden);
-    await expect(t.data.lessons.setTaught(teacher, ids[0], true)).rejects.toMatchObject(forbidden);
-    for (const role of ["worker", "desk"] as Role[]) {
-      await expect(t.data.lessons.list(t.actor(role), "2027-03-01", "2027-03-31")).resolves.not.toEqual([]);
-      await expect(t.data.series.create(t.actor(role), input())).rejects.toMatchObject(forbidden);
-    }
+    await expect(t.data.series.get(worker, seriesId)).resolves.toMatchObject({ canEdit: false });
+    await expect(t.data.lessons.list(worker, "2027-03-01", "2027-03-31")).resolves.not.toEqual([]);
+    await expect(t.data.series.create(worker, input())).rejects.toMatchObject(forbidden);
+    await expect(t.data.series.update(worker, seriesId, input())).rejects.toMatchObject(forbidden);
+    await expect(t.data.lessons.setTaught(worker, ids[0], true)).rejects.toMatchObject(forbidden);
     await expect(t.data.lessons.list(t.actor("kiosk"), "2027-03-01", "2027-03-31")).rejects.toMatchObject(forbidden);
   });
 
-  it("limits a coordinator to classes in their own blocks", async () => {
-    const [one, two] = [t.actor("coordinator", "Ilorin", 0), t.actor("coordinator", "Ilorin", 1)];
-    await expect(t.data.series.create(one, input())).rejects.toMatchObject(invalid);
-    const { seriesId } = await plan(one, { classIds: one.classIds });
-    await expect(t.data.series.get(two, seriesId)).rejects.toMatchObject(notFound);
+  it("can be planned and changed by the HOD for every class", async () => {
+    const hod = t.actor("hod");
+    await expect(t.data.series.create(hod, input())).resolves.toBeTruthy();
     const whole = await plan(t.actor("campus_admin"));
-    await expect(t.data.series.update(one, whole.seriesId, input({ classIds: one.classIds }))).rejects.toMatchObject(forbidden);
+    await expect(t.data.series.update(hod, whole.seriesId, input({ classIds: t.block(0).classIds }))).resolves.toBeUndefined();
+    await expect(t.data.series.share(hod, whole.seriesId)).rejects.toMatchObject(forbidden);
   });
 });
 
 describe("lessons", () => {
-  it("can differ by class in the same week: a coordinator sees their own blocks, a worker sees every class", async () => {
+  it("can differ by class in the same week, and everyone in the campus sees them all", async () => {
     const admin = t.actor("campus_admin");
-    const [one, two] = [t.actor("coordinator", "Ilorin", 0), t.actor("coordinator", "Ilorin", 1)];
     const seriesId = await t.data.series.create(admin, input());
-    await t.data.lessons.create(admin, seriesId, lesson("2027-03-14", { topic: "Mine", classId: one.classIds[0] }));
-    const hidden = await t.data.lessons.create(admin, seriesId, lesson("2027-03-14", { topic: "Theirs", classId: two.classIds[0] }));
-    const topics = async (actor: Actor) =>
-      (await t.data.lessons.list(actor, "2027-03-14", "2027-03-14")).filter((item) => item.seriesId === seriesId).map((item) => item.topic);
-    expect(await topics(one)).toEqual(["Mine"]);
-    expect((await topics(t.actor("worker"))).sort()).toEqual(["Mine", "Theirs"]);
-    await expect(t.data.lessons.get(one, hidden)).rejects.toMatchObject(notFound);
+    await t.data.lessons.create(admin, seriesId, lesson("2027-03-14", { topic: "Younger", classId: t.block(0).classIds[0] }));
+    await t.data.lessons.create(admin, seriesId, lesson("2027-03-14", { topic: "Older", classId: t.block(1).classIds[0] }));
+    for (const role of ["hod", "worker"] as Role[]) {
+      const lessons = (await t.data.lessons.list(t.actor(role), "2027-03-14", "2027-03-14")).filter((item) => item.seriesId === seriesId);
+      expect(lessons.map((item) => item.topic).sort()).toEqual(["Older", "Younger"]);
+    }
   });
 
   it("moves only the same class's later lessons, and never taught ones", async () => {
@@ -198,11 +190,11 @@ describe("a duplicate", () => {
 describe("lesson files", () => {
   it("open only for people who can see the lesson", async () => {
     const admin = t.actor("campus_admin");
-    const teacher = t.actor("teacher");
-    const { ids } = await plan(admin, { classIds: teacher.classIds });
+    const worker = t.actor("worker");
+    const { ids } = await plan(admin);
     await t.data.files.addLessonFile(admin, ids[0], "notes.pdf", PDF);
     const [{ id }] = (await t.data.lessons.get(admin, ids[0])).files;
-    await expect(t.data.files.open(teacher, id)).resolves.toBeTruthy();
+    await expect(t.data.files.open(worker, id)).resolves.toBeTruthy();
     for (const actor of [t.actor("campus_admin", "Lagos"), t.actor("kiosk")]) {
       await expect(t.data.files.open(actor, id)).rejects.toMatchObject(notFound);
     }

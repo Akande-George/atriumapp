@@ -11,7 +11,7 @@ const ITEMS: (NavItem & { permission: Permission })[] = [
   { href: "/sign-in", label: "Sign-in", icon: "signIn", permission: "signin.assist" },
   { href: "/children", label: "Children", icon: "children", permission: "children.view" },
   { href: "/schedule", label: "Schedule", icon: "schedule", permission: "staffArea.view" },
-  { href: "/workers", label: "Workers", icon: "workers", permission: "workers.manage" },
+  { href: "/workers", label: "Workers", icon: "workers", permission: "workers.view" },
   { href: "/my-attendance", label: "My attendance", icon: "mine", permission: "attendance.own" },
   { href: "/lessons", label: "Lessons", icon: "lessons", permission: "lessons.view" },
   { href: "/birthdays", label: "Birthdays", icon: "birthdays", permission: "staffArea.view" },

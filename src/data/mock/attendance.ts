@@ -4,7 +4,7 @@ import { addDays } from "@/lib/dates";
 import { AppError, notFoundError } from "@/lib/errors";
 import { assertCan, can, campusOf } from "@/lib/permissions";
 import type { Actor, AttendanceSource, Child, ChildAttendanceStatus, Id, Service } from "@/types";
-import { canSeeChild, childName, coversClass, findChild, primaryGuardian, todayAt } from "./access";
+import { canSeeChild, childName, findChild, primaryGuardian, todayAt } from "./access";
 import { audit } from "./audit";
 import { describeChild } from "./children";
 import { findService, summarise } from "./services";
@@ -124,7 +124,7 @@ export function createAttendanceRepository(store: MockStore): AttendanceReposito
         };
 
         const records = rows.child_attendance.filter((item) => item.serviceId === serviceId);
-        for (const { childId, classId, blockId, status, isFirstTimer } of records.filter((item) => coversClass(actor, item.classId))) {
+        for (const { childId, classId, blockId, status, isFirstTimer } of records) {
           const child = rows.children.find((item) => item.id === childId) as Child;
           const place = { status, gender: child.gender, isFirstTimer, classId, blockId };
           if (canSeeChild(actor, child)) list.push(describe(child, place));
@@ -144,7 +144,7 @@ export function createAttendanceRepository(store: MockStore): AttendanceReposito
         const usedBlockIds = new Set([...list, ...others].map((item) => item.blockId));
         const usedClassIds = new Set([...list, ...others].map((item) => item.classId));
         return {
-          service: summarise(rows, actor, service),
+          service: summarise(rows, service),
           rows: list.sort((a, b) => a.name.localeCompare(b.name)),
           others,
           waiting: rows.check_ins.filter(
@@ -174,11 +174,11 @@ export function createAttendanceRepository(store: MockStore): AttendanceReposito
         const { rows } = tx;
         const service = findService(rows, actor, serviceId);
         const child = findChild(rows, actor, childId);
-        // A church admin on "All campuses" passes both checks above, so they are compared with each other too.
+        // A head admin on "All campuses" passes both checks above, so they are compared with each other too.
         if (child.campusId !== service.campusId) throw notFoundError();
         const record = rows.child_attendance.find((item) => item.serviceId === serviceId && item.childId === childId);
         if ((record?.status ?? null) === status) return;
-        if (service.status === "closed") throw new AppError("conflict", "This service is closed. A coordinator or admin can correct it.");
+        if (service.status === "closed") throw new AppError("conflict", "This service is closed. An admin or the HOD can correct it.");
         if (!record && (child.status !== "active" || child.dateJoined > service.date)) {
           throw new AppError("invalid", "This child was not on the register for this service.");
         }
@@ -196,7 +196,7 @@ export function createAttendanceRepository(store: MockStore): AttendanceReposito
           if (checkIn.signedOutAt) throw new AppError("conflict", "This child has already been collected.");
           if (checkIn.pickupRequestedAt) throw new AppError("conflict", "The family is collecting this child now.");
           if ((record?.source !== "register" || checkIn.pickupCodeId) && !can(actor, "attendance.correct")) {
-            throw new AppError("conflict", "This family has a pickup code for this child. Ask a coordinator to change it.");
+            throw new AppError("conflict", "This family has a pickup code for this child. Ask the HOD or an admin to change it.");
           }
           tx.remove("check_ins", checkIn.id);
           // The code stays open, so marking the child present again cannot be used to skip it.
@@ -216,7 +216,7 @@ export function createAttendanceRepository(store: MockStore): AttendanceReposito
         if (service.status !== "closed") throw new AppError("conflict", "This service is still open. Change the register instead.");
         const child = findChild(tx.rows, actor, childId);
         const record = tx.rows.child_attendance.find((item) => item.serviceId === serviceId && item.childId === childId);
-        if (!record || !coversClass(actor, record.classId)) {
+        if (!record) {
           throw new AppError("invalid", "This child was not on the register for this service.");
         }
         if (record.status === status) throw new AppError("invalid", "That is already the saved answer.");

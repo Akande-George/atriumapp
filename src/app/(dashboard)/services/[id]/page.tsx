@@ -25,7 +25,7 @@ export default async function ServicePage({ params }: PageProps<"/services/[id]"
   const { id } = await params;
   const { service, ...register } = await loadOrStop(data.attendance.register(actor, id));
   const isOpen = service.status === "open";
-  const canPlan = can(actor, "workers.manage");
+  const canPlan = can(actor, "schedules.manage");
   const nobodyYet = isOpen && canPlan && (await data.schedules.get(actor, id)).rows.every((row) => row.people.length === 0);
   const { name, date, startTime } = service;
 
@@ -51,15 +51,13 @@ export default async function ServicePage({ params }: PageProps<"/services/[id]"
           <Button asChild variant="outline">
             <Link href={`/schedule/${id}`}>Schedule</Link>
           </Button>
-          {canPlan ? (
-            <Button asChild variant="outline">
-              <Link href={`/services/${id}/workers`}>Worker attendance</Link>
-            </Button>
-          ) : null}
+          <Button asChild variant="outline">
+            <Link href={`/services/${id}/workers`}>Worker attendance</Link>
+          </Button>
           <Button asChild variant="outline">
             <Link href={`/services/${id}/class-reports`}>Class reports</Link>
           </Button>
-          {!isOpen && can(actor, "reports.view") ? (
+          {!isOpen ? (
             <Button asChild variant="outline">
               <Link href={`/services/${id}/report`}>Service report</Link>
             </Button>
@@ -84,11 +82,10 @@ export default async function ServicePage({ params }: PageProps<"/services/[id]"
           <AlertTitle>Nobody is on the schedule yet</AlertTitle>
           <AlertDescription>
             <p>
-              Teachers and reception can use the app for this service only after you{" "}
               <Link href={`/schedule/${id}/edit`} className="underline underline-offset-4">
-                say who serves where
+                Say who serves where
               </Link>
-              .
+              , so each worker sees their duty and you can mark who came.
             </p>
           </AlertDescription>
         </Alert>

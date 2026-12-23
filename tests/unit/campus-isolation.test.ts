@@ -14,7 +14,7 @@ type Calls = {
   [Repository in Exclude<keyof DataLayer, "auth">]: { [Method in keyof DataLayer[Repository]]: { refused: Call; as?: string } | { nothingForeign: Call } };
 };
 
-const ROLES: Role[] = ["campus_admin", "coordinator", "worker", "teacher", "desk", "kiosk"];
+const ROLES: Role[] = ["campus_admin", "hod", "worker", "kiosk"];
 const REFUSALS = ["not_found", "forbidden"];
 /** The first name of the Ilorin child and worker used here. Nobody else has it. */
 const MARKER = "Onlyinilorin";
@@ -182,11 +182,8 @@ beforeEach(async () => {
     },
     staff: {
       list: { nothingForeign: (a) => data.staff.list(a) },
-      invite: {
-        refused: (a) =>
-          data.staff.invite(a, { fullName: "New", email: "new@example.com", role: "coordinator", blockIds: [blockId] }),
-      },
-      updateAccess: { refused: (a) => data.staff.updateAccess(a, staffId, { role: "kiosk", blockIds: [] }) },
+      invite: { nothingForeign: (a) => data.staff.invite(a, { fullName: "New", email: "new@example.com", role: "kiosk" }) },
+      updateRole: { refused: (a) => data.staff.updateRole(a, staffId, "kiosk") },
       setStatus: { refused: (a) => data.staff.setStatus(a, staffId, "inactive") },
     },
     children: {
@@ -360,11 +357,6 @@ beforeEach(async () => {
     "own worker, their account": (a) => data.workers.update(a, own("workers"), { ...workerInput, staffId }),
     "own class plan, their block": (a) => data.setup.assignClass(a, foreignChild.classId, blockId),
     "own announcement, their block": (a) => data.announcements.save(a, null, { ...announcement, audience: "block", blockId }),
-    "own staff member, their block": (a) =>
-      data.staff.updateAccess(a, rows.staff_profiles.find((item) => item.campusId === lagos.campusId && item.role === "worker")!.id, {
-        role: "coordinator",
-        blockIds: [blockId],
-      }),
   };
 });
 
@@ -435,7 +427,7 @@ it("a pickup code from another campus does nothing at this kiosk", async () => {
   await expect(t.data.kiosk.requestPickup(t.actor("kiosk", "Lagos"), code)).rejects.toMatchObject({ code: "invalid" });
 });
 
-it("a child or worker cannot be marked at another campus's service, even by a church admin on all campuses", async () => {
+it("a child or worker cannot be marked at another campus's service, even by a head admin on all campuses", async () => {
   const church = t.actor("church_admin", null);
   const rows = await t.rows();
   const lagos = t.campus("Lagos").id;
@@ -446,7 +438,7 @@ it("a child or worker cannot be marked at another campus's service, even by a ch
   await expect(t.data.workerAttendance.mark(church, service.id, worker.id, { status: "present" })).rejects.toMatchObject({ code: "not_found" });
 });
 
-it("a church admin working in Lagos does not reach Ilorin either, until they choose it", async () => {
+it("a head admin working in Lagos does not reach Ilorin either, until they choose it", async () => {
   const child = (await t.rows()).children.find((item) => item.campusId === t.campus("Ilorin").id)!;
   await expect(t.data.children.get(t.actor("church_admin", "Lagos"), child.id)).rejects.toMatchObject({ code: "not_found" });
   await expect(t.data.children.get(t.actor("church_admin", "Ilorin"), child.id)).resolves.toMatchObject({ id: child.id });

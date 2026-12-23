@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
-import { expect, expectAccessible, expectNoOverflow, openService, putOnDuty, signIn, test } from "./helpers";
+import { expect, expectAccessible, expectNoOverflow, signIn, test } from "./helpers";
 
 /** A plain square, so no real photo is needed. */
 const TINY_PNG = Buffer.from(
@@ -30,9 +30,7 @@ for (const width of [360, 768, 1280]) {
   });
 }
 
-test("desk staff register a first-timer and are warned about a duplicate", async ({ page }) => {
-  await signIn(page, "Ilorin", "Campus admin");
-  await putOnDuty(page, await openService(page), "Reception");
+test("a worker registers a first-timer and is warned about a duplicate", async ({ page }) => {
   await signIn(page, "Ilorin", /^Worker/);
   await page.goto("/children/register");
   await page.getByRole("button", { name: "Register child" }).click();
@@ -179,21 +177,14 @@ test.describe("records that belong to someone else", () => {
     }
   });
 
-  test("a teacher sees one class and cannot edit", async ({ page }) => {
-    await signIn(page, "Ilorin", "Campus admin");
-    await putOnDuty(page, await openService(page), "Masterpiece 1");
+  test("a worker sees every class and cannot edit", async ({ page }) => {
     await signIn(page, "Ilorin", /^Worker/);
     await page.goto("/children");
-    await expect(page.getByLabel("Class").getByRole("option")).toHaveCount(2);
+    await expect(page.getByLabel("Class").getByRole("option", { name: "Masterpiece 1" })).toBeAttached();
     await expect(page.getByRole("button", { name: "Export CSV" })).toHaveCount(0);
-    await openFirstTeacherChild(page);
+    await openFirstChild(page);
     await expect(page.getByRole("link", { name: "Edit details" })).toHaveCount(0);
     await page.goto(`${page.url()}/edit`);
     await expect(page.getByRole("heading", { name: "You do not have access to this page" })).toBeVisible();
   });
 });
-
-async function openFirstTeacherChild(page: Page) {
-  await page.getByRole("main").getByRole("table").getByRole("link").first().click();
-  await expect(page).toHaveURL(/\/children\/[0-9a-f-]{36}$/);
-}

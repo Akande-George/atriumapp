@@ -28,23 +28,23 @@ export async function createTestData() {
     return found;
   };
 
-  /**
-   * The nth person with this role in a campus. "teacher" and "desk" are workers on duty, here without a fixed service, so
-   * a test about classes can use any service. schedules.test.ts covers the duty itself, from stored records.
-   */
+  /** The nth person with this role in a campus. */
   const actor = (role: Role, campusName: string | null = "Ilorin", index = 0): Actor => {
-    if (role === "teacher") {
-      const classIds = [initial.classes.find((item) => item.position === [2, 8][index])!.id];
-      return { ...actor("worker", campusName, index), role, classIds };
-    }
-    if (role === "desk") return { ...actor("worker", campusName, 2), role };
     const campusId = campusName ? campus(campusName).id : null;
     const staff = initial.staff_profiles.filter(
       (item) => item.role === role && (role === "church_admin" || item.campusId === campusId),
     )[index];
-    const found = staff && resolveActor(initial, staff.id, now, { campusId });
+    const found = staff && resolveActor(initial, staff.id, { campusId });
     if (!found) throw new Error(`No ${role} in ${campusName}`);
     return found;
+  };
+
+  const classId = (position: number): Id => initial.classes.find((item) => item.position === position)!.id;
+  /** The nth block of a campus, with its classes. */
+  const block = (index = 0, campusName = "Ilorin"): { id: Id; classIds: Id[] } => {
+    const blocks = initial.blocks.filter((item) => item.campusId === campus(campusName).id).sort((a, b) => a.position - b.position);
+    const { id } = blocks[index];
+    return { id, classIds: initial.campus_class_blocks.filter((item) => item.blockId === id).map((item) => item.classId) };
   };
 
   const data = createMockData(store, storage);
@@ -58,8 +58,10 @@ export async function createTestData() {
     return post.postId;
   };
 
-  return { data, store, storage, rows, campus, actor, schedule, clock: { set: (time: Date) => void (now = time) } };
+  return { data, store, storage, rows, campus, actor, classId, block, schedule, clock: { set: (time: Date) => void (now = time) } };
 }
 
+/** Everyone who runs a campus. They may do the same things, except to accounts at or above their own level. */
+export const LEADERS: Role[] = ["church_admin", "campus_admin", "hod"];
 export const forbidden = { code: "forbidden" };
 export const notFound = { code: "not_found" };

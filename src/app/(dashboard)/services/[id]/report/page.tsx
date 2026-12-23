@@ -23,7 +23,9 @@ export default async function ServiceReportPage({ params, searchParams }: PagePr
   const [{ id }, { edit }, campus] = await Promise.all([params, searchParams, data.campuses.get(actor, actor.campusId)]);
   const { service, live, draft, submitted, sharesDay } = await loadOrStop(data.serviceReports.forService(actor, id));
   const [current, ...older] = submitted;
-  const isWriting = draft !== null || !current || edit === "1";
+  const canWrite = can(actor, "reports.submit");
+  // Someone who can only look sees the last submitted report, never an unfinished one.
+  const isWriting = canWrite && (draft !== null || !current || edit === "1");
   const words = draft ?? current;
   const label = (report: (typeof submitted)[number]) => versionLabel(report.version, todayIn(campus.timezone, new Date(report.submittedAt)));
 
@@ -38,8 +40,8 @@ export default async function ServiceReportPage({ params, searchParams }: PagePr
           </span>
           {service.status === "closed" ? (
             <StatusDot
-              tone={isWriting ? "warning" : "success"}
-              label={isWriting ? (draft ? "Draft" : current ? "Correcting" : "Not started") : label(current)}
+              tone={isWriting || !current ? "warning" : "success"}
+              label={isWriting ? (draft ? "Draft" : current ? "Correcting" : "Not started") : current ? label(current) : "Not submitted yet"}
             />
           ) : null}
         </p>
@@ -49,7 +51,7 @@ export default async function ServiceReportPage({ params, searchParams }: PagePr
           <Button asChild variant="outline">
             <Link href={`/services/${id}/class-reports`}>Class reports</Link>
           </Button>
-          {current && !isWriting ? (
+          {current && canWrite && !isWriting ? (
             <Button asChild variant="outline">
               <Link href={`/services/${id}/report?edit=1`}>Correct this report</Link>
             </Button>
@@ -82,10 +84,12 @@ export default async function ServiceReportPage({ params, searchParams }: PagePr
                 remarks: words?.remarks ?? "",
               }}
               saveDraft={saveServiceReportAction}
-              submit={can(actor, "reports.submit") ? submitServiceReportAction : undefined}
+              submit={submitServiceReportAction}
             />
           </PageSection>
         </>
+      ) : !current ? (
+        <EmptyState title="This report is not ready yet" description="It shows here after the HOD or an admin submits it." />
       ) : (
         <>
           <ShareReport

@@ -8,11 +8,13 @@ import { data } from "@/data";
 import { loadOrStop, requireCampusPage } from "@/features/session";
 import { correctWorkerAction, loadWorkerRegisterAction, markWorkerAction } from "@/features/workers/actions";
 import { formatDate } from "@/lib/dates";
+import { can } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Worker attendance" };
 
 export default async function ServiceWorkersPage({ params }: PageProps<"/services/[id]/workers">) {
-  const actor = await requireCampusPage("workers.manage");
+  const actor = await requireCampusPage("workers.view");
+  const canManage = can(actor, "workers.manage");
   const { id } = await params;
   const { service, ...register } = await loadOrStop(data.workerAttendance.register(actor, id));
   const isOpen = service.status === "open";
@@ -30,7 +32,7 @@ export default async function ServiceWorkersPage({ params }: PageProps<"/service
       }
       action={
         <Button asChild variant="outline">
-          <Link href={isOpen ? `/schedule/${id}/edit` : `/schedule/${id}`}>{isOpen ? "Change schedule" : "Schedule"}</Link>
+          <Link href={isOpen && canManage ? `/schedule/${id}/edit` : `/schedule/${id}`}>{isOpen && canManage ? "Change schedule" : "Schedule"}</Link>
         </Button>
       }
     >
@@ -40,6 +42,7 @@ export default async function ServiceWorkersPage({ params }: PageProps<"/service
         serviceId={id}
         isOpen={isOpen}
         register={register}
+        canChange={canManage}
         mark={markWorkerAction}
         load={loadWorkerRegisterAction}
         correct={correctWorkerAction}

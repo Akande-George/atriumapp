@@ -38,7 +38,7 @@ test("names are shown in full on a small phone", async ({ page }) => {
   expect(overlaps).toBe(false);
 });
 
-test("a teacher marks children, undoes one, and records a pickup", async ({ page }) => {
+test("a worker marks children, undoes one, and records a pickup", async ({ page }) => {
   await signIn(page, "Ilorin", "Campus admin");
   const service = await openService(page);
   await putOnDuty(page, service, "Masterpiece 1");
@@ -112,10 +112,28 @@ test.describe("a lost connection", () => {
     await presentCount(page, 1);
     await page.unroute("**/services/**");
     await context.setOffline(true);
+    // Switched back too soon, the browser never says that the connection returned.
+    await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
     await context.setOffline(false);
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
     await page.goto(service);
     await presentCount(page, 1);
+  });
+
+  test("a tap is sent again by itself when the first try after reconnecting fails too", async ({ page }) => {
+    await signIn(page, "Ilorin", "Campus admin");
+    await openService(page);
+    let tries = 0;
+    await page.route("**/services/**", (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      tries += 1;
+      return tries <= 2 ? route.abort() : route.continue();
+    });
+    await page.getByRole("button", { name: /^Mark .* present$/ }).first().click();
+    await expect(page.getByText("1 mark is not saved")).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    expect(tries).toBe(3);
   });
 });
 

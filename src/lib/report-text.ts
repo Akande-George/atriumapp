@@ -5,7 +5,7 @@ export const REPORT_REMINDER = "Reports hold numbers only. Do not write children
 
 /** Class reports stay with the team, and name the children who came. Private matters still belong in the care notes. */
 export const CLASS_REPORT_REMINDER =
-  "Coordinators and admins can read this. Do not write health, family or safety matters here. Tell your coordinator in person.";
+  "Everyone who works in this campus can read this. Do not write health, family or safety matters here. Tell the HOD in person.";
 
 /** The questions of the paper report, in its order. */
 export const CLASS_REPORT_FIELDS: { key: keyof ClassReportTexts; label: string }[] = [

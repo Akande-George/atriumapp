@@ -68,13 +68,13 @@ export type ChildDetail = ChildListItem &
 export type DuplicateMatch = {
   kind: "child" | "phone";
   /** Null when the family is outside this person's blocks, so nothing about it is revealed. */
-  familyId: Id | null;
+  familyId: Id;
   description: string;
 };
 
 export type SaveChildResult =
   /** `visible` is false when the child went to a class outside this person's blocks. */
-  { saved: true; id: Id; visible: boolean } | { saved: false; matches: DuplicateMatch[] };
+  { saved: true; id: Id } | { saved: false; matches: DuplicateMatch[] };
 
 export type ClassMove = {
   childId: Id;
@@ -87,7 +87,7 @@ export type ClassMove = {
 export interface ChildRepository {
   list(actor: Actor): Promise<ChildListItem[]>;
   get(actor: Actor, id: Id): Promise<ChildDetail>;
-  /** Logged each time. Desk staff get only the "do not release to" note. */
+  /** Logged each time. */
   viewCareNotes(actor: Actor, id: Id): Promise<CareNotes>;
   /** Stops and returns likely duplicates unless they have been confirmed. */
   create(actor: Actor, input: NewChildInput, duplicatesConfirmed: boolean): Promise<SaveChildResult>;

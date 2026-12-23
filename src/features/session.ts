@@ -21,7 +21,7 @@ export async function requirePage(permission: Permission): Promise<Actor> {
   return actor;
 }
 
-/** For pages about one campus. Sends a church admin on "All campuses" to choose one. */
+/** For pages about one campus. Sends a head admin on "All campuses" to choose one. */
 export async function requireCampusPage(permission: Permission): Promise<Actor & { campusId: Id }> {
   const actor = await requirePage(permission);
   if (!actor.campusId) redirect("/choose-campus");

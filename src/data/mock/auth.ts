@@ -6,10 +6,8 @@ import { jwtVerify, SignJWT } from "jose";
 import { cookies } from "next/headers";
 import type { AuthProvider } from "@/data/contracts";
 import { AppError, forbiddenError, notFoundError } from "@/lib/errors";
-import { campusOf } from "@/lib/permissions";
 import type { Id } from "@/types";
 import { demoAccounts, resolveActor, type SessionChoice } from "./identity";
-import { activeDuties } from "./schedule-rules";
 import type { MockStore } from "./store";
 
 const COOKIE = "atrium_session";
@@ -38,8 +36,8 @@ function sessionKey(dataFolder: string): Uint8Array {
 }
 
 export function createDemoAuth(store: MockStore, dataFolder: string): AuthProvider {
-  async function save(staffId: Id, { campusId, serviceId }: SessionChoice = {}): Promise<void> {
-    const token = await new SignJWT({ campusId, serviceId })
+  async function save(staffId: Id, { campusId }: SessionChoice = {}): Promise<void> {
+    const token = await new SignJWT({ campusId })
       .setProtectedHeader({ alg: "HS256" })
       .setSubject(staffId)
       .setJti(randomUUID())
@@ -70,14 +68,13 @@ export function createDemoAuth(store: MockStore, dataFolder: string): AuthProvid
       const verified = await jwtVerify(token, sessionKey(dataFolder), { algorithms: ["HS256"] }).catch(() => null);
       const staffId = verified?.payload.sub;
       if (!staffId) return null;
-      const { campusId, serviceId, jti } = verified.payload;
-      const text = (value: unknown) => (typeof value === "string" ? value : null);
-      return store.read((rows) => resolveActor(rows, staffId, store.now(), { campusId: text(campusId), serviceId: text(serviceId), deviceId: jti }));
+      const { campusId, jti } = verified.payload;
+      return store.read((rows) => resolveActor(rows, staffId, { campusId: typeof campusId === "string" ? campusId : null, deviceId: jti }));
     },
 
     async signIn(staffId) {
       assertAvailable();
-      const actor = await store.read((rows) => resolveActor(rows, staffId, store.now()));
+      const actor = await store.read((rows) => resolveActor(rows, staffId));
       if (!actor) throw notFoundError();
       await save(actor.staffId);
       return actor;
@@ -94,12 +91,6 @@ export function createDemoAuth(store: MockStore, dataFolder: string): AuthProvid
         if (!exists) throw notFoundError();
       }
       await save(actor.staffId, { campusId });
-    },
-
-    async selectDuty(actor, serviceId) {
-      const mine = await store.read((rows) => activeDuties(rows, actor.staffId, campusOf(actor), store.now()));
-      if (!mine.some(({ service }) => service.id === serviceId)) throw notFoundError();
-      await save(actor.staffId, { serviceId });
     },
   };
 }

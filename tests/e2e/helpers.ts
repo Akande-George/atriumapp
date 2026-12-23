@@ -41,7 +41,7 @@ export async function openService(page: Page): Promise<string> {
   return page.url();
 }
 
-/** Worker 1 of a campus has an account, and starts with no duty. */
+/** Worker 1 of a campus has an account. */
 export const WORKER = "Ilorin Worker 1";
 
 /** Puts someone in a row of the service's schedule, signed in as an admin. Returns to the service page. */

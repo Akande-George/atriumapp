@@ -20,7 +20,7 @@ export async function exportReportAction(input: z.input<typeof exportReportSchem
 
 export async function saveServiceReportAction(input: z.input<typeof serviceReportSchema>): Promise<ActionResult> {
   return runAction({
-    permission: "reports.view",
+    permission: "reports.submit",
     schema: serviceReportSchema,
     input,
     run: (actor, { serviceId, texts }) => data.serviceReports.saveDraft(actor, serviceId, texts),

@@ -2,13 +2,12 @@ import type { AttendanceReport, CampusTotals, Period, ReportFilter, ReportReposi
 import { attendancePercentage, countAttendance, countWorkers, oneADay, workerPercentage } from "@/lib/attendance";
 import { assertCan, campusOf } from "@/lib/permissions";
 import type { Actor, Child, ChildAttendance, Id, Service, Worker, WorkerAttendance } from "@/types";
-import { canSeeChild, childName, coversClass, servesAt, todayAt } from "./access";
+import { canSeeChild, childName, todayAt } from "./access";
 import { audit } from "./audit";
 import { latestReport } from "./service-reports";
 import { classIdsOf, postsFor } from "./schedule-rules";
 import type { MockStore } from "./store";
 import type { Rows } from "./tables";
-import { coversRecord } from "./workers";
 
 const TREND_LENGTH = 8;
 
@@ -46,7 +45,6 @@ function build(rows: Rows, actor: Actor, campusId: Id, filter: ReportFilter): At
     .filter(
       (item) =>
         order.has(item.serviceId) &&
-        coversClass(actor, item.classId) &&
         (!filter.blockId || item.blockId === filter.blockId) &&
         (!filter.classId || item.classId === filter.classId),
     )
@@ -56,7 +54,6 @@ function build(rows: Rows, actor: Actor, campusId: Id, filter: ReportFilter): At
   const workerRecords = rows.worker_attendance.filter(
     (item) =>
       order.has(item.serviceId) &&
-      coversRecord(actor, item) &&
       (!filter.blockId || item.blockId === filter.blockId) &&
       (!filter.classId || classIdsOf(postsFor(rows, item.serviceId, item.workerId)).includes(filter.classId)),
   );
@@ -76,7 +73,7 @@ function build(rows: Rows, actor: Actor, campusId: Id, filter: ReportFilter): At
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const blocks = rows.blocks
-    .filter((item) => item.campusId === campusId && !item.archived && (actor.role !== "coordinator" || actor.blockIds.includes(item.id)))
+    .filter((item) => item.campusId === campusId && !item.archived)
     .sort((a, b) => a.position - b.position);
 
   return {
@@ -127,8 +124,7 @@ function build(rows: Rows, actor: Actor, campusId: Id, filter: ReportFilter): At
       .filter((item) => item.absences > 0)
       .sort((a, b) => b.absences - a.absences || a.name.localeCompare(b.name)),
     blocks: blocks.length > 1 ? blocks.map(({ id, name }) => ({ id, name })) : [],
-    classes: rows.classes
-      .filter((item) => coversClass(actor, item.id))
+    classes: [...rows.classes]
       .sort((a, b) => a.position - b.position)
       .map(({ id, name }) => ({ id, name })),
   };
@@ -203,10 +199,10 @@ export function createReportRepository(store: MockStore): ReportRepository {
       return store.read((rows) => {
         const today = todayAt(rows, campusId, store.now());
         const services = rows.services.filter((item) => item.campusId === campusId).sort(newestFirst);
-        const recordsOf = (serviceId: Id) => rows.child_attendance.filter((item) => item.serviceId === serviceId && coversClass(actor, item.classId));
+        const recordsOf = (serviceId: Id) => rows.child_attendance.filter((item) => item.serviceId === serviceId);
         return {
           today: services
-            .filter((item) => item.date === today && servesAt(actor, item.id))
+            .filter((item) => item.date === today)
             .reverse()
             .map(({ id, name, startTime, status }) => {
               const records = recordsOf(id);

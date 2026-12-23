@@ -26,7 +26,7 @@ export interface AnnouncementRepository {
   list(actor: Actor): Promise<AnnouncementDetails[]>;
   /** Only those this person may edit. */
   get(actor: Actor, id: Id): Promise<AnnouncementDetails>;
-  /** A null id makes a new one. A church admin on "All campuses" writes for one, several or all campuses. */
+  /** A null id makes a new one. A head admin on "All campuses" writes for one, several or all campuses. */
   save(actor: Actor, id: Id | null, input: AnnouncementInput): Promise<Id>;
   archive(actor: Actor, id: Id): Promise<void>;
   /** Published today and meant for this person. */

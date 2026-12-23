@@ -28,7 +28,7 @@ type ManualReleaseFormProps = {
 
 const OTHER = "other";
 
-/** For a lost code, or someone who is not on the list. Coordinators and admins only. */
+/** For a lost code, or someone who is not on the list. The HOD and admins only. */
 export function ManualReleaseForm({ checkInId, childName, collectors, hasWarning, viewWarning, release, onReleased }: ManualReleaseFormProps) {
   const [collector, setCollector] = useState("");
   const [ready, setReady] = useState(!hasWarning);
