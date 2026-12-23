@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isIP } from "node:net";
 import type { Id } from "@/types";
 import type { Transaction } from "./store";
 import type { Rows } from "./tables";
@@ -34,4 +35,23 @@ export function addTry(tx: Transaction, key: string, windowMinutes: number): num
   if (row) return tx.update("rate_limits", row.id, { count: row.count + 1 }).count;
   const endsAt = new Date(tx.now.getTime() + windowMinutes * 60_000).toISOString();
   return tx.insert("rate_limits", { key: hashed(key), count: 1, endsAt }).count;
+}
+
+/**
+ * One name for one device or network. A single connection can have millions of IPv6 addresses that share their first half,
+ * so only that half counts. Anything that is not an address shares one name, so leaving it out does not avoid the limit.
+ */
+export function clientKey(address: string | null): string {
+  const kind = address ? isIP(address) : 0;
+  if (kind === 4) return address!;
+  if (kind !== 6) return "unknown";
+  // Written in full: "::" stands for as many zero groups as are missing. A URL turns every spelling into one.
+  const [start, end] = new URL(`http://[${address!.split("%")[0]}]`).hostname.slice(1, -1).split("::");
+  const [left, right] = [start, end].map((part) => (part ? part.split(":") : []));
+  const groups = end === undefined ? left : [...left, ...Array<string>(8 - left.length - right.length).fill("0"), ...right];
+  if (groups.slice(0, 5).every((group) => group === "0") && groups[5] === "ffff") {
+    // An ordinary IPv4 address in IPv6 clothes.
+    return groups.slice(6).flatMap((group) => [parseInt(group, 16) >> 8, parseInt(group, 16) & 255]).join(".");
+  }
+  return groups.slice(0, 4).join(":");
 }

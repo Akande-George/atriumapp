@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { writePasswordEmail } from "@/data/server/email";
+import { clientKey } from "@/data/server/limits";
 import type { Actor } from "@/types";
 import { TEST_PASSWORD } from "../support/postgres";
 import { createTestData, forbidden, notFound, type TestData } from "./helpers";
@@ -192,8 +193,9 @@ describe("emailing the link", () => {
 });
 
 describe("a forgotten password", () => {
-  /** Asks, and then runs what was left for after the answer. */
-  async function ask(email: string, client: string | null = null) {
+  let device = 0;
+  /** Asks, from a new device unless one is given, and then runs what was left for after the answer. */
+  async function ask(email: string, client: string | null = `192.0.2.${device++ % 250}`) {
     const tasks: (() => Promise<void>)[] = [];
     await t.data.auth.requestPasswordLink(email, client, (task) => void tasks.push(task));
     for (const task of tasks) await task();
@@ -245,6 +247,29 @@ describe("a forgotten password", () => {
     await ask(WORKER, "203.0.113.6");
     expect(t.mail.sent).toHaveLength(1);
     expect(JSON.stringify((await t.rows()).rate_limits)).not.toContain("203.0.113");
+  });
+
+  it("counts requests without a usable address together, and all requests up to 1000", async () => {
+    for (let index = 0; index < 20; index++) await ask(`person-${index}@example.com`, index % 2 ? null : "made up");
+    await expect(ask(WORKER, null)).rejects.toMatchObject({ code: "rate_limited" });
+    await expect(ask(WORKER, "203.0.113.9")).resolves.toBeUndefined();
+    const { rate_limits } = await t.rows();
+    const all = rate_limits.find((item) => item.count === 21)!;
+    await t.store.write(null, (tx) => void tx.update("rate_limits", all.id, { count: 1000 }));
+    const before = (await t.rows()).rate_limits.length;
+    await expect(ask("one-more@example.com", "203.0.113.10")).rejects.toMatchObject({ code: "rate_limited" });
+    expect((await t.rows()).rate_limits).toHaveLength(before);
+  });
+
+  it("treats every address of one connection as one device", () => {
+    expect(clientKey("2001:db8:1:2:aaaa::1")).toBe("2001:db8:1:2");
+    expect(clientKey("2001:DB8:1:2:ffff:1:2:3")).toBe("2001:db8:1:2");
+    expect(clientKey("2001:db8::1")).toBe("2001:db8:0:0");
+    expect(clientKey("2001:db8:1:3::1")).not.toBe(clientKey("2001:db8:1:2::1"));
+    expect(clientKey("::ffff:203.0.113.5")).toBe("203.0.113.5");
+    expect(clientKey("203.0.113.5")).toBe("203.0.113.5");
+    expect(clientKey("::1")).toBe("0:0:0:0");
+    expect([clientKey(null), clientKey("x, y")]).toEqual(["unknown", "unknown"]);
   });
 
   it("sends at most 60 real emails an hour, without showing that the limit was reached", async () => {

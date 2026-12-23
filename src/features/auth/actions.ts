@@ -37,8 +37,15 @@ export async function setPasswordAction(input: z.input<typeof setPasswordSchema>
   return enter(() => data.auth.setPassword(parsed.data.link, parsed.data.password));
 }
 
-/** The hosting company's own proxy writes this. The last entry is the one it added, so a browser cannot choose it. */
-const clientAddress = async () => (await headers()).get("x-forwarded-for")?.split(",").at(-1)?.trim() || null;
+/**
+ * Vercel sets its own header, which a browser cannot. Elsewhere the last entry is the one the nearest proxy added,
+ * so the app must sit behind a proxy that writes it.
+ */
+async function clientAddress(): Promise<string | null> {
+  const sent = await headers();
+  const list = sent.get(process.env.VERCEL ? "x-vercel-forwarded-for" : "x-forwarded-for");
+  return list?.split(",").at(-1)?.trim() || null;
+}
 
 /** Gives the same answer whether or not the address has an account. */
 export async function requestPasswordLinkAction(input: z.input<typeof emailSchema>): Promise<ActionResult> {

@@ -7,7 +7,7 @@ import { AppError, forbiddenError, notFoundError } from "@/lib/errors";
 import type { Actor, Id, StaffProfile } from "@/types";
 import type { Mailer } from "./email";
 import { resolveActor } from "./identity";
-import { addTry, clearTries, triesUsed } from "./limits";
+import { addTry, clearTries, clientKey, triesUsed } from "./limits";
 import type { DataStore } from "./store";
 import { isConfigured, type Logins } from "./supabase";
 
@@ -19,6 +19,8 @@ const OWN_LINK_SECONDS = 60 * 60;
 const LINKS_PER_HOUR = 3;
 /** People in one church building can share a network. */
 const LINKS_PER_CLIENT = 20;
+/** Every request, real address or not, so nobody can fill the database. High enough that one person cannot reach it alone. */
+const ALL_REQUESTS_PER_HOUR = 1000;
 const ALL_LINKS_PER_HOUR = 60;
 const PASSWORD_TRIES = 10;
 const PASSWORD_MINUTES = 15;
@@ -133,10 +135,12 @@ export function createAuth(store: DataStore, logins: Logins, mailer: Mailer): Au
       const address = email.trim().toLowerCase();
       const answer = await store.write(null, (tx) => {
         const own = `password-link:${address}`;
-        const place = client && `password-link-from:${client}`;
+        const place = `password-link-from:${clientKey(client)}`;
+        const requests = "password-link:requests";
         // Counted for unknown addresses too, so these limits give nothing away.
-        if (place && triesUsed(tx.rows, place, tx.now) >= LINKS_PER_CLIENT) return "limited";
-        if (place) addTry(tx, place, 60);
+        if (triesUsed(tx.rows, place, tx.now) >= LINKS_PER_CLIENT || triesUsed(tx.rows, requests, tx.now) >= ALL_REQUESTS_PER_HOUR) return "limited";
+        addTry(tx, place, 60);
+        addTry(tx, requests, 60);
         if (triesUsed(tx.rows, own, tx.now) >= LINKS_PER_HOUR) return "limited";
         addTry(tx, own, 60);
 
