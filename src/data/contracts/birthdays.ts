@@ -12,7 +12,7 @@ export type Birthday = {
   classGroup: ClassGroup | null;
   /** The day it is kept this year. 29 February is kept on 28 February when there is no 29th. */
   date: IsoDate;
-  /** Null when a worker has not given a birth year. */
+  /** Null when a worker has not given a birth year, or when this person does not manage them. */
   turning: number | null;
   /** Who gets the wishes: a child's parent, or the worker. Null when this person may not see the number. */
   contact: { name: string; phone: string } | null;

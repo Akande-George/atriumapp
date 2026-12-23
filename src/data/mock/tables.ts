@@ -6,6 +6,7 @@ import type {
   Block,
   Campus,
   CampusClassBlock,
+  CampusLesson,
   CampusSettings,
   CheckIn,
   Child,
@@ -15,9 +16,13 @@ import type {
   Consent,
   Family,
   Guardian,
+  Lesson,
+  LessonFile,
   PickupCode,
   RateLimit,
   SchoolClass,
+  Series,
+  SeriesClass,
   Service,
   StaffAssignment,
   StaffProfile,
@@ -52,6 +57,11 @@ export type Tables = {
   worker_attendance: WorkerAttendance;
   announcements: Announcement;
   announcement_reads: AnnouncementRead;
+  series: Series;
+  series_classes: SeriesClass;
+  lessons: Lesson;
+  lesson_files: LessonFile;
+  campus_lessons: CampusLesson;
   audit_logs: AuditLog;
   rate_limits: RateLimit;
 };
@@ -115,6 +125,11 @@ export const RULES: { [Name in TableName]: Rule<Name> } = {
     unique: [["announcementId", "staffId"]],
     links: { announcementId: "announcements", staffId: "staff_profiles" },
   },
+  series: { links: { ...campus, coverFileId: "stored_files" } },
+  series_classes: { unique: [["seriesId", "classId"]], links: { seriesId: "series", classId: "classes" } },
+  lessons: { links: { ...campus, seriesId: "series", classId: "classes" } },
+  lesson_files: { unique: [["lessonId", "fileId"]], links: { lessonId: "lessons", fileId: "stored_files" } },
+  campus_lessons: { unique: [["campusId", "lessonId"]], links: { ...campus, lessonId: "lessons", teacherWorkerId: "workers" } },
   audit_logs: { links: campus },
   rate_limits: { unique: [["key"]] },
 };

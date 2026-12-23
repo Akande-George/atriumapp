@@ -4,18 +4,11 @@ import { redirect } from "next/navigation";
 import type { z } from "zod";
 import { data } from "@/data";
 import { runAction } from "@/features/action";
+import { readJson } from "@/features/read-json";
 import type { ActionResult } from "@/lib/action-result";
 import { AppError } from "@/lib/errors";
 import { imageTypeOf } from "@/lib/image-type";
 import { announcementIdSchema, saveAnnouncementSchema } from "./schemas";
-
-function readJson(value: FormDataEntryValue | null): unknown {
-  try {
-    return JSON.parse(String(value));
-  } catch {
-    return null;
-  }
-}
 
 /** The answers arrive as JSON beside the picture, so both are saved in one step. */
 export async function saveAnnouncementAction(form: FormData): Promise<ActionResult> {

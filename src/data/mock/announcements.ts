@@ -2,7 +2,7 @@ import type { AnnouncementDetails, AnnouncementInput, AnnouncementRepository, Fi
 import { campusSlug } from "@/lib/campus-link";
 import { todayIn } from "@/lib/dates";
 import { AppError, notFoundError } from "@/lib/errors";
-import { assertCan, campusOf } from "@/lib/permissions";
+import { assertCan, can, campusOf } from "@/lib/permissions";
 import type { Actor, Announcement, AnnouncementStatus, Campus, Id, IsoDate } from "@/types";
 import { coversClass, isInCampus, todayAt } from "./access";
 import type { MockStore } from "./store";
@@ -34,6 +34,14 @@ function isFor(actor: Actor, item: Announcement): boolean {
   if (item.audience === "workers" || actor.role === "church_admin" || actor.role === "campus_admin") return true;
   if (item.audience === "block") return actor.blockIds.includes(item.blockId as Id);
   return actor.classIds.includes(item.classId as Id);
+}
+
+/** The picture follows the words: leaders see what is in their list, everyone else only what is on their dashboard. */
+export function canSeeAnnouncement(rows: Rows, actor: Actor, item: Announcement, now: Date): boolean {
+  if (item.archived) return false;
+  const { campusId } = actor;
+  if (can(actor, "announcements.manage")) return campusId === null || reachesCampus(item, campusId);
+  return campusId !== null && live(rows, campusId, todayAt(rows, campusId, now)).includes(item) && isFor(actor, item);
 }
 
 /** Admins edit everything in their campus. A coordinator edits only their own. Church-wide ones are for church admins. */

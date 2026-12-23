@@ -3,7 +3,7 @@ import { addDays, birthdayInYear, mondayOf, todayIn } from "@/lib/dates";
 import type { ClassGroup } from "@/lib/class-groups";
 import { hashPin } from "@/lib/pin";
 import { STARTING_LAYOUTS, type StartingLayout } from "@/lib/starting-layouts";
-import type { Announcement, Block, Campus, Child, Id, IsoDate, Role, SchoolClass, StaffProfile } from "@/types";
+import type { Announcement, Block, Campus, Child, Id, IsoDate, Role, SchoolClass, Series, StaffProfile } from "@/types";
 import { Transaction } from "./store";
 import { emptyRows, type Rows } from "./tables";
 
@@ -355,6 +355,45 @@ function seedAnnouncements(tx: Transaction, today: IsoDate, campusId: Id | null)
   add("Last month's rota", "This one has passed. (Demo announcement)", { publishOn: addDays(today, -40), expiresOn: addDays(today, -10) });
 }
 
+type SeriesPlan = Pick<Series, "campusId" | "title" | "season" | "theme" | "startDate"> & {
+  classIds: Id[];
+  lessons: { topic: string; passage: string; weeks: number; classId?: Id }[];
+};
+
+function seedSeries(tx: Transaction, { classIds, lessons, ...plan }: SeriesPlan): void {
+  const lastWeek = Math.max(...lessons.map((item) => item.weeks));
+  const series = tx.insert("series", {
+    ...plan,
+    description: "A made-up series for the demo.",
+    coverFileId: null,
+    endDate: addDays(plan.startDate, lastWeek * 7),
+    archived: false,
+  });
+  for (const classId of classIds) tx.insert("series_classes", { seriesId: series.id, classId });
+  for (const { topic, passage, weeks, classId } of lessons) {
+    const date = addDays(plan.startDate, weeks * 7);
+    const lesson = tx.insert("lessons", {
+      campusId: plan.campusId,
+      seriesId: series.id,
+      classId: classId ?? null,
+      topic,
+      biblePassage: passage,
+      memoryVerse: null,
+      aim: "Children can retell the story and say one thing they learned.",
+      activity: "Act out the story in small groups.",
+      materials: "Paper and crayons",
+      date,
+      archived: false,
+    });
+    // Past lessons are taught in every campus that has data.
+    for (const campus of tx.rows.campuses.filter((item) => item.setupComplete && (!plan.campusId || item.id === plan.campusId))) {
+      if (date >= todayIn(campus.timezone, tx.now)) continue;
+      const teacher = tx.rows.workers.find((item) => item.campusId === campus.id);
+      tx.insert("campus_lessons", { campusId: campus.id, lessonId: lesson.id, date, status: "taught", teacherWorkerId: teacher?.id ?? null });
+    }
+  }
+}
+
 /** Builds the starting data. Dates are set around the day it runs. */
 export function buildSeed(now: Date = new Date()): Rows {
   const tx = new Transaction(emptyRows(), null, now);
@@ -381,5 +420,53 @@ export function buildSeed(now: Date = new Date()): Rows {
   for (const campus of tx.rows.campuses.filter((item) => item.setupComplete)) {
     seedAnnouncements(tx, todayIn(campus.timezone, now), campus.id);
   }
+  // Lessons are on Sundays, with some already taught and one this Sunday.
+  const sunday = addDays(mondayOf(todayIn("Africa/Lagos", now)), 6);
+  const all = classes.map((item) => item.id);
+  seedSeries(tx, {
+    campusId: null,
+    title: "Stories Jesus told",
+    season: null,
+    theme: "Listening to Jesus",
+    startDate: addDays(sunday, -28),
+    classIds: all,
+    lessons: [
+      { topic: "The good Samaritan", passage: "Luke 10:25-37", weeks: 0 },
+      { topic: "The lost sheep", passage: "Luke 15:1-7", weeks: 1 },
+      { topic: "The lost son", passage: "Luke 15:11-32", weeks: 2 },
+      { topic: "The two builders", passage: "Matthew 7:24-27", weeks: 3 },
+      { topic: "The sower", passage: "Mark 4:1-20", weeks: 4 },
+      { topic: "The mustard seed", passage: "Matthew 13:31-32", weeks: 5 },
+    ],
+  });
+  seedSeries(tx, {
+    campusId: null,
+    title: "Brave people",
+    season: "New term",
+    theme: "God gives us courage",
+    startDate: addDays(sunday, 14),
+    classIds: all,
+    lessons: [
+      { topic: "David", passage: "1 Samuel 17", weeks: 0 },
+      { topic: "Esther", passage: "Esther 4", weeks: 1 },
+      { topic: "Daniel", passage: "Daniel 6", weeks: 2 },
+      { topic: "Ruth", passage: "Ruth 1", weeks: 3 },
+    ],
+  });
+  const ilorin = tx.rows.campuses.find((item) => item.name === "Ilorin")!;
+  const [older, oldest] = all.slice(-2);
+  seedSeries(tx, {
+    campusId: ilorin.id,
+    title: "Growing in prayer",
+    season: null,
+    theme: "Talking with God",
+    startDate: addDays(sunday, -7),
+    classIds: [older, oldest],
+    lessons: [
+      { topic: "Why we pray", passage: "Matthew 6:5-13", weeks: 0 },
+      { topic: "Praying for friends", passage: "James 5:16", weeks: 1, classId: older },
+      { topic: "Leading a prayer group", passage: "Acts 12:5-17", weeks: 1, classId: oldest },
+    ],
+  });
   return tx.rows;
 }

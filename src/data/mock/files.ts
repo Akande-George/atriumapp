@@ -2,12 +2,15 @@ import { randomUUID } from "node:crypto";
 import type { FileRepository, FileStorage } from "@/data/contracts";
 import { AppError, notFoundError } from "@/lib/errors";
 import { imageTypeOf } from "@/lib/image-type";
+import { lessonFileTypeOf, MAX_LESSON_FILE_BYTES } from "@/lib/lesson-file-type";
 import { assertCan, type Permission } from "@/lib/permissions";
 import type { Actor, Id, StoredFile } from "@/types";
 import { canSeeChild, findChild, findFamily, isInCampus } from "./access";
-import { findEditableAnnouncement } from "./announcements";
+import { canSeeAnnouncement, findEditableAnnouncement } from "./announcements";
 import { audit } from "./audit";
 import { latestConsent } from "./children";
+import { canSeeLesson, findEditableLesson } from "./lessons";
+import { canSeeSeries, findEditableSeries } from "./series";
 import type { MockStore, Transaction } from "./store";
 import type { Rows } from "./tables";
 import { findWorker } from "./workers";
@@ -20,13 +23,31 @@ const NEEDED: Record<StoredFile["purpose"], Permission> = {
   pickup_photo: "children.manage",
   worker_photo: "workers.manage",
   announcement_image: "announcements.manage",
+  series_cover: "series.manage",
+  lesson_file: "series.manage",
 };
 
-function canOpen(rows: Rows, actor: Actor, file: StoredFile): boolean {
+/** Keeps the end, so the kind of file still shows. */
+const tidyName = (name: string): string =>
+  name
+    .replace(/[\\/\p{Cc}\p{Cf}]/gu, " ")
+    .trim()
+    .slice(-120);
+
+function canOpen(rows: Rows, actor: Actor, file: StoredFile, now: Date): boolean {
   if (actor.role === "kiosk") return false;
   // Workers are colleagues, so all staff in the campus may see their photos.
   if (file.purpose === "worker_photo") return isInCampus(actor, file);
-  if (file.purpose === "announcement_image") return file.campusId === null || isInCampus(actor, file);
+  if (file.purpose === "announcement_image") {
+    return rows.announcements.some((item) => item.imageFileId === file.id && canSeeAnnouncement(rows, actor, item, now));
+  }
+  if (file.purpose === "series_cover") {
+    return rows.series.some((item) => item.coverFileId === file.id && canSeeSeries(rows, actor, item));
+  }
+  if (file.purpose === "lesson_file") {
+    const lessonIds = new Set(rows.lesson_files.filter((item) => item.fileId === file.id).map((item) => item.lessonId));
+    return rows.lessons.some((item) => lessonIds.has(item.id) && canSeeLesson(rows, actor, item));
+  }
   const familyIds = new Set(
     rows.authorised_pickups.filter((item) => item.photoFileId === file.id).map((item) => item.familyId),
   );
@@ -77,10 +98,10 @@ export function createFileRepository(store: MockStore, storage: FileStorage): Fi
     async open(actor, id) {
       const file = await store.read((rows) => {
         const found = rows.stored_files.find((item) => item.id === id);
-        if (!found || !canOpen(rows, actor, found)) throw notFoundError();
+        if (!found || !canOpen(rows, actor, found, store.now())) throw notFoundError();
         return found;
       });
-      return { bytes: await storage.get(id), contentType: file.contentType };
+      return { bytes: await storage.get(id), contentType: file.contentType, name: file.name };
     },
 
     setChildPhoto: (actor, childId, bytes) =>
@@ -100,6 +121,49 @@ export function createFileRepository(store: MockStore, storage: FileStorage): Fi
         tx.update("announcements", announcementId, { imageFileId });
         return { campusId, entityId: announcementId, oldFileId };
       }),
+
+    setSeriesCover: (actor, seriesId, bytes) =>
+      replace(actor, "series_cover", bytes, (tx, coverFileId) => {
+        const { campusId, coverFileId: current } = findEditableSeries(tx.rows, actor, seriesId);
+        tx.update("series", seriesId, { coverFileId });
+        // A duplicated series uses the same picture.
+        const stillUsed = tx.rows.series.some((item) => item.coverFileId === current);
+        return { campusId, entityId: seriesId, oldFileId: stillUsed ? null : current };
+      }),
+
+    async addLessonFile(actor, lessonId, name, bytes) {
+      assertCan(actor, "series.manage");
+      const contentType = lessonFileTypeOf(name, bytes);
+      if (!contentType) throw new AppError("invalid", "Choose a PDF, Word, PowerPoint or picture file.");
+      if (bytes.length > MAX_LESSON_FILE_BYTES) throw new AppError("invalid", "That file is too large. The limit is 4 MB.");
+      const id = randomUUID();
+      await storage.put(id, bytes);
+      try {
+        await store.write(actor.staffId, (tx) => {
+          const { campusId } = findEditableLesson(tx.rows, actor, lessonId);
+          tx.insert("stored_files", { id, campusId, purpose: "lesson_file", contentType, size: bytes.length, name: tidyName(name) });
+          tx.insert("lesson_files", { lessonId, fileId: id });
+        });
+      } catch (error) {
+        await storage.remove(id);
+        throw error;
+      }
+    },
+
+    async removeLessonFile(actor, lessonId, fileId) {
+      assertCan(actor, "series.manage");
+      const isUnused = await store.write(actor.staffId, (tx) => {
+        findEditableLesson(tx.rows, actor, lessonId);
+        const link = tx.rows.lesson_files.find((item) => item.lessonId === lessonId && item.fileId === fileId);
+        if (!link) throw notFoundError();
+        tx.remove("lesson_files", link.id);
+        // A duplicated lesson uses the same file.
+        if (tx.rows.lesson_files.some((item) => item.fileId === fileId)) return false;
+        tx.remove("stored_files", fileId);
+        return true;
+      });
+      if (isUnused) await storage.remove(fileId);
+    },
 
     setWorkerPhoto: (actor, workerId, bytes) =>
       replace(actor, "worker_photo", bytes, (tx, photoFileId) => {

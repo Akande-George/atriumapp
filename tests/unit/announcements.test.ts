@@ -104,6 +104,28 @@ describe("the public page", () => {
   });
 });
 
+describe("a picture for workers", () => {
+  it("opens only for people who can read the announcement", async () => {
+    const admin = t.actor("campus_admin");
+    const teacher = t.actor("teacher");
+    const id = await save(admin, { audience: "class", classId: teacher.classIds[0] });
+    await t.data.files.setAnnouncementImage(admin, id, PNG);
+    const fileId = (await t.data.announcements.get(admin, id)).imageFileId!;
+    await expect(t.data.files.open(teacher, fileId)).resolves.toMatchObject({ contentType: "image/png" });
+    for (const actor of [t.actor("teacher", "Ilorin", 1), t.actor("desk"), t.actor("campus_admin", "Lagos"), t.actor("kiosk")]) {
+      await expect(t.data.files.open(actor, fileId)).rejects.toMatchObject(notFound);
+    }
+    const isFor = { audience: "class", classId: teacher.classIds[0] } as const;
+    for (const changes of [{ isDraft: true }, { publishOn: "2027-03-11" }, { publishOn: "2027-03-01", expiresOn: "2027-03-09" }]) {
+      await t.data.announcements.save(admin, id, input({ ...isFor, ...changes }));
+      await expect(t.data.files.open(teacher, fileId)).rejects.toMatchObject(notFound);
+      await expect(t.data.files.open(admin, fileId)).resolves.toBeTruthy();
+    }
+    await t.data.announcements.archive(admin, id);
+    await expect(t.data.files.open(admin, fileId)).rejects.toMatchObject(notFound);
+  });
+});
+
 describe("who can write one", () => {
   it("is leaders only, in their own campus", async () => {
     for (const role of ["teacher", "desk", "kiosk"] as Role[]) {

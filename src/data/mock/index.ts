@@ -15,8 +15,10 @@ import {
   createSetupRepository,
   createStaffRepository,
 } from "./organisation";
+import { createLessonRepository } from "./lessons";
 import { createPickupRepository } from "./pickups";
 import { buildSeed } from "./seed";
+import { createSeriesRepository } from "./series";
 import { createServiceRepository } from "./services";
 import { createLocalStorage } from "./storage";
 import { MockStore } from "./store";
@@ -55,6 +57,8 @@ export function createMockData(
     workers: createWorkerRepository(store),
     birthdays: createBirthdayRepository(store),
     announcements: createAnnouncementRepository(store, storage),
+    series: createSeriesRepository(store),
+    lessons: createLessonRepository(store),
     workerAttendance: createWorkerAttendanceRepository(store),
   };
 }

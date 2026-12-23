@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { StatusDot } from "@/components/atoms/StatusDot";
 import { EmptyState } from "@/components/molecules/EmptyState";
+import { LessonRow } from "@/components/molecules/LessonRow";
 import { PageSection } from "@/components/molecules/PageSection";
 import { BirthdayList } from "@/components/organisms/BirthdayList";
 import { StaffNotices } from "@/components/organisms/StaffNotices";
@@ -10,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { data } from "@/data";
 import { markAnnouncementReadAction } from "@/features/announcements/actions";
 import { requirePage } from "@/features/session";
-import { addDays, formatDate, todayIn } from "@/lib/dates";
+import { addDays, formatDate, mondayOf, todayIn } from "@/lib/dates";
 import { birthdayMessage } from "@/lib/labels";
 import { can } from "@/lib/permissions";
 
@@ -58,9 +59,30 @@ export default async function DashboardPage() {
   }
 
   const today = todayIn(current.timezone);
-  const [notices, birthdays] = await Promise.all([data.announcements.forMe(actor), data.birthdays.list(actor, today, addDays(today, 7))]);
+  const sunday = addDays(mondayOf(today), 6);
+  const seesLessons = can(actor, "lessons.view");
+  const [notices, birthdays, lessons] = await Promise.all([
+    data.announcements.forMe(actor),
+    data.birthdays.list(actor, today, addDays(today, 7)),
+    seesLessons ? data.lessons.list(actor, sunday, sunday) : [],
+  ]);
   return (
     <ListPageTemplate title={current.name} description={formatDate(today, "long")}>
+      {seesLessons ? (
+        <PageSection title="This Sunday" description={formatDate(sunday, "day")}>
+          {lessons.length === 0 ? (
+            <p className="text-muted-foreground">No lesson is planned for this Sunday.</p>
+          ) : (
+            <ul className="divide-y rounded-xl border">
+              {lessons.map((lesson) => (
+                <li key={lesson.id}>
+                  <LessonRow lesson={lesson} showSeries />
+                </li>
+              ))}
+            </ul>
+          )}
+        </PageSection>
+      ) : null}
       <PageSection title="Announcements">
         <StaffNotices items={notices} markRead={markAnnouncementReadAction} />
       </PageSection>

@@ -146,7 +146,7 @@ describe("photos", () => {
     await t.data.files.setChildPhoto(t.actor("campus_admin"), id, JPEG);
     const fileId = (await t.rows()).children.find((child) => child.id === id)!.photoFileId!;
     for (const actor of [t.actor("campus_admin"), t.actor("teacher"), t.actor("desk"), t.actor("church_admin", null)]) {
-      expect(await t.data.files.open(actor, fileId)).toEqual({ bytes: JPEG, contentType: "image/jpeg" });
+      expect(await t.data.files.open(actor, fileId)).toEqual({ bytes: JPEG, contentType: "image/jpeg", name: null });
     }
     for (const actor of [t.actor("campus_admin", "Lagos"), t.actor("teacher", "Ilorin", 1), t.actor("kiosk")]) {
       await expect(t.data.files.open(actor, fileId)).rejects.toMatchObject(notFound);

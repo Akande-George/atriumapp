@@ -39,8 +39,10 @@ export function createBirthdayRepository(store: MockStore): BirthdayRepository {
           });
         const workers = rows.workers
           .filter((worker) => worker.campusId === campusId && worker.status === "active" && worker.birthDay && worker.birthMonth)
-          .flatMap((worker): Birthday[] =>
-            kept(worker.birthMonth!, worker.birthDay!).map((date) => ({
+          .flatMap((worker): Birthday[] => {
+            // Colleagues see the day only. The age and phone number are for people who manage this worker.
+            const manages = can(actor, "workers.manage") && canSeeWorker(rows, actor, worker);
+            return kept(worker.birthMonth!, worker.birthDay!).map((date) => ({
               kind: "worker",
               id: worker.id,
               name: worker.fullName,
@@ -49,11 +51,10 @@ export function createBirthdayRepository(store: MockStore): BirthdayRepository {
               place: worker.roleTitle,
               classGroup: null,
               date,
-              turning: worker.birthYear ? Number(date.slice(0, 4)) - worker.birthYear : null,
-              contact:
-                can(actor, "workers.manage") && canSeeWorker(rows, actor, worker) ? { name: worker.fullName, phone: worker.phone } : null,
-            })),
-          );
+              turning: manages && worker.birthYear ? Number(date.slice(0, 4)) - worker.birthYear : null,
+              contact: manages ? { name: worker.fullName, phone: worker.phone } : null,
+            }));
+          });
         return [...children, ...workers].sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
       });
     },

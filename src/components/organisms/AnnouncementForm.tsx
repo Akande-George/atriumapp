@@ -1,10 +1,11 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { CheckboxGroupField } from "@/components/molecules/CheckboxGroupField";
 import { FormError } from "@/components/molecules/FormError";
+import { ImageField, type ImageChoice } from "@/components/molecules/ImageField";
 import { SelectField, type SelectOption } from "@/components/molecules/SelectField";
 import { TextAreaField } from "@/components/molecules/TextAreaField";
 import { TextField } from "@/components/molecules/TextField";
@@ -12,7 +13,6 @@ import { Button } from "@/components/ui/button";
 import { announcementSchema, type AnnouncementValues } from "@/features/announcements/schemas";
 import { useAction } from "@/hooks/use-action";
 import type { ServerAction } from "@/lib/action-result";
-import { compressPhoto } from "@/lib/browser-files";
 
 type AnnouncementFormProps = {
   /** Left out for a new announcement. */
@@ -26,14 +26,8 @@ type AnnouncementFormProps = {
   save: ServerAction<FormData>;
 };
 
-/** Big enough to read a poster, small enough for a slow connection. */
-const IMAGE_SIDE = 1280;
-
 export function AnnouncementForm({ id, initial, hasImage, blocks, classes, campuses, save }: AnnouncementFormProps) {
-  const imageInputId = useId();
-  const [image, setImage] = useState<File | null>(null);
-  const [removeImage, setRemoveImage] = useState(false);
-  const [unreadable, setUnreadable] = useState(false);
+  const [picture, setPicture] = useState<ImageChoice>({ file: null, remove: false });
   const { run, pending, error } = useAction(save);
   const {
     register,
@@ -48,20 +42,10 @@ export function AnnouncementForm({ id, initial, hasImage, blocks, classes, campu
       const form = new FormData();
       if (id) form.set("id", id);
       form.set("announcement", JSON.stringify({ ...values, isDraft }));
-      if (image) form.set("image", image);
-      if (removeImage) form.set("removeImage", "yes");
+      if (picture.file) form.set("image", picture.file);
+      if (picture.remove) form.set("removeImage", "yes");
       run(form);
     });
-  async function chooseImage(file: File | undefined) {
-    setUnreadable(false);
-    try {
-      setImage(file ? await compressPhoto(file, IMAGE_SIDE) : null);
-      setRemoveImage(false);
-    } catch {
-      setImage(null);
-      setUnreadable(true);
-    }
-  }
 
   return (
     <form noValidate onSubmit={submit(false)} className="grid max-w-2xl grid-cols-1 gap-6">
@@ -99,30 +83,7 @@ export function AnnouncementForm({ id, initial, hasImage, blocks, classes, campu
         error={errors.message?.message}
         {...register("message")}
       />
-      <div className="grid gap-2">
-        <label htmlFor={imageInputId} className="text-sm font-medium">
-          Picture (optional)
-        </label>
-        <input
-          id={imageInputId}
-          type="file"
-          accept="image/*"
-          className="min-h-11 w-full rounded-lg border p-2 text-sm file:mr-3 file:min-h-8 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:font-medium"
-          onChange={(event) => void chooseImage(event.target.files?.[0])}
-        />
-        {hasImage && !image ? (
-          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-            <input
-              type="checkbox"
-              className="size-5 accent-primary"
-              checked={removeImage}
-              onChange={(event) => setRemoveImage(event.target.checked)}
-            />
-            Remove the current picture
-          </label>
-        ) : null}
-        <FormError message={unreadable ? "That picture could not be read. Choose a JPEG, PNG or WebP picture." : null} />
-      </div>
+      <ImageField label="Picture (optional)" hasImage={hasImage} choice={picture} onChange={setPicture} />
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField label="Publish date" type="date" error={errors.publishOn?.message} {...register("publishOn")} />
         <TextField

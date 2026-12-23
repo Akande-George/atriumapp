@@ -2,6 +2,7 @@
 
 import {
   BabyIcon,
+  BookOpenIcon,
   Building2Icon,
   CakeIcon,
   CalendarCheckIcon,
@@ -28,6 +29,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   children: BabyIcon,
   workers: HandHeartIcon,
   mine: ClipboardCheckIcon,
+  lessons: BookOpenIcon,
   birthdays: CakeIcon,
   announcements: MegaphoneIcon,
   staff: UsersIcon,

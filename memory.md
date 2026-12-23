@@ -9,7 +9,8 @@
 - Phase 5, sign in and sign out: done
 - Phase 6, workers: done
 - Phase 7, birthdays and announcements: done
-- Next: phase 8, sermon series plan
+- Phase 8, sermon series plan: done
+- Next: phase 9, dashboard and reports
 
 ## Decisions
 
@@ -39,6 +40,9 @@
 - **"Do not release to" notes:** the server refuses a release until that worker has opened the current note. It checks this in the audit log.
 - **Announcements** are one row each. A church-wide one has no `campusId` and lists its campuses in `campusIds` (empty means all). Draft, scheduled, published and expired are worked out from the dates, not stored.
 - **Public notices:** `/notices/[campus]` uses the campus name in the address, for example `/notices/lagos-maryland`. Renaming a campus changes its address. Only published announcements for parents are returned, and a picture stops working when its announcement is no longer shown.
+- **Lessons:** `lessons` holds the words and the first date. `campus_lessons` holds each campus's own date, teacher and status, and is created only when a campus changes something. Sharing a campus's series sets `campusId` to null, and that campus keeps its plan.
+- **Lesson files** are checked by their first bytes and their name, are always downloaded and never shown in the page, and can be 4 MB. A duplicated series uses the same stored files, which are deleted when the last lesson lets go of them.
+- **Announcement pictures** follow the same rules as the words. A colleague sees a worker's birthday but not their age.
 
 ## Assumptions
 
@@ -82,6 +86,10 @@
 - Teachers see birthdays for their own class and for all workers, but no worker phone numbers.
 - The ready-made birthday message holds no name, because the words travel in a WhatsApp link. The sender can add one.
 - Parent announcements do not appear on the staff dashboard. They appear on the kiosk and the parents' page.
+- A church admin on "All campuses" makes shared series. With one campus chosen, they make a series for that campus and can share it later.
+- A coordinator can edit a series only when every class in it is in their blocks. They can set dates, teachers and taught status for any lesson they can see.
+- A lesson cannot be marked taught before its day, and a taught lesson must be set back to planned before it is moved.
+- Moving a lesson for one class shifts only that class's later lessons.
 - PDFs are built with a PDF library on the server, so the text is selectable.
 
 ## How to test by hand
@@ -107,6 +115,8 @@
 19. Open "Birthdays", choose "Send wishes", change the words and open WhatsApp
 20. Open "Announcements" and publish one for parents with a picture. Look at "Parents' page" and the kiosk
 21. As church admin on "All campuses", publish one for two campuses
+22. Open "Lessons", try the list and calendar, open a lesson, add a file and move it with the later ones
+23. As church admin on "All campuses", make a series. Then sign in at another campus and set a teacher
 
 ## Open points
 

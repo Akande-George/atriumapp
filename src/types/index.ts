@@ -99,7 +99,7 @@ export type AuthorisedPickup = RecordBase & {
   photoFileId: Id | null;
 };
 
-export type FilePurpose = "child_photo" | "pickup_photo" | "worker_photo" | "announcement_image";
+export type FilePurpose = "child_photo" | "pickup_photo" | "worker_photo" | "announcement_image" | "series_cover" | "lesson_file";
 /** What we know about an upload. The bytes are kept in file storage. */
 export type StoredFile = RecordBase & {
   /** Null only for files above campus level. */
@@ -286,6 +286,46 @@ export type Announcement = RecordBase & {
   archived: boolean;
 };
 export type AnnouncementRead = RecordBase & { announcementId: Id; staffId: Id };
+
+export type Series = RecordBase & {
+  /** Null when shared with every campus. */
+  campusId: Id | null;
+  title: string;
+  season: string | null;
+  theme: string | null;
+  description: string | null;
+  coverFileId: Id | null;
+  startDate: IsoDate;
+  endDate: IsoDate;
+  archived: boolean;
+};
+export type SeriesClass = RecordBase & { seriesId: Id; classId: Id };
+export type Lesson = RecordBase & {
+  /** The same as its series. */
+  campusId: Id | null;
+  seriesId: Id;
+  /** Null when every class in the series has this lesson. */
+  classId: Id | null;
+  topic: string;
+  biblePassage: string | null;
+  memoryVerse: string | null;
+  aim: string | null;
+  activity: string | null;
+  materials: string | null;
+  /** The first plan. A campus's own date is in `CampusLesson`. */
+  date: IsoDate;
+  archived: boolean;
+};
+export type LessonFile = RecordBase & { lessonId: Id; fileId: Id };
+export type LessonStatus = "planned" | "taught" | "moved";
+/** One campus's own date, teacher and status for a lesson. */
+export type CampusLesson = RecordBase & {
+  campusId: Id;
+  lessonId: Id;
+  date: IsoDate;
+  status: LessonStatus;
+  teacherWorkerId: Id | null;
+};
 
 /** Counts tries, to slow down guessing. */
 export type RateLimit = RecordBase & {
