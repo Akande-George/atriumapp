@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { PageSection } from "@/components/molecules/PageSection";
+import { ScheduleCopy } from "@/components/organisms/ScheduleCopy";
 import { ScheduleDetailsForm } from "@/components/organisms/ScheduleDetailsForm";
 import { SchedulePlanner } from "@/components/organisms/SchedulePlanner";
 import { DetailPageTemplate } from "@/components/templates/DetailPageTemplate";
@@ -8,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { data } from "@/data";
 import {
   addPersonAction,
+  copyScheduleAction,
   makeLeadAction,
   removePersonAction,
   removePostAction,
@@ -22,7 +24,7 @@ export const metadata: Metadata = { title: "Change schedule" };
 export default async function EditSchedulePage({ params }: PageProps<"/schedule/[id]/edit">) {
   const actor = await requireCampusPage("workers.manage");
   const { id } = await params;
-  const { service, details, rows, workers, kinds, classes, blocks } = await loadOrStop(data.schedules.plan(actor, id));
+  const { service, details, rows, workers, kinds, classes, blocks, others } = await loadOrStop(data.schedules.plan(actor, id));
   if (service.status === "closed") redirect(`/schedule/${id}`);
   const options = (items: { id: string; name: string }[]) => items.map((item) => ({ value: item.id, label: item.name }));
   return (
@@ -52,6 +54,18 @@ export default async function EditSchedulePage({ params }: PageProps<"/schedule/
         makeLead={makeLeadAction}
         savePost={savePostAction}
         removePost={removePostAction}
+        copy={
+          <ScheduleCopy
+            serviceId={id}
+            services={others.map((item) => ({
+              value: item.id,
+              label: `${item.name}, ${formatDate(item.date, "long")}, ${item.startTime}`,
+              people: item.people,
+            }))}
+            leavesReception={!kinds.includes("reception")}
+            copy={copyScheduleAction}
+          />
+        }
       />
       <PageSection title="Details for the team">
         <ScheduleDetailsForm

@@ -21,6 +21,7 @@
 - **Nobody belongs to a class.** Accounts are "Worker", "Coordinator" and so on. A worker becomes a teacher or reception only through the schedule of one service (`service_posts`, `service_duties`), worked out in `resolveActor` on every request. The roles `teacher` and `desk` exist only in the session, never in stored accounts.
 - **When a duty gives access:** from the day of the service until it closes, and at most the day after. Someone with two open duties chooses one (`DutySwitcher`), and the choice is kept in the session and checked each time.
 - **Schedule:** a row is a class or joined classes, a door manager, reception, or another job. The first person leads. One person can hold several rows, but never a class and reception at the same service. Each class sits in one row. Changes are written to the audit log without names.
+- **One schedule for several services:** "Use for other services" on the change schedule page copies the rows, people, team, dress code and note to any open services, all or none (`schedules.copyTo`). Afterwards each schedule is its own. It replaces what was there, but a coordinator's copy touches only the rows they may change, never reception. The resumption time goes only to services with the same start time. Someone already marked present cannot be dropped this way.
 - **Class reports** follow the church's paper form, one for each class at each service. Children's names come from the register each time and are never saved in the report. Each PDF download is written to the audit log. Campus and overall reports still hold numbers only.
 - **PDFs that can change** (schedule, class report) are sent with `no-store`, so nobody opens an old one.
 - **Demo data saved before schedules** still opens (`upgrade.ts`), but its past services have no duties. `npm run mock:reset` gives a full history.
@@ -178,6 +179,8 @@
 30. Sign in as Worker 1. Only Masterpiece 1 shows. Mark children, open "Class reports", write one and download it
 31. Sign in as Worker 3, who has no duty. There is no register and there are no children
 32. Close the service, then sign in as Worker 1 again. The class is no longer open to them
+
+33. Add two more services for coming days. On the first one's "Change schedule" page, choose "Use for other services", tick both and copy
 
 ## Open points
 

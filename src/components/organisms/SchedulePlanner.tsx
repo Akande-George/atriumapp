@@ -1,6 +1,6 @@
 "use client";
 
-import { type ComponentProps, useState } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { FormDialog } from "@/components/molecules/FormDialog";
 import { PageSection } from "@/components/molecules/PageSection";
 import { ScheduleRowCard } from "@/components/molecules/ScheduleRowCard";
@@ -17,9 +17,11 @@ type SchedulePlannerProps = Pick<FormProps, "serviceId" | "kinds" | "classes" | 
     workers: (CardProps["workers"][number] & { hasAccount: boolean })[];
     savePost: FormProps["save"];
     removePost: FormProps["remove"];
+    /** Beside "Add a row". */
+    copy: ReactNode;
   };
 
-export function SchedulePlanner({ serviceId, rows, workers, kinds, classes, blocks, add, remove, makeLead, savePost, removePost }: SchedulePlannerProps) {
+export function SchedulePlanner({ serviceId, rows, workers, kinds, classes, blocks, add, remove, makeLead, savePost, removePost, copy }: SchedulePlannerProps) {
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const row = editing === "new" || !editing ? undefined : editing;
   const free = workers.filter((item) => !item.place);
@@ -31,9 +33,12 @@ export function SchedulePlanner({ serviceId, rows, workers, kinds, classes, bloc
       title="Who serves where"
       description="Each change is saved straight away. The first person in a row leads it. Someone can be in more than one row."
       action={
-        <Button variant="outline" onClick={() => setEditing("new")}>
-          Add a row
-        </Button>
+        <div className="flex flex-wrap gap-3">
+          {copy}
+          <Button variant="outline" onClick={() => setEditing("new")}>
+            Add a row
+          </Button>
+        </div>
       }
     >
       <ul className="grid gap-4 md:grid-cols-2">

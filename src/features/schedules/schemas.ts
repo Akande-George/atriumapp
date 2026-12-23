@@ -31,3 +31,6 @@ export const savePostSchema = z.object({ serviceId: z.uuid(), postId: z.uuid().n
 
 export const postIdSchema = z.object({ postId: z.uuid() });
 export const personSchema = z.object({ postId: z.uuid(), workerId: z.uuid() });
+
+export const copySchema = z.object({ targetIds: z.array(z.uuid()).min(1, "Choose at least one service.").max(30, "Choose 30 services or fewer.") });
+export const copyScheduleSchema = copySchema.extend({ serviceId: z.uuid() });

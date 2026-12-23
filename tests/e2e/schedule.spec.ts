@@ -60,6 +60,39 @@ test("a coordinator plans a service, joins two classes, and everyone can downloa
   expect(pdf.headers()).toMatchObject({ "content-type": "application/pdf", "cache-control": "private, no-store" });
 });
 
+test("one schedule is used for several services in one step", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await signIn(page, "Ilorin", "Campus admin");
+  const first = await openService(page);
+  await putOnDuty(page, first, "Masterpiece 1");
+  const others = [];
+  for (const name of ["Second service", "Third service"]) {
+    await page.goto("/services");
+    await page.getByRole("button", { name: "Open a service" }).click();
+    await page.getByRole("dialog").getByLabel("Name").fill(name);
+    await page.getByRole("dialog").getByLabel("Start time").fill("23:00");
+    await page.getByRole("button", { name: "Open service", exact: true }).click();
+    await page.waitForURL(/\/services\/[0-9a-f-]{36}$/);
+    others.push(page.url().split("/").at(-1));
+  }
+  await page.goto(`/schedule/${first.split("/").at(-1)}/edit`);
+  await page.getByRole("button", { name: "Use for other services" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Copy schedule" }).click();
+  await expect(dialog.getByText("Choose at least one service.")).toBeVisible();
+  await dialog.getByLabel(/^Second service/).check();
+  await dialog.getByLabel(/^Third service/).check();
+  await expectNoOverflow(page);
+  await expectAccessible(page);
+  await dialog.getByRole("button", { name: "Copy schedule" }).click();
+  await expect(page.getByText("Schedule copied")).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  for (const id of others) {
+    await page.goto(`/schedule/${id}`);
+    await expect(page.getByText(WORKER)).toBeVisible();
+  }
+});
+
 test("someone serving at two services chooses which one they are using", async ({ page }) => {
   await signIn(page, "Ilorin", "Campus admin");
   const first = await openService(page);

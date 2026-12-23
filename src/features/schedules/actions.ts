@@ -2,9 +2,10 @@
 
 import type { z } from "zod";
 import { data } from "@/data";
+import type { CopySkip } from "@/data/contracts";
 import { runAction } from "@/features/action";
 import type { ActionResult } from "@/lib/action-result";
-import { personSchema, postIdSchema, saveDetailsSchema, savePostSchema } from "./schemas";
+import { copyScheduleSchema, personSchema, postIdSchema, saveDetailsSchema, savePostSchema } from "./schemas";
 
 export async function saveScheduleDetailsAction(input: z.input<typeof saveDetailsSchema>): Promise<ActionResult> {
   return runAction({
@@ -57,5 +58,14 @@ export async function makeLeadAction(input: z.input<typeof personSchema>): Promi
     schema: personSchema,
     input,
     run: (actor, { postId, workerId }) => data.schedules.makeLead(actor, postId, workerId),
+  });
+}
+
+export async function copyScheduleAction(input: z.input<typeof copyScheduleSchema>): Promise<ActionResult<CopySkip[]>> {
+  return runAction({
+    permission: "workers.manage",
+    schema: copyScheduleSchema,
+    input,
+    run: (actor, { serviceId, targetIds }) => data.schedules.copyTo(actor, serviceId, targetIds),
   });
 }

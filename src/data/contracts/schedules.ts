@@ -28,7 +28,11 @@ export type SchedulePlan = Schedule & {
   kinds: PostKind[];
   classes: { id: Id; name: string }[];
   blocks: { id: Id; name: string }[];
+  /** The campus's other open services, soonest first, which can be given the same schedule. */
+  others: (Omit<ScheduleService, "status"> & { people: number })[];
 };
+/** Someone who could not be put on one of the other schedules, and why. */
+export type CopySkip = { workerName: string; serviceId: Id; reason: "inactive" | "reception" };
 export type PostInput = { kind: PostKind; name: string; classIds: Id[]; blockId: Id | null };
 
 export type ScheduleSummary = ScheduleService & { team: string | null; people: number; /** The signed-in person's own duty. */ mine: string | null };
@@ -59,6 +63,11 @@ export interface ScheduleRepository {
   addPerson(actor: Actor, postId: Id, workerId: Id): Promise<void>;
   removePerson(actor: Actor, postId: Id, workerId: Id): Promise<void>;
   makeLead(actor: Actor, postId: Id, workerId: Id): Promise<void>;
+  /**
+   * Gives other open services the same rows and people, all at once or not at all. What was there is replaced, but only the
+   * rows this person may change. The arrival time is copied only to services that start at the same time.
+   */
+  copyTo(actor: Actor, serviceId: Id, targetIds: Id[]): Promise<CopySkip[]>;
   /** The signed-in person's duties at open services, soonest first. Null when their account is not linked to a worker. */
   mine(actor: Actor): Promise<MyDuty[] | null>;
 }

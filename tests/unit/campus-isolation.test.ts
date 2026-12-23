@@ -246,6 +246,7 @@ beforeEach(async () => {
       addPerson: { refused: (a) => data.schedules.addPerson(a, postId, own("workers")) },
       removePerson: { refused: (a) => data.schedules.removePerson(a, postId, foreignWorker) },
       makeLead: { refused: (a) => data.schedules.makeLead(a, postId, foreignWorker) },
+      copyTo: { refused: (a) => data.schedules.copyTo(a, ownService, [openService]) },
       mine: { nothingForeign: (a) => data.schedules.mine(a) },
     },
     classReports: {
