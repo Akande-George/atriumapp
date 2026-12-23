@@ -164,7 +164,7 @@ describe("changing", () => {
       await as("hod", sql);
       for (const person of ["worker", "kiosk"] as const) await refused(person, sql);
     }
-    const report = `insert into public.class_reports (campus_id, service_id, class_id, saved_by_name) values ('${campus.Ilorin}', '${id(104)}', '${classId}', 'Sample')`;
+    const report = `insert into public.class_reports (campus_id, service_id, class_id) values ('${campus.Ilorin}', '${id(104)}', '${classId}')`;
     await as("worker", report);
     await refused("kiosk", report);
   });
@@ -217,5 +217,97 @@ describe("changing", () => {
       expect(await campusOf("child_attendance", `child_id = '${id(103)}'`)).toBe(campus.Ilorin);
       await tx.rollback();
     });
+  });
+});
+
+describe("rules shared with the app", () => {
+  /** Prepares records with full access, then looks as someone signed in. Everything is undone. */
+  async function after(setup: string, person: Person, sql: string): Promise<Record<string, unknown>[]> {
+    let rows: Record<string, unknown>[] = [];
+    await db.transaction(async (tx) => {
+      await tx.exec(setup);
+      await tx.exec(`set local role authenticated; set local app.uid = '${id(PEOPLE[person].number)}';`);
+      rows = (await tx.query<Record<string, unknown>>(sql)).rows;
+      await tx.rollback();
+    });
+    return rows;
+  }
+  const change = (values: string) => `update public.announcements set ${values} where id = '${id(108)}';`;
+  const list = `select id from public.announcements where id = '${id(108)}'`;
+  const closed = `update public.services set status = 'closed' where id = '${id(104)}';`;
+  /** Puts the sample worker in the first class, in the campus's block. */
+  const withDuty = () => `
+    update public.workers set staff_id = '${id(4)}' where id = '${id(106)}';
+    insert into public.campus_class_blocks (campus_id, class_id, block_id) values ('${campus.Ilorin}', '${classId}', '${id(100)}');
+    insert into public.service_post_classes (campus_id, service_id, post_id, class_id) values ('${campus.Ilorin}', '${id(104)}', '${id(109)}', '${classId}');
+    insert into public.service_duties (campus_id, service_id, post_id, worker_id, position) values ('${campus.Ilorin}', '${id(104)}', '${id(109)}', '${id(106)}', 1);`;
+
+  it("workers see an announcement only on its days, and leaders always do", async () => {
+    for (const values of ["is_draft = true", "archived = true", "publish_on = current_date + 2", "expires_on = current_date - 2", "audience = 'parents'"]) {
+      expect(await after(change(values), "worker", list), values).toEqual([]);
+      expect(await after(change(values), "hod", list), values).toHaveLength(1);
+    }
+    expect(await after(change("expires_on = current_date + 2"), "worker", list)).toHaveLength(1);
+  });
+
+  it("an announcement for a class or block needs a duty there at an open service", async () => {
+    const forClass = change(`audience = 'class', class_id = '${classId}'`);
+    const forBlock = change(`audience = 'block', block_id = '${id(100)}'`);
+    for (const words of [forClass, forBlock]) {
+      expect(await after(words, "worker", list)).toEqual([]);
+      expect(await after(words + withDuty(), "worker", list)).toHaveLength(1);
+      expect(await after(words + withDuty() + closed, "worker", list)).toEqual([]);
+    }
+    const otherClass = change("audience = 'class', class_id = (select id from public.classes where position = 2)");
+    expect(await after(otherClass + withDuty(), "worker", list)).toEqual([]);
+  });
+
+  it("church-wide announcements reach the chosen campuses only", async () => {
+    const wide = change("campus_id = null");
+    const manchester = `${wide} insert into public.announcement_campuses (announcement_id, campus_id) values ('${id(108)}', '${campus.Manchester}');`;
+    for (const person of ["worker", "admin", "otherAdmin"] as const) expect(await after(wide, person, list), person).toHaveLength(1);
+    for (const person of ["worker", "admin"] as const) expect(await after(manchester, person, list), person).toEqual([]);
+    expect(await after(manchester, "otherAdmin", list)).toHaveLength(1);
+    expect(await after(wide, "kiosk", list)).toEqual([]);
+  });
+
+  it("the name on a record always comes from the sign-in", async () => {
+    const at = `'${campus.Ilorin}', '${id(104)}', '${classId}'`;
+    await refused("worker", `insert into public.class_reports (campus_id, service_id, class_id, saved_by_name) values (${at}, 'Someone else')`);
+    await refused("admin", "update public.class_reports set saved_by_name = 'Someone else'");
+    await refused("admin", "update public.service_reports set prepared_by_name = 'Someone else'");
+    await refused("head", "update public.overall_reports set prepared_by_name = 'Someone else'");
+    const consent = (column: string, value: string) =>
+      `insert into public.consents (campus_id, child_id, kind, granted, given_by, recorded_on${column}) values ('${campus.Ilorin}', '${id(103)}', 'photo', true, 'Sample Parent', '2026-12-20'${value})`;
+    await refused("hod", consent(", recorded_by_name", ", 'Someone else'"));
+    expect(await as("hod", `${consent("", "")} returning recorded_by_name as name`)).toEqual([{ name: "Sample 3" }]);
+    const report = `insert into public.class_reports (campus_id, service_id, class_id) values (${at}) returning saved_by_name as name`;
+    expect(await as("worker", report)).toEqual([{ name: "Sample 4" }]);
+    const saved = `insert into public.class_reports (campus_id, service_id, class_id, saved_by_name) values (${at}, 'First writer');`;
+    expect(await after(saved, "worker", "update public.class_reports set lesson = 'x' returning saved_by_name as name")).toEqual([{ name: "Sample 4" }]);
+  });
+
+  it("a closed service and its schedule stay as they were, even for a head admin", async () => {
+    const changes = [
+      `update public.services set name = 'x' where id = '${id(104)}' returning id`,
+      `update public.service_posts set name = 'x' where service_id = '${id(104)}' returning id`,
+      `delete from public.service_duties where service_id = '${id(104)}' returning id`,
+    ];
+    const post = `insert into public.service_posts (campus_id, service_id, kind, position) values ('${campus.Ilorin}', '${id(104)}', 'door', 2) returning id`;
+    for (const person of ["head", "admin"] as const) {
+      for (const sql of changes) {
+        expect(await after(withDuty(), person, sql), sql).toHaveLength(1);
+        expect(await after(withDuty() + closed, person, sql), sql).toEqual([]);
+      }
+      expect(await as(person, post)).toHaveLength(1);
+      await expect(after(closed, person, post)).rejects.toThrow(/row-level security/);
+    }
+  });
+
+  it("a report starts after closing, and the date is fixed once the register has started", async () => {
+    const report = `insert into public.service_reports (campus_id, service_id, version) values ('${campus.Ilorin}', '${id(104)}', 2) returning prepared_by_name as name`;
+    await refused("admin", report);
+    expect(await after(closed, "admin", report)).toEqual([{ name: "Sample 2" }]);
+    await expect(as("admin", `update public.services set date = '2026-12-21' where id = '${id(104)}'`)).rejects.toThrow(/register has been started/);
   });
 });

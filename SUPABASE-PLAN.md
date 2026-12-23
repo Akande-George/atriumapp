@@ -6,6 +6,8 @@ The SQL is run by hand in Supabase's SQL editor. If the Supabase command line is
 
 Stricter than the table below: nobody changes attendance, check-ins, worker attendance, a service's status or a report's numbers directly, only through functions. Workers register children through a function too, because adding a pickup person directly would let them add themselves. PINs have their own table, `family_pins`, that nobody can read. The database writes the audit log for children, families, staff, campuses and classes.
 
+Run the files in `supabase/migrations` in the order of their names. The second one, `match_app_rules`, makes the database keep these app rules too: workers see an announcement only on its days and when it is for them, names on reports and consents come from the sign-in, a closed service and its schedule cannot change, and a service's date is fixed once its register has started.
+
 Supabase changes often, so read its [changelog](https://supabase.com/changelog) again on the day. This plan was checked against its documentation in December 2026.
 
 ## What stays the same
