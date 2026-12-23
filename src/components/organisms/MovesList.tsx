@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { AgeBadge } from "@/components/atoms/AgeBadge";
 import { FormError } from "@/components/molecules/FormError";
+import { Pager } from "@/components/molecules/Pager";
 import { Button } from "@/components/ui/button";
 import { useAction } from "@/hooks/use-action";
+import { usePages } from "@/hooks/use-pages";
 import type { ServerAction } from "@/lib/action-result";
 
 type MovesListProps = {
@@ -17,12 +19,13 @@ type MovesListProps = {
 export function MovesList({ moves, verb, confirm }: MovesListProps) {
   const [chosen, setChosen] = useState<string[]>([]);
   const { run, pending, error } = useAction(confirm, { success: "Changes saved", onSuccess: () => setChosen([]) });
+  const { shown, pager } = usePages(moves);
   const everyone = moves.map((move) => move.childId);
 
   return (
     <div className="grid grid-cols-1 gap-3">
       <ul className="divide-y rounded-xl border">
-        {moves.map((move) => (
+        {shown.map((move) => (
           <li key={move.childId}>
             <label className="flex min-h-14 cursor-pointer items-center gap-3 px-4 py-2">
               <input
@@ -43,6 +46,7 @@ export function MovesList({ moves, verb, confirm }: MovesListProps) {
           </li>
         ))}
       </ul>
+      <Pager {...pager} />
       <FormError message={error} />
       <div className="flex flex-wrap gap-3">
         <Button disabled={chosen.length === 0 || pending} onClick={() => run({ childIds: chosen })}>
@@ -50,7 +54,7 @@ export function MovesList({ moves, verb, confirm }: MovesListProps) {
         </Button>
         {moves.length > 1 ? (
           <Button variant="outline" onClick={() => setChosen(chosen.length === everyone.length ? [] : everyone)}>
-            {chosen.length === everyone.length ? "Clear all" : "Select all"}
+            {chosen.length === everyone.length ? "Clear all" : pager.pageCount > 1 ? `Select all ${everyone.length}` : "Select all"}
           </Button>
         ) : null}
       </div>

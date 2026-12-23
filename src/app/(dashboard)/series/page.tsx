@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { StatusDot } from "@/components/atoms/StatusDot";
 import { EmptyState } from "@/components/molecules/EmptyState";
+import { PagedItems } from "@/components/molecules/PagedItems";
 import { ListPageTemplate } from "@/components/templates/ListPageTemplate";
 import { Button } from "@/components/ui/button";
 import { data } from "@/data";
@@ -30,7 +31,7 @@ export default async function SeriesPage() {
       {series.length === 0 ? (
         <EmptyState title="No series yet" description="Series appear here once they are planned." />
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2">
+        <PagedItems className="grid gap-4 sm:grid-cols-2">
           {series.map((item) => (
             <li key={item.id}>
               <Link
@@ -58,7 +59,7 @@ export default async function SeriesPage() {
               </Link>
             </li>
           ))}
-        </ul>
+        </PagedItems>
       )}
     </ListPageTemplate>
   );

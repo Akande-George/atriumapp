@@ -5,6 +5,7 @@ import { ClassTag } from "@/components/atoms/ClassTag";
 import { StatusDot } from "@/components/atoms/StatusDot";
 import { LessonRow } from "@/components/molecules/LessonRow";
 import { PageSection } from "@/components/molecules/PageSection";
+import { PagedItems } from "@/components/molecules/PagedItems";
 import { SeriesActions } from "@/components/organisms/SeriesActions";
 import { DetailPageTemplate } from "@/components/templates/DetailPageTemplate";
 import { Button } from "@/components/ui/button";
@@ -72,13 +73,13 @@ export default async function SeriesDetailPage({ params }: PageProps<"/series/[i
         {series.lessons.length === 0 ? (
           <p className="text-muted-foreground">No lessons yet.</p>
         ) : (
-          <ol className="divide-y rounded-xl border">
+          <PagedItems as="ol" className="divide-y rounded-xl border">
             {series.lessons.map((lesson) => (
               <li key={lesson.id}>
                 <LessonRow lesson={lesson} />
               </li>
             ))}
-          </ol>
+          </PagedItems>
         )}
       </PageSection>
       {can(actor, "series.manage") ? (

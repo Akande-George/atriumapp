@@ -1,6 +1,10 @@
+"use client";
+
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Pager } from "@/components/molecules/Pager";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { usePages } from "@/hooks/use-pages";
 import { cn } from "@/lib/utils";
 
 export type RecordRow = {
@@ -21,18 +25,21 @@ type RecordTableProps = {
   titleLabel: string;
   columns: { label: string; isNumber?: boolean }[];
   rows: RecordRow[];
+  /** Changes with the search and filters, to go back to the first page. */
+  resetKey?: string;
 };
 
 const actionStyle =
   "inline-flex min-h-11 items-center rounded-lg font-semibold text-brand-ink underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring";
 
 /** Records that each open a page: a table on a wide screen, and large rows to tap on a phone. */
-export function RecordTable({ titleLabel, columns, rows }: RecordTableProps) {
+export function RecordTable({ titleLabel, columns, rows, resetKey }: RecordTableProps) {
+  const { shown, pager } = usePages(rows, resetKey);
   const hasStatus = rows.some((row) => row.status);
   return (
-    <>
+    <div className="grid grid-cols-1 gap-4">
       <ul className="divide-y rounded-xl border lg:hidden">
-        {rows.map((row) => (
+        {shown.map((row) => (
           <li key={row.key}>
             <Link
               href={row.href}
@@ -63,7 +70,7 @@ export function RecordTable({ titleLabel, columns, rows }: RecordTableProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map((row) => (
+            {shown.map((row) => (
               <TableRow key={row.key}>
                 <TableCell className="min-w-40 whitespace-normal">
                   <span className="flex items-center gap-3 font-semibold">
@@ -94,6 +101,7 @@ export function RecordTable({ titleLabel, columns, rows }: RecordTableProps) {
           </TableBody>
         </Table>
       </div>
-    </>
+      <Pager {...pager} />
+    </div>
   );
 }

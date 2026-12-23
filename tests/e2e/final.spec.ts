@@ -109,3 +109,27 @@ test("reports, lessons and children are readable in dark mode", async ({ page })
     await expectAccessible(page);
   }
 });
+
+test("no list shows more than 20 records at a time", async ({ page }) => {
+  await signIn(page, "Ilorin", "Campus admin");
+  await page.setViewportSize({ width: 360, height: 740 });
+  const service = await openService(page);
+  const rows = page.getByRole("main").getByRole("button", { name: /^Mark .* present$/ });
+  await expect(rows.first()).toBeVisible();
+  expect(await rows.count()).toBeLessThanOrEqual(20);
+  await expect(page.getByText("Page 1 of 4")).toBeVisible();
+  const first = await rows.first().getAttribute("aria-label");
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByText("Page 2 of 4")).toBeVisible();
+  expect(await rows.first().getAttribute("aria-label")).not.toBe(first);
+  await expectNoOverflow(page);
+  await expectAccessible(page);
+
+  for (const address of ["/children", "/workers", "/services", "/schedule", "/staff", `${service}/workers`]) {
+    await page.goto(address);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    for (const list of await page.getByRole("main").getByRole("list").all()) {
+      expect(await list.locator(":scope > li").count(), address).toBeLessThanOrEqual(20);
+    }
+  }
+});

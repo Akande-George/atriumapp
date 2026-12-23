@@ -4,6 +4,7 @@ import { MessageCircleIcon } from "lucide-react";
 import { useState } from "react";
 import { ClassTag } from "@/components/atoms/ClassTag";
 import { FormDialog } from "@/components/molecules/FormDialog";
+import { PagedItems } from "@/components/molecules/PagedItems";
 import { TextAreaField } from "@/components/molecules/TextAreaField";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -37,7 +38,7 @@ export function BirthdayList({ items, today, message, emptyText }: BirthdayListP
   if (items.length === 0) return <p className="text-muted-foreground">{emptyText}</p>;
   return (
     <>
-      <ul className="divide-y rounded-xl border px-4">
+      <PagedItems className="divide-y rounded-xl border px-4">
         {items.map((item) => (
           <li key={`${item.id}-${item.date}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
             <Avatar size="lg">
@@ -71,7 +72,7 @@ export function BirthdayList({ items, today, message, emptyText }: BirthdayListP
             ) : null}
           </li>
         ))}
-      </ul>
+      </PagedItems>
       <FormDialog
         open={wishing !== null}
         onClose={() => setWishing(null)}

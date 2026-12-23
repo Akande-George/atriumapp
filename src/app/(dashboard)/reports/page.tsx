@@ -177,7 +177,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         title={VIEW_LABELS[view]}
         description={["children", "workers", "absentees"].includes(view) ? "Counted by day. Coming to any service counts for that day." : undefined}
       >
-        <ReportTable {...tableFor(view, report)} />
+        <ReportTable key={link(view)} {...tableFor(view, report)} />
       </PageSection>
     </ListPageTemplate>
   );

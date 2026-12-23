@@ -4,12 +4,14 @@ import { useState } from "react";
 import { ClassTag } from "@/components/atoms/ClassTag";
 import { StatusDot } from "@/components/atoms/StatusDot";
 import { FormDialog } from "@/components/molecules/FormDialog";
+import { Pager } from "@/components/molecules/Pager";
 import { SearchField } from "@/components/molecules/SearchField";
 import { ManualReleaseForm, type ManualRelease } from "@/components/organisms/ManualReleaseForm";
 import type { ViewWarning } from "@/components/organisms/PickupWarning";
 import { ReleaseForm, type CollectorOption } from "@/components/organisms/ReleaseForm";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { usePages } from "@/hooks/use-pages";
 import type { ServerAction } from "@/lib/action-result";
 import type { ClassGroup } from "@/lib/class-groups";
 import { cn } from "@/lib/utils";
@@ -40,7 +42,10 @@ export function PickupList({ items, countryCode, viewWarning, release, releaseMa
   const [search, setSearch] = useState("");
   const [releasing, setReleasing] = useState<{ child: SignedInChild; manual: boolean } | null>(null);
   const term = search.trim().toLowerCase();
-  const shown = items.filter((item) => item.name.toLowerCase().includes(term));
+  const found = items.filter((item) => item.name.toLowerCase().includes(term));
+  // Families who are here come first in the list, so a new one brings everyone back to the first page.
+  const here = items.filter((item) => item.requestedAt).map((item) => item.checkInId);
+  const { shown, pager } = usePages(found, `${term} ${here.join()}`);
   const close = () => setReleasing(null);
 
   return (
@@ -97,6 +102,7 @@ export function PickupList({ items, countryCode, viewWarning, release, releaseMa
           );
         })}
       </ul>
+      <Pager {...pager} />
       <FormDialog
         open={releasing !== null}
         onClose={close}

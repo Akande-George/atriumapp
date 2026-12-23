@@ -7,9 +7,11 @@ import { FilterSelect } from "@/components/molecules/FilterSelect";
 import { FormDialog } from "@/components/molecules/FormDialog";
 import { FormError } from "@/components/molecules/FormError";
 import { NoticeCard } from "@/components/molecules/NoticeCard";
+import { Pager } from "@/components/molecules/Pager";
 import { ShareText } from "@/components/molecules/ShareText";
 import { Button } from "@/components/ui/button";
 import { useAction } from "@/hooks/use-action";
+import { usePages } from "@/hooks/use-pages";
 import type { ServerAction } from "@/lib/action-result";
 import { formatDate } from "@/lib/dates";
 import { ANNOUNCEMENT_STATUS_LABELS } from "@/lib/labels";
@@ -37,7 +39,8 @@ export function AnnouncementList({ items, archive }: AnnouncementListProps) {
   const [status, setStatus] = useState("");
   const [archiving, setArchiving] = useState<AnnouncementEntry | null>(null);
   const { run, pending, error } = useAction(archive, { success: "Announcement archived", onSuccess: () => setArchiving(null) });
-  const shown = items.filter((item) => !status || item.status === status);
+  const found = items.filter((item) => !status || item.status === status);
+  const { shown, pager } = usePages(found, status);
 
   return (
     <div className="grid grid-cols-1 gap-4">
@@ -88,6 +91,7 @@ export function AnnouncementList({ items, archive }: AnnouncementListProps) {
           }
         />
       ))}
+      <Pager {...pager} />
       <FormDialog
         open={archiving !== null}
         onClose={() => setArchiving(null)}

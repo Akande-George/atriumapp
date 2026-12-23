@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LessonRow } from "@/components/molecules/LessonRow";
+import { PagedItems } from "@/components/molecules/PagedItems";
 import { LessonCalendar } from "@/components/organisms/LessonCalendar";
 import { ListPageTemplate } from "@/components/templates/ListPageTemplate";
 import { Button } from "@/components/ui/button";
@@ -61,13 +62,13 @@ export default async function LessonsPage({ searchParams }: PageProps<"/lessons"
       ) : lessons.length === 0 ? (
         <p className="py-10 text-center text-muted-foreground">No lessons are planned for this month.</p>
       ) : (
-        <ol className="divide-y rounded-xl border">
+        <PagedItems key={from} as="ol" className="divide-y rounded-xl border">
           {lessons.map((lesson) => (
             <li key={lesson.id}>
               <LessonRow lesson={lesson} showSeries />
             </li>
           ))}
-        </ol>
+        </PagedItems>
       )}
     </ListPageTemplate>
   );

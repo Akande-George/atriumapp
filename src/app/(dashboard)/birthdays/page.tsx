@@ -54,7 +54,7 @@ export default async function BirthdaysPage({ searchParams }: PageProps<"/birthd
           ))}
         </ul>
       </nav>
-      <BirthdayList items={birthdays} today={today} message={birthdayMessage(campus.logoText)} emptyText="No birthdays on these dates." />
+      <BirthdayList key={String(show)} items={birthdays} today={today} message={birthdayMessage(campus.logoText)} emptyText="No birthdays on these dates." />
     </ListPageTemplate>
   );
 }

@@ -9,11 +9,13 @@ import { ChildRow } from "@/components/molecules/ChildRow";
 import { FormDialog } from "@/components/molecules/FormDialog";
 import { PageSection } from "@/components/molecules/PageSection";
 import { FilterSelect } from "@/components/molecules/FilterSelect";
+import { Pager } from "@/components/molecules/Pager";
 import { SearchField } from "@/components/molecules/SearchField";
 import { AttendanceCounts } from "@/components/organisms/AttendanceCounts";
 import { CorrectionForm } from "@/components/organisms/CorrectionForm";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { usePages } from "@/hooks/use-pages";
 import { useRegister } from "@/hooks/use-register";
 import type { ServerAction } from "@/lib/action-result";
 import type { CountedChild } from "@/lib/attendance";
@@ -71,12 +73,13 @@ export function AttendanceRegister({ serviceId, isOpen, register: initial, mark,
   const { classes, blocks, others } = register;
 
   const term = search.trim().toLowerCase();
-  const shown = rows.filter(
+  const found = rows.filter(
     (row) =>
       (!term || row.name.toLowerCase().includes(term)) &&
       (!classId || row.classId === classId) &&
       (!show || (show === "unmarked" ? row.status === null : row.status === show)),
   );
+  const { shown, pager } = usePages(found, `${term} ${classId} ${show}`);
   const counted = [...rows, ...others];
   const statuses = Object.entries(ATTENDANCE_LABELS).map(([value, label]) => ({ value, label }));
 
@@ -99,7 +102,7 @@ export function AttendanceRegister({ serviceId, isOpen, register: initial, mark,
         {unsaved > 0 ? (
           <Alert variant="destructive">
             <AlertTitle>{unsaved === 1 ? "1 mark is not saved" : `${unsaved} marks are not saved`}</AlertTitle>
-            <AlertDescription>Keep this page open. Tap &quot;Try again&quot; on each one, or wait for the connection to come back.</AlertDescription>
+            <AlertDescription>Keep this page open. Tap &quot;Try again&quot; on each one, or wait for the connection to come back.{pager.pageCount > 1 ? " They may be on another page of this list." : ""}</AlertDescription>
           </Alert>
         ) : null}
         <div className="flex flex-wrap gap-3">
@@ -181,6 +184,7 @@ export function AttendanceRegister({ serviceId, isOpen, register: initial, mark,
             })}
           </ul>
         )}
+        <Pager {...pager} />
         {others.length > 0 ? (
           <p className="text-sm text-muted-foreground">
             {others.length === 1 ? "1 child has" : `${others.length} children have`} since moved to another class or campus. They are counted but not

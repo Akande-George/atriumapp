@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { FormError } from "@/components/molecules/FormError";
 import { PageSection } from "@/components/molecules/PageSection";
+import { PagedItems } from "@/components/molecules/PagedItems";
 import { Button } from "@/components/ui/button";
 import { useAction } from "@/hooks/use-action";
 import type { ServerAction } from "@/lib/action-result";
@@ -77,7 +78,7 @@ export function ImportChildren({ preview, importRows }: ImportChildrenProps) {
             <h3 className="font-medium text-destructive">
               {problems.length} {problems.length === 1 ? "row" : "rows"} will be left out
             </h3>
-            <ul className="divide-y rounded-xl border">
+            <PagedItems className="divide-y rounded-xl border">
               {problems.map((row) => (
                 <li key={row.line} className="p-4">
                   <p className="font-medium">
@@ -86,7 +87,7 @@ export function ImportChildren({ preview, importRows }: ImportChildrenProps) {
                   <p className="text-sm">{row.problem}</p>
                 </li>
               ))}
-            </ul>
+            </PagedItems>
           </div>
         ) : null}
         {ready.length > 0 ? (
@@ -94,14 +95,14 @@ export function ImportChildren({ preview, importRows }: ImportChildrenProps) {
             <h3 className="font-medium">
               {ready.length} {ready.length === 1 ? "child is" : "children are"} ready
             </h3>
-            <ul className="max-h-96 divide-y overflow-y-auto rounded-xl border" tabIndex={0} aria-label="Children ready to import">
+            <PagedItems className="divide-y rounded-xl border">
               {ready.map((row) => (
                 <li key={row.line} className="px-4 py-3">
                   <p>{row.name}</p>
                   {row.note ? <p className="text-sm text-muted-foreground">{row.note}</p> : null}
                 </li>
               ))}
-            </ul>
+            </PagedItems>
           </div>
         ) : null}
       </PageSection>

@@ -86,6 +86,8 @@
 - **Slow internet:** at 400 kbit/s with a 400 ms delay and nothing saved, the register's names show in 2.8 seconds and the whole page is 415 KB.
 - **Browser tests** need the computer awake. With the lid closed, tests time out for no real reason.
 
+- **20 at a time:** every list of records shows at most 20, with "Previous" and "Next". Use `PagedItems` for a plain list and `usePages` with `Pager` where a component filters its own list. The number is `PAGE_SIZE` in `src/hooks/use-pages.ts`. A new search or filter goes back to page 1, and so does the pickup list when another family arrives. Printed reports, the paper register, PDFs and CSV files still hold everything. "Select all" on the class moves page takes every page, and its label says how many.
+
 ## Assumptions
 
 - The mock store runs in one server process. That is fine for a demo, not for real use.

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactButtons } from "@/components/molecules/ContactButtons";
 import { EmptyState } from "@/components/molecules/EmptyState";
+import { PagedItems } from "@/components/molecules/PagedItems";
 import { DetailPageTemplate } from "@/components/templates/DetailPageTemplate";
 import { data } from "@/data";
 import { requireCampusPage } from "@/features/session";
@@ -28,7 +29,7 @@ export default async function FollowUpPage() {
       {children.length === 0 ? (
         <EmptyState title="Nobody to follow up" description="Children appear here after they miss several service days in a row." />
       ) : (
-        <ul className="divide-y rounded-xl border">
+        <PagedItems className="divide-y rounded-xl border">
           {children.map((child) => (
             <li key={child.childId} className="flex flex-wrap items-center justify-between gap-4 p-4">
               <div className="min-w-0">
@@ -45,7 +46,7 @@ export default async function FollowUpPage() {
               <ContactButtons name={child.guardianName} phone={child.guardianPhone} whatsapp={child.guardianWhatsapp} message={MESSAGE} />
             </li>
           ))}
-        </ul>
+        </PagedItems>
       )}
     </DetailPageTemplate>
   );

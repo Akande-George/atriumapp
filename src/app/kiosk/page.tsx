@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AutoRefresh } from "@/components/molecules/AutoRefresh";
 import { NoticeCard } from "@/components/molecules/NoticeCard";
+import { PagedItems } from "@/components/molecules/PagedItems";
 import { ScanCard } from "@/components/molecules/ScanCard";
 import { KioskHome } from "@/components/organisms/KioskHome";
 import { KioskTemplate } from "@/components/templates/KioskTemplate";
@@ -40,15 +41,17 @@ export default async function KioskPage() {
             <h2 id="kiosk-notices" className="text-lg font-semibold">
               Notices
             </h2>
-            {notices.map((item) => (
-              <NoticeCard
-                key={item.id}
-                title={item.title}
-                message={item.message}
-                pinned={item.pinned}
-                imageUrl={item.imageFileId ? `/notices/${slug}/images/${item.imageFileId}` : undefined}
-              />
-            ))}
+            <PagedItems as="div" className="grid grid-cols-1 gap-3">
+              {notices.map((item) => (
+                <NoticeCard
+                  key={item.id}
+                  title={item.title}
+                  message={item.message}
+                  pinned={item.pinned}
+                  imageUrl={item.imageFileId ? `/notices/${slug}/images/${item.imageFileId}` : undefined}
+                />
+              ))}
+            </PagedItems>
           </section>
         ) : null}
       </KioskHome>

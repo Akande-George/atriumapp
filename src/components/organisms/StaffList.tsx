@@ -5,12 +5,14 @@ import { useState } from "react";
 import { StatusDot, type StatusTone } from "@/components/atoms/StatusDot";
 import { FormDialog } from "@/components/molecules/FormDialog";
 import { FormError } from "@/components/molecules/FormError";
+import { Pager } from "@/components/molecules/Pager";
 import { SearchField } from "@/components/molecules/SearchField";
 import type { SelectOption } from "@/components/molecules/SelectField";
 import { StaffForm } from "@/components/organisms/StaffForm";
 import { Button } from "@/components/ui/button";
 import type { StaffInviteValues } from "@/features/organisation/schemas";
 import { useAction } from "@/hooks/use-action";
+import { usePages } from "@/hooks/use-pages";
 import type { ServerAction } from "@/lib/action-result";
 import { ROLE_LABELS, STAFF_STATUS_LABELS } from "@/lib/labels";
 import type { StaffStatus } from "@/types";
@@ -40,7 +42,8 @@ export function StaffList({ staff, roles, canInvite, invite, update, setStatus }
   const status = useAction(setStatus);
   const member = editing === "new" || !editing ? undefined : editing;
   const term = search.trim().toLowerCase();
-  const shown = staff.filter((item) => `${item.fullName} ${item.email}`.toLowerCase().includes(term));
+  const found = staff.filter((item) => `${item.fullName} ${item.email}`.toLowerCase().includes(term));
+  const { shown, pager } = usePages(found, term);
 
   return (
     <div className="grid grid-cols-1 gap-4">
@@ -89,6 +92,7 @@ export function StaffList({ staff, roles, canInvite, invite, update, setStatus }
           ))}
         </ul>
       )}
+      <Pager {...pager} />
       <FormDialog
         open={editing !== null}
         onClose={() => setEditing(null)}

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { StatusDot } from "@/components/atoms/StatusDot";
 import { PageSection } from "@/components/molecules/PageSection";
+import { PagedItems } from "@/components/molecules/PagedItems";
 import { ReportFilters } from "@/components/organisms/ReportFilters";
 import { StartReport } from "@/components/organisms/StartReport";
 import { DetailPageTemplate } from "@/components/templates/DetailPageTemplate";
@@ -46,7 +47,7 @@ export default async function OverallReportsPage({ searchParams }: PageProps<"/r
         {!asked.success && query.from ? <p role="status">Those dates did not work, so last week is shown.</p> : null}
       </div>
       <PageSection title="Who has submitted" description={`${submitted} of ${submissions.length} campuses`}>
-        <ul className="divide-y rounded-xl border">
+        <PagedItems key={from} className="divide-y rounded-xl border">
           {submissions.map((campus) => (
             <li key={campus.campusId} className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 px-4 py-3">
               <span className="font-medium">{campus.name}</span>
@@ -81,7 +82,7 @@ export default async function OverallReportsPage({ searchParams }: PageProps<"/r
               </ul>
             </li>
           ))}
-        </ul>
+        </PagedItems>
         {existing ? (
           <Button asChild className="w-fit">
             <Link href={`/reports/overall/${existing.id}`}>{existing.status === "draft" ? "Continue the draft" : "Open the report"}</Link>
@@ -94,7 +95,7 @@ export default async function OverallReportsPage({ searchParams }: PageProps<"/r
         {reports.length === 0 ? (
           <p className="text-muted-foreground">None yet.</p>
         ) : (
-          <ul className="divide-y rounded-xl border">
+          <PagedItems className="divide-y rounded-xl border">
             {reports.map((item) => (
               <li key={item.id}>
                 <Link
@@ -112,7 +113,7 @@ export default async function OverallReportsPage({ searchParams }: PageProps<"/r
                 </Link>
               </li>
             ))}
-          </ul>
+          </PagedItems>
         )}
       </PageSection>
     </DetailPageTemplate>

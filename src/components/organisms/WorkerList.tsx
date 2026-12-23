@@ -52,6 +52,7 @@ export function WorkerList({ items }: WorkerListProps) {
         <p className="py-10 text-center text-muted-foreground">No workers match. Change the search or filters.</p>
       ) : (
         <RecordTable
+          resetKey={`${term} ${status}`}
           titleLabel="Name"
           columns={[{ label: "Role" }, { label: "Attendance", isNumber: true }]}
           rows={shown.map((item) => {

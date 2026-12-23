@@ -3,8 +3,10 @@
 import { StatusDot } from "@/components/atoms/StatusDot";
 import { FormError } from "@/components/molecules/FormError";
 import { NoticeCard } from "@/components/molecules/NoticeCard";
+import { Pager } from "@/components/molecules/Pager";
 import { Button } from "@/components/ui/button";
 import { useAction } from "@/hooks/use-action";
+import { usePages } from "@/hooks/use-pages";
 import type { ServerAction } from "@/lib/action-result";
 import { formatDate } from "@/lib/dates";
 
@@ -21,11 +23,12 @@ type StaffNoticesProps = { items: StaffNotice[]; markRead: ServerAction<{ id: st
 
 export function StaffNotices({ items, markRead }: StaffNoticesProps) {
   const { run, pending, error } = useAction(markRead);
+  const { shown, pager } = usePages(items);
   if (items.length === 0) return <p className="text-muted-foreground">No announcements right now.</p>;
   return (
     <div className="grid grid-cols-1 gap-3">
       <FormError message={error} />
-      {items.map((item) => (
+      {shown.map((item) => (
         <NoticeCard
           key={item.id}
           title={item.title}
@@ -47,6 +50,7 @@ export function StaffNotices({ items, markRead }: StaffNoticesProps) {
           }
         />
       ))}
+      <Pager {...pager} />
     </div>
   );
 }

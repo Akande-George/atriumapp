@@ -22,6 +22,7 @@ import { SearchField } from "@/components/molecules/SearchField";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAction } from "@/hooks/use-action";
+import { PAGE_SIZE } from "@/hooks/use-pages";
 import type { ServerAction } from "@/lib/action-result";
 import { downloadText } from "@/lib/browser-files";
 import type { ClassGroup } from "@/lib/class-groups";
@@ -101,7 +102,7 @@ export function ChildList({ items, showCampus, exportCsv }: ChildListProps) {
     columns,
     data: shown,
     getRowId: (item) => item.id,
-    initialState: { sorting: [{ id: "name", desc: false }], pagination: { pageIndex: 0, pageSize: 25 } },
+    initialState: { sorting: [{ id: "name", desc: false }], pagination: { pageIndex: 0, pageSize: PAGE_SIZE } },
   });
   const rows = table.getRowModel().rows.map((row) => row.original);
 

@@ -7,6 +7,7 @@ import { AttendanceToggle } from "@/components/molecules/AttendanceToggle";
 import { FormDialog } from "@/components/molecules/FormDialog";
 import { PageSection } from "@/components/molecules/PageSection";
 import { FilterSelect } from "@/components/molecules/FilterSelect";
+import { Pager } from "@/components/molecules/Pager";
 import { SearchField } from "@/components/molecules/SearchField";
 import { StatCard } from "@/components/molecules/StatCard";
 import { CorrectionForm } from "@/components/organisms/CorrectionForm";
@@ -15,6 +16,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { usePages } from "@/hooks/use-pages";
 import { useRegister } from "@/hooks/use-register";
 import type { ServerAction } from "@/lib/action-result";
 import { countWorkers } from "@/lib/attendance";
@@ -70,11 +72,12 @@ export function WorkerRegister({ serviceId, isOpen, canChange, register: initial
   const { blocks } = register;
 
   const term = search.trim().toLowerCase();
-  const shown = rows.filter(
+  const found = rows.filter(
     (row) =>
       (!term || row.name.toLowerCase().includes(term)) &&
       (!show || (show === "unmarked" ? row.status === null : show === "served" ? served(row.status) : row.status === show)),
   );
+  const { shown, pager } = usePages(found, `${term} ${show}`);
   const total = countWorkers(rows.map((row) => row.status));
   const statuses = Object.entries(WORKER_ATTENDANCE_LABELS).map(([value, label]) => ({ value, label }));
 
@@ -91,7 +94,7 @@ export function WorkerRegister({ serviceId, isOpen, canChange, register: initial
         {unsaved > 0 ? (
           <Alert variant="destructive">
             <AlertTitle>{unsaved === 1 ? "1 mark is not saved" : `${unsaved} marks are not saved`}</AlertTitle>
-            <AlertDescription>Keep this page open. Tap &quot;Try again&quot; on each one, or wait for the connection to come back.</AlertDescription>
+            <AlertDescription>Keep this page open. Tap &quot;Try again&quot; on each one, or wait for the connection to come back.{pager.pageCount > 1 ? " They may be on another page of this list." : ""}</AlertDescription>
           </Alert>
         ) : null}
         <div className="flex flex-wrap gap-3">
@@ -172,6 +175,7 @@ export function WorkerRegister({ serviceId, isOpen, canChange, register: initial
             })}
           </ul>
         )}
+        <Pager {...pager} />
       </PageSection>
 
       {blocks.length > 1 ? (
