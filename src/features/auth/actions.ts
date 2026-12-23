@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
@@ -36,12 +37,15 @@ export async function setPasswordAction(input: z.input<typeof setPasswordSchema>
   return enter(() => data.auth.setPassword(parsed.data.link, parsed.data.password));
 }
 
+/** The hosting company's own proxy writes this. The last entry is the one it added, so a browser cannot choose it. */
+const clientAddress = async () => (await headers()).get("x-forwarded-for")?.split(",").at(-1)?.trim() || null;
+
 /** Gives the same answer whether or not the address has an account. */
 export async function requestPasswordLinkAction(input: z.input<typeof emailSchema>): Promise<ActionResult> {
   const parsed = emailSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: "Enter your email address." };
   try {
-    if (data.auth.canEmailLinks()) await data.auth.requestPasswordLink(parsed.data.email, after);
+    if (data.auth.canEmailLinks()) await data.auth.requestPasswordLink(parsed.data.email, await clientAddress(), after);
     return { ok: true, data: undefined };
   } catch (error) {
     if (error instanceof AppError) return { ok: false, message: error.message };

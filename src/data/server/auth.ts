@@ -15,8 +15,10 @@ const COOKIE = "atrium_session";
 const SESSION_SECONDS = 60 * 60 * 12;
 const LINK_SECONDS = 60 * 60 * 24 * 3;
 const OWN_LINK_SECONDS = 60 * 60;
-/** For one address, and for all addresses together, so nobody can use us to flood inboxes. */
+/** For one address, for one device or network, and for all real emails together, so nobody can use us to flood inboxes. */
 const LINKS_PER_HOUR = 3;
+/** People in one church building can share a network. */
+const LINKS_PER_CLIENT = 20;
 const ALL_LINKS_PER_HOUR = 60;
 const PASSWORD_TRIES = 10;
 const PASSWORD_MINUTES = 15;
@@ -127,21 +129,30 @@ export function createAuth(store: DataStore, logins: Logins, mailer: Mailer): Au
 
     canEmailLinks: () => isConfigured() && mailer.isConfigured(),
 
-    async requestPasswordLink(email, later) {
+    async requestPasswordLink(email, client, later) {
       const address = email.trim().toLowerCase();
-      const isAllowed = await store.write(null, (tx) => {
+      const answer = await store.write(null, (tx) => {
         const own = `password-link:${address}`;
-        const all = "password-link:all";
-        // Counted for unknown addresses too, so the limit gives nothing away.
-        if (triesUsed(tx.rows, own, tx.now) >= LINKS_PER_HOUR || triesUsed(tx.rows, all, tx.now) >= ALL_LINKS_PER_HOUR) return false;
+        const place = client && `password-link-from:${client}`;
+        // Counted for unknown addresses too, so these limits give nothing away.
+        if (place && triesUsed(tx.rows, place, tx.now) >= LINKS_PER_CLIENT) return "limited";
+        if (place) addTry(tx, place, 60);
+        if (triesUsed(tx.rows, own, tx.now) >= LINKS_PER_HOUR) return "limited";
         addTry(tx, own, 60);
+
+        const staff = tx.rows.staff_profiles.find((item) => item.email === address);
+        // Kiosks have no inbox. The account itself is not changed, so a stranger cannot sign someone out this way.
+        if (!staff || staff.status === "inactive" || staff.role === "kiosk") return null;
+        // Only real emails count here, so made-up addresses cannot use it up. Reaching it is not shown, because that would tell which addresses exist.
+        const all = "password-link:all";
+        if (triesUsed(tx.rows, all, tx.now) >= ALL_LINKS_PER_HOUR) return "full";
         addTry(tx, all, 60);
-        return true;
+        return { ...staff };
       });
-      if (!isAllowed) throw new AppError("rate_limited", "Too many links were asked for. Wait an hour, or ask your campus admin.");
-      const staff = await store.read((rows) => rows.staff_profiles.find((item) => item.email === address) ?? null);
-      // Kiosks have no inbox. The account itself is not changed, so a stranger cannot sign someone out this way.
-      if (!staff || staff.status === "inactive" || staff.role === "kiosk") return;
+      if (answer === "limited") throw new AppError("rate_limited", "Too many links were asked for. Wait an hour, or ask your campus admin.");
+      if (answer === "full") console.error("Password links stopped: the limit for everyone was reached.");
+      if (answer === null || answer === "full") return;
+      const staff = answer;
       later(async () => {
         try {
           const token = await signPasswordLink(staff, OWN_LINK_SECONDS);

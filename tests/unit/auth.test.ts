@@ -193,9 +193,9 @@ describe("emailing the link", () => {
 
 describe("a forgotten password", () => {
   /** Asks, and then runs what was left for after the answer. */
-  async function ask(email: string) {
+  async function ask(email: string, client: string | null = null) {
     const tasks: (() => Promise<void>)[] = [];
-    await t.data.auth.requestPasswordLink(email, (task) => void tasks.push(task));
+    await t.data.auth.requestPasswordLink(email, client, (task) => void tasks.push(task));
     for (const task of tasks) await task();
   }
 
@@ -228,16 +228,36 @@ describe("a forgotten password", () => {
     log.mockRestore();
   });
 
-  it("stops after 3 links an hour for one address, known or not, and 60 for everyone", async () => {
+  it("stops after 3 links an hour for one address, known or not", async () => {
     for (const email of [WORKER, "nobody@example.com"]) {
       for (let index = 0; index < 3; index++) await ask(email);
       await expect(ask(email)).rejects.toMatchObject({ code: "rate_limited" });
     }
     expect(t.mail.sent).toHaveLength(3);
-    for (let index = 0; index < 54; index++) await ask(`person-${index}@example.com`);
-    await expect(ask("worker-2.ilorin@example.com")).rejects.toMatchObject({ code: "rate_limited" });
     t.clock.set(new Date("2027-03-10T11:01:00.000Z"));
-    await expect(ask("worker-2.ilorin@example.com")).resolves.toBeUndefined();
+    await expect(ask(WORKER)).resolves.toBeUndefined();
+  });
+
+  it("stops one device after 20, and made-up addresses never stop anyone else", async () => {
+    for (let index = 0; index < 20; index++) await ask(`person-${index}@example.com`, "203.0.113.5");
+    await expect(ask(WORKER, "203.0.113.5")).rejects.toMatchObject({ code: "rate_limited" });
+    for (let index = 0; index < 60; index++) await ask(`other-${index}@example.com`, `198.51.100.${index}`);
+    await ask(WORKER, "203.0.113.6");
+    expect(t.mail.sent).toHaveLength(1);
+    expect(JSON.stringify((await t.rows()).rate_limits)).not.toContain("203.0.113");
+  });
+
+  it("sends at most 60 real emails an hour, without showing that the limit was reached", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    for (let index = 0; index < 20; index++) {
+      await t.data.staff.invite(admin, { fullName: "Someone", email: `new-${index}@example.com`, role: "worker" });
+      for (let time = 0; time < 3; time++) await ask(`new-${index}@example.com`);
+    }
+    expect(t.mail.sent).toHaveLength(60);
+    await expect(ask(WORKER)).resolves.toBeUndefined();
+    expect(t.mail.sent).toHaveLength(60);
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
   });
 
   it("is cancelled by a newer link from an admin", async () => {
