@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { writePasswordEmail } from "@/data/server/email";
 import type { Actor } from "@/types";
 import { TEST_PASSWORD } from "../support/postgres";
 import { createTestData, forbidden, notFound, type TestData } from "./helpers";
@@ -83,7 +84,7 @@ describe("a password link", () => {
 
   it("lets someone invited choose a password once, signs them in, and is logged without the link", async () => {
     const id = await invite();
-    const link = await t.data.staff.passwordLink(admin, id);
+    const { token: link } = await t.data.staff.passwordLink(admin, id);
     t.clock.set(new Date("2027-03-10T10:01:00.000Z"));
     expect(await t.data.auth.setPassword(link, "four unrelated words")).toMatchObject({ staffId: id, role: "worker", campusId: admin.campusId });
     expect(await t.data.auth.getActor()).toMatchObject({ staffId: id });
@@ -95,7 +96,7 @@ describe("a password link", () => {
   });
 
   it("replaces a forgotten password, and the old one stops working", async () => {
-    const link = await t.data.staff.passwordLink(admin, await idOf(WORKER));
+    const { token: link } = await t.data.staff.passwordLink(admin, await idOf(WORKER));
     t.clock.set(new Date("2027-03-10T10:05:00.000Z"));
     await t.data.auth.setPassword(link, "a brand new password");
     await expect(t.data.auth.signIn(WORKER, TEST_PASSWORD)).rejects.toMatchObject(wrong);
@@ -104,7 +105,7 @@ describe("a password link", () => {
 
   it("stops working when the account changes, and never works as a session, nor a session as a link", async () => {
     const id = await idOf(WORKER);
-    const link = await t.data.staff.passwordLink(admin, id);
+    const { token: link } = await t.data.staff.passwordLink(admin, id);
     jar.set("atrium_session", link);
     expect(await t.data.auth.getActor()).toBeNull();
     await t.data.auth.signIn(WORKER, TEST_PASSWORD);
@@ -120,10 +121,10 @@ describe("a password link", () => {
     const id = await idOf(WORKER);
     await t.data.auth.signIn(WORKER, TEST_PASSWORD);
     t.clock.set(new Date("2027-03-10T10:01:00.000Z"));
-    const first = await t.data.staff.passwordLink(admin, id);
+    const { token: first } = await t.data.staff.passwordLink(admin, id);
     expect(await t.data.auth.getActor()).toBeNull();
     t.clock.set(new Date("2027-03-10T10:02:00.000Z"));
-    const second = await t.data.staff.passwordLink(admin, id);
+    const { token: second } = await t.data.staff.passwordLink(admin, id);
     await expect(t.data.auth.setPassword(first, "four unrelated words")).rejects.toMatchObject(oldLink);
     await expect(t.data.auth.setPassword(second, "four unrelated words")).resolves.toMatchObject({ staffId: id });
   });
@@ -138,7 +139,7 @@ describe("a password link", () => {
   it("can never set the password of another account's login", async () => {
     // The head admin's login was given a new address in Supabase, and someone is then invited with that address.
     await t.db.query("update auth.users set email = 'new.person@example.com' where email = 'admin.church@example.com'");
-    const link = await t.data.staff.passwordLink(admin, await invite());
+    const { token: link } = await t.data.staff.passwordLink(admin, await invite());
     await expect(t.data.auth.setPassword(link, "four unrelated words")).rejects.toMatchObject(oldLink);
     await expect(t.data.auth.signIn("new.person@example.com", TEST_PASSWORD)).resolves.toMatchObject({ role: "church_admin" });
   });
@@ -148,5 +149,44 @@ describe("a password link", () => {
     for (const email of [WORKER, "worker-1.lagos@example.com"]) {
       await expect(t.data.staff.invite(admin, { fullName: "Someone", email, role: "worker" })).rejects.toMatchObject({ code: "conflict", message });
     }
+  });
+});
+
+describe("emailing the link", () => {
+  const invite = (role: "worker" | "kiosk" = "worker") => t.data.staff.invite(admin, { fullName: "New <b>Person</b>", email: "new@example.com", role });
+
+  it("goes to that person only, with the link that works", async () => {
+    const { token, email } = await t.data.staff.passwordLink(admin, await invite());
+    expect(email).toBe("sent");
+    expect(t.mail.sent).toEqual([{ to: "new@example.com", name: "New <b>Person</b>", from: admin.name, token }]);
+    t.clock.set(new Date("2027-03-10T10:01:00.000Z"));
+    await expect(t.data.auth.setPassword(t.mail.sent[0].token, "four unrelated words")).resolves.toMatchObject({ role: "worker" });
+  });
+
+  it("still gives a link that works when the email fails, when email is not set up, and for a kiosk", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const id = await invite();
+    t.mail.state = "failing";
+    expect(await t.data.staff.passwordLink(admin, id)).toMatchObject({ email: "failed", token: expect.any(String) });
+    expect(JSON.stringify(log.mock.calls)).not.toContain("example.com");
+    log.mockRestore();
+    t.mail.state = "off";
+    expect(await t.data.staff.passwordLink(admin, id)).toMatchObject({ email: "off" });
+    t.mail.state = "on";
+    expect(await t.data.staff.passwordLink(admin, t.actor("kiosk").staffId)).toMatchObject({ email: "off" });
+    expect(t.mail.sent).toEqual([]);
+  });
+
+  it("sends nothing when the person asking may not do it", async () => {
+    await expect(t.data.staff.passwordLink(t.actor("hod"), admin.staffId)).rejects.toMatchObject(forbidden);
+    await expect(t.data.staff.passwordLink(t.actor("campus_admin", "Lagos"), await idOf(WORKER))).rejects.toMatchObject(notFound);
+    expect(t.mail.sent).toEqual([]);
+  });
+
+  it("is written with our own address, and shows a typed name as plain words", () => {
+    const { html, text } = writePasswordEmail({ name: "New <b>Person</b>", from: "Someone", token: "abc.def" }, "https://atrium.example.com");
+    expect(text).toContain("https://atrium.example.com/welcome#abc.def");
+    expect(html).toContain('href="https://atrium.example.com/welcome#abc.def"');
+    expect(html).not.toContain("<b>");
   });
 });

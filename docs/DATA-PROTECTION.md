@@ -67,7 +67,7 @@ Start with the regulator's guide on [children's information](https://ico.org.uk/
 - [ ] Both advisers have answered the questions above
 - [ ] The parents' notice is written and approved
 - [ ] The retention table is filled in, and someone is named to carry it out
-- [ ] Agreements with Supabase, the hosting company and the email service are in place
+- [ ] Agreements with Supabase, the hosting company and the email service (Resend, which gets staff names and email addresses, never children's details) are in place
 - [ ] Everyone with an account has been told the rules on phones, printing and exports
 - [ ] A plan for breaches names who does what
 - [ ] Phase 11 is finished and checked. What is left is at the top of `SUPABASE-PLAN.md`

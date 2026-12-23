@@ -11,6 +11,7 @@ import { assertCan, assertSameCampus, campusOf, outranks } from "@/lib/permissio
 import { STARTING_LAYOUTS } from "@/lib/starting-layouts";
 import type { Actor, Block, Id, StaffProfile } from "@/types";
 import { audit } from "./audit";
+import type { Mailer } from "./email";
 import type { DataStore, Transaction } from "./store";
 import type { Rows } from "./tables";
 
@@ -249,6 +250,7 @@ export function createClassRepository(store: DataStore): ClassRepository {
 export function createStaffRepository(
   store: DataStore,
   signLink: (staff: Pick<StaffProfile, "id" | "updatedAt">) => Promise<string>,
+  mailer: Mailer,
 ): StaffRepository {
   const taken = () => new AppError("conflict", "That email address cannot be invited. Check it and try again.");
 
@@ -317,7 +319,16 @@ export function createStaffRepository(
         // Links and sessions carry the time of the last change, so this ends all earlier ones.
         return tx.update("staff_profiles", staffId, {});
       });
-      return signLink(staff);
+      const token = await signLink(staff);
+      if (staff.role === "kiosk" || !mailer.isConfigured()) return { token, email: "off" };
+      try {
+        await mailer.sendPasswordLink({ to: staff.email, name: staff.fullName, from: actor.name, token });
+        return { token, email: "sent" };
+      } catch (error) {
+        // The link still works, so it can be sent by hand. Our own message holds a number only, and no address.
+        console.error("Password email failed:", error instanceof Error ? error.message : "unknown error");
+        return { token, email: "failed" };
+      }
     },
 
     async updateRole(actor, staffId, role) {

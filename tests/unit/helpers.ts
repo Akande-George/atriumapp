@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import type { FileStorage } from "@/data/contracts";
 import { createData } from "@/data/server";
+import type { Mailer, PasswordEmail } from "@/data/server/email";
 import { resolveActor } from "@/data/server/identity";
 import { DataStore } from "@/data/server/store";
 import { TABLE_NAMES, type Rows } from "@/data/server/tables";
@@ -68,7 +69,15 @@ export async function createTestData() {
     return { id, classIds: initial.campus_class_blocks.filter((item) => item.blockId === id).map((item) => item.classId) };
   };
 
-  const data = createData(store, storage, loginsFor(db));
+  const mail = { state: "on" as "on" | "off" | "failing", sent: [] as PasswordEmail[] };
+  const mailer: Mailer = {
+    isConfigured: () => mail.state !== "off",
+    async sendPasswordLink(email) {
+      if (mail.state === "failing") throw new Error("Resend refused the email (500).");
+      mail.sent.push(email);
+    },
+  };
+  const data = createData(store, storage, loginsFor(db), mailer);
 
   /** Puts people in the row of a class, or in the first row of another kind, and returns their worker ids. */
   const schedule = async (admin: Actor, serviceId: Id, place: { classId: Id } | { kind: PostKind }, workerIds: Id[]): Promise<Id> => {
@@ -79,7 +88,7 @@ export async function createTestData() {
     return post.postId;
   };
 
-  return { db, data, store, storage, rows, campus, actor, classId, block, schedule, clock: { set: (time: Date) => void (now = time) } };
+  return { db, data, store, storage, mail, rows, campus, actor, classId, block, schedule, clock: { set: (time: Date) => void (now = time) } };
 }
 
 /** Everyone who runs a campus. They may do the same things, except to accounts at or above their own level. */

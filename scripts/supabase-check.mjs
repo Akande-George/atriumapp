@@ -52,4 +52,14 @@ if (login.status === 200) {
     }
   }
 }
+const { RESEND_API_KEY, EMAIL_FROM, APP_URL } = process.env;
+if (!RESEND_API_KEY && !EMAIL_FROM) {
+  console.log("NOTE  Email is not set up, so you send password links yourself.");
+} else {
+  say(RESEND_API_KEY && EMAIL_FROM && APP_URL, "The three email settings are filled in.", "Email needs RESEND_API_KEY, EMAIL_FROM and APP_URL.");
+  // Sends nothing. A key that may only send is refused here by name, which shows that it is real.
+  const answer = await fetch("https://api.resend.com/domains", { headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "User-Agent": "atrium" } }).catch(() => null);
+  const problem = answer && !answer.ok ? await answer.json().catch(() => ({})) : {};
+  say(answer?.ok || problem.name === "restricted_api_key", "The Resend key works.", "Resend refused the key, or there is no internet.");
+}
 process.exit(failed ? 1 : 0);

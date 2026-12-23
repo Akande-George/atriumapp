@@ -136,7 +136,7 @@ test("a head admin sets up a new campus with two blocks", async ({ page }) => {
   await expect(page.getByText("This campus is not set up yet")).toHaveCount(0);
 });
 
-test("a campus admin invites a worker, and the change is still there after a reload", async ({ page }) => {
+test("a campus admin invites a worker, and the change is still there after a reload", async ({ page, request }, info) => {
   await signIn(page, "Lagos (Maryland)", "Campus admin");
   await page.goto("/staff");
   await page.getByRole("button", { name: "Invite staff" }).click();
@@ -149,13 +149,17 @@ test("a campus admin invites a worker, and the change is still there after a rel
   await dialog.getByLabel("Email").fill("testina@example.com");
   await dialog.getByLabel("Role").selectOption("worker");
   await dialog.getByRole("button", { name: "Invite" }).click();
-  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("Emailed to testina@example.com.")).toBeVisible();
+  await expectAccessible(page);
 
   await page.reload();
   const row = page.getByRole("listitem").filter({ hasText: "Testina Sample" });
   await expect(row).toContainText("Invited");
   await row.getByRole("button", { name: "Password link for Testina Sample" }).click();
   const link = await page.getByRole("dialog").getByText(/\/welcome#/).innerText();
+  const emails = await (await request.get(`http://localhost:${3200 + info.parallelIndex}/emails`)).json();
+  expect(emails).toHaveLength(2);
+  expect(emails[1]).toMatchObject({ to: ["testina@example.com"], from: "Atrium <atrium@example.com>", text: expect.stringContaining(link) });
   await expectAccessible(page);
 
   // Testina opens it on their own phone.

@@ -45,11 +45,18 @@ export type StaffMember = Pick<StaffProfile, "id" | "campusId" | "fullName" | "e
 };
 export type StaffInvite = Pick<StaffProfile, "fullName" | "email" | "role">;
 
+export type PasswordLink = {
+  /** The secret part of the link. Works once, for 3 days. */
+  token: string;
+  /** "off" when email is not set up, and for kiosks, which have no inbox. */
+  email: "sent" | "failed" | "off";
+};
+
 export interface StaffRepository {
   list(actor: Actor): Promise<StaffMember[]>;
   invite(actor: Actor, input: StaffInvite): Promise<Id>;
-  /** The secret part of a link with which this person chooses a password. Works once, for 3 days. */
-  passwordLink(actor: Actor, staffId: Id): Promise<string>;
+  /** Makes a link with which this person chooses a password, and emails it to them when email is set up. */
+  passwordLink(actor: Actor, staffId: Id): Promise<PasswordLink>;
   updateRole(actor: Actor, staffId: Id, role: Role): Promise<void>;
   setStatus(actor: Actor, staffId: Id, status: Exclude<StaffStatus, "invited">): Promise<void>;
 }

@@ -47,7 +47,7 @@
 - **A child who moved campus** is still counted in the old campus's registers and reports. The database gives the old campus only an id, a class and a gender for them.
 - **Audit log:** the server loads only the last 7 days, because it only checks who opened a pickup warning. All of it stays in the database.
 - **Sign-in:** Supabase checks the password, then the app keeps its own cookie. `SESSION_SECRET` is optional: without it, the cookie key comes from the Supabase secret key.
-- **Password links instead of email:** an admin sends the link themselves. The secret is after `#`, which browsers never send, so it stays out of logs. A new link cancels earlier ones and signs that person out. A link can never change the password of a login that belongs to another account.
+- **Password links:** Resend emails them (`src/data/server/email.ts`, added on request), using plain `fetch`. The admin always sees the link too, in case the email fails or is not set up. Kiosks are not emailed. The address in the email comes from `APP_URL`, never from the request. Only the person's name and email and the sender's name go to Resend. The secret is after `#`, which browsers never send, so it stays out of logs. A new link cancels earlier ones and signs that person out. A link can never change the password of a login that belongs to another account.
 - **Tests** run on a real Postgres in memory (PGlite) with the real SQL files. `tests/support/seed.ts` holds the made-up people. Browser tests talk to `tests/support/fake-supabase.ts`, which imitates only Supabase's web addresses, so they can never reach the real project.
 - **Choosing a campus** always goes to the home page, because the open page may show a record from the other campus.
 - **Uploaded files:** an extra table, `stored_files`, lets `/files/[id]` check permission on every request. The bytes sit behind the `FileStorage` interface, in one private Supabase bucket. Photos are made smaller in the browser first, which also removes hidden details such as location.
@@ -106,7 +106,7 @@
 - Weeks run Monday to Sunday in the campus timezone.
 - The class list editor changes names and ages. It cannot add or remove classes, because all history points to these 10.
 - Head admin accounts cannot be made in the app.
-- An invitation sends no email. The admin copies the password link or sends it on WhatsApp.
+- "Password link" for someone who forgot their password sends the same email as an invitation.
 - A head admin's own password is changed in Supabase, because nobody in the app is above them.
 - Removed blocks are archived, so past records can still name them.
 - The "do not release to" note is kept with each child's care notes.

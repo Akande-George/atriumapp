@@ -14,9 +14,19 @@ import { Button } from "@/components/ui/button";
 import type { StaffInviteValues } from "@/features/organisation/schemas";
 import { useAction } from "@/hooks/use-action";
 import { usePages } from "@/hooks/use-pages";
-import type { ServerAction } from "@/lib/action-result";
+import type { ActionResult, ServerAction } from "@/lib/action-result";
 import { ROLE_LABELS, STAFF_STATUS_LABELS } from "@/lib/labels";
 import type { StaffStatus } from "@/types";
+
+/** What the server gives back. The token is the secret part of the link. */
+type PasswordLink = { token: string; email: "sent" | "failed" | "off" };
+type Invitation = { name: string; link: string; note: string };
+
+const NOTES: Record<PasswordLink["email"], (address: string) => string> = {
+  sent: (address) => `Emailed to ${address}. If it does not arrive, look in the spam folder or send them this link yourself.`,
+  failed: () => "The email could not be sent. Send them this link yourself.",
+  off: () => "Send this link to them yourself. No email was sent.",
+};
 
 const TONES: Record<StaffStatus, StatusTone> = { invited: "info", active: "success", inactive: "neutral" };
 
@@ -31,24 +41,31 @@ type StaffListProps = {
   roles: SelectOption[];
   /** False when a head admin is looking at all campuses together. */
   canInvite: boolean;
-  invite: ServerAction<StaffInviteValues>;
+  invite: ServerAction<StaffInviteValues, PasswordLink>;
   update: ServerAction<Pick<StaffInviteValues, "role"> & { staffId: string }>;
   setStatus: ServerAction<{ staffId: string; status: "active" | "inactive" }>;
-  /** Gives the secret part of the link. */
-  passwordLink: ServerAction<{ staffId: string }, string>;
+  passwordLink: ServerAction<{ staffId: string }, PasswordLink>;
 };
 
 export function StaffList({ staff, roles, canInvite, invite, update, setStatus, passwordLink }: StaffListProps) {
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<StaffListItem | "new" | null>(null);
-  const [invitation, setInvitation] = useState<{ name: string; link: string } | null>(null);
+  const [invitation, setInvitation] = useState<Invitation | null>(null);
   const status = useAction(setStatus);
-  const link = useAction(async ({ id, fullName }: StaffListItem) => {
-    const result = await passwordLink({ staffId: id });
+  const showLink = (name: string, address: string, { token, email }: PasswordLink) =>
     // The secret sits after "#", which browsers never send to a server, so it stays out of logs.
-    if (result.ok) setInvitation({ name: fullName, link: `${window.location.origin}/welcome#${result.data}` });
+    setInvitation({ name, link: `${window.location.origin}/welcome#${token}`, note: NOTES[email](address) });
+  const link = useAction(async ({ id, fullName, email }: StaffListItem) => {
+    const result = await passwordLink({ staffId: id });
+    if (result.ok) showLink(fullName, email, result.data);
     return result;
   });
+  async function add(person: StaffInviteValues): Promise<ActionResult> {
+    const result = await invite(person);
+    if (!result.ok) return result;
+    showLink(person.fullName, person.email, result.data);
+    return { ok: true, data: undefined };
+  }
   const member = editing === "new" || !editing ? undefined : editing;
   const term = search.trim().toLowerCase();
   const found = staff.filter((item) => `${item.fullName} ${item.email}`.toLowerCase().includes(term));
@@ -112,18 +129,14 @@ export function StaffList({ staff, roles, canInvite, invite, update, setStatus, 
         onClose={() => setEditing(null)}
         title={member ? `Change access for ${member.fullName}` : "Invite staff"}
         description={
-          member ? "Changes apply straight away." : "Atrium does not send email. After adding someone, choose Password link beside their name and send it to them."
+          member ? "Changes apply straight away." : "They get a link to choose their own password."
         }
       >
           <StaffForm
             key={member?.id ?? "new"}
             member={member}
             roles={roles}
-            save={({ role, ...person }) =>
-              member
-                ? update({ staffId: member.id, role })
-                : invite({ ...person, role })
-            }
+            save={(person) => (member ? update({ staffId: member.id, role: person.role }) : add(person))}
             onSaved={() => setEditing(null)}
           />
       </FormDialog>
@@ -131,8 +144,9 @@ export function StaffList({ staff, roles, canInvite, invite, update, setStatus, 
         open={invitation !== null}
         onClose={() => setInvitation(null)}
         title={`Password link for ${invitation?.name ?? ""}`}
-        description="Send this to them only. They choose a password and are signed in. It works once, for 3 days. Earlier links no longer work, and they are signed out until they use this one or their password."
+        description="They choose a password and are signed in. It works once, for 3 days. Earlier links no longer work, and they are signed out until they use this one or their password."
       >
+        <p className="font-medium break-words">{invitation?.note}</p>
         <p className="rounded-lg border p-4 text-sm break-all">{invitation?.link}</p>
         <div className="flex flex-wrap gap-3">
           <ShareText text={`Choose your password for Atrium: ${invitation?.link ?? ""}`} label="the password link" />

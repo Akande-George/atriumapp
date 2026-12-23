@@ -6,6 +6,7 @@ import { createAuth, signPasswordLink } from "./auth";
 import { createBirthdayRepository } from "./birthdays";
 import { createChildRepository } from "./children";
 import { createClassReportRepository } from "./class-reports";
+import { resendMailer, type Mailer } from "./email";
 import { createFamilyRepository } from "./families";
 import { createFileRepository } from "./files";
 import { createKioskRepository, createSignInRepository } from "./kiosk";
@@ -38,13 +39,14 @@ export function createData(
   store: DataStore = sharedStore(),
   storage: FileStorage = supabaseStorage,
   logins: Logins = supabaseLogins,
+  mailer: Mailer = resendMailer,
 ): DataLayer {
   const repositories: DataLayer = {
     auth: createAuth(store, logins),
     campuses: createCampusRepository(store),
     setup: createSetupRepository(store),
     classes: createClassRepository(store),
-    staff: createStaffRepository(store, signPasswordLink),
+    staff: createStaffRepository(store, signPasswordLink, mailer),
     children: createChildRepository(store, storage),
     families: createFamilyRepository(store, storage.remove),
     files: createFileRepository(store, storage),

@@ -25,9 +25,19 @@ Put these in a file named `.env.local` in this folder. They are under "Project S
 | `SUPABASE_PUBLISHABLE_KEY` | Starts with `sb_publishable_` |
 | `SUPABASE_SECRET_KEY` | Starts with `sb_secret_`. Anyone with this key can read everything |
 
+To send invitations by email, also add these three. Without them everything works, but you send each link yourself.
+
+| Name | What it is |
+| --- | --- |
+| `RESEND_API_KEY` | Starts with `re_`. Make one in Resend with "Sending access" only |
+| `EMAIL_FROM` | The sender, for example `Atrium <atrium@your-domain.org>`. The domain must be verified in Resend |
+| `APP_URL` | Where the app is, for example `https://atrium.your-domain.org`. Links in emails open here |
+
+In Resend, open "Domains", add a domain the church owns and add the records it shows to that domain's DNS settings. Until it is verified, Resend sends only to your own address. Leave click tracking off, because it would pass the secret links through another address.
+
 Then run `npm run supabase:check`. Every line should say "OK".
 
-Where the app is hosted, add the same three names to the hosting account's settings, then deploy again.
+Where the app is hosted, add the same names to the hosting account's settings, then deploy again.
 
 ## 3. Run the app
 
@@ -40,9 +50,9 @@ Where the app is hosted, add the same three names to the hosting account's setti
 
 1. Choose a campus in the menu, open "Blocks" and finish setup.
 2. Open "Staff" and choose "Invite staff". Fill in the name, email and role.
-3. Choose "Password link" beside their name and send it to them. Atrium sends no email itself. The link works once, for 3 days.
+3. They are emailed a link to choose a password. The same link is shown to you, to copy or send on WhatsApp. It works once, for 3 days. For a new one, choose "Password link" beside their name.
 4. They open it, choose a password and are signed in.
-5. For a kiosk, invite an account with the role "Kiosk" and open its link on the tablet.
+5. For a kiosk, invite an account with the role "Kiosk" and open its link on the tablet. Kiosks are not emailed.
 
 Someone who forgets their password asks for a new link. A head admin's password is changed in Supabase, under "Authentication", then "Users".
 

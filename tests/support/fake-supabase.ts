@@ -5,11 +5,12 @@ import { callAsServer, createPostgres, fill, loginsFor, restore } from "./postgr
 import { buildSeed } from "./seed";
 
 /**
- * Stands in for Supabase in the browser tests: one for each app server, on the ports after the first.
+ * Stands in for Supabase, and for Resend, in the browser tests: one for each app server, on the ports after the first.
  * The database is a real Postgres with our own SQL files. Only the web addresses in front of it are imitated.
  */
 const PUBLISHABLE = "test-publishable-key";
 const SECRET = "test-secret-key";
+const RESEND = "test-resend-key";
 const [firstPort, count] = process.argv.slice(2).map(Number);
 
 async function bodyOf(request: IncomingMessage): Promise<Buffer> {
@@ -21,6 +22,7 @@ async function bodyOf(request: IncomingMessage): Promise<Buffer> {
 function serve(db: PGlite, port: number) {
   const files = new Map<string, Buffer>();
   const logins = loginsFor(db);
+  let emails: unknown[] = [];
 
   async function answer(request: IncomingMessage): Promise<{ status: number; body?: unknown }> {
     const { pathname } = new URL(request.url!, "http://localhost");
@@ -28,8 +30,16 @@ function serve(db: PGlite, port: number) {
     if (route === "GET /ready") return { status: 200, body: {} };
     if (route === "POST /reset") {
       files.clear();
+      emails = [];
       await restore(db);
       return { status: 200, body: {} };
+    }
+
+    if (route === "GET /emails") return { status: 200, body: emails };
+    if (route === "POST /emails") {
+      if (request.headers.authorization !== `Bearer ${RESEND}`) return { status: 401, body: {} };
+      emails.push(JSON.parse((await bodyOf(request)).toString()));
+      return { status: 200, body: { id: "test" } };
     }
 
     const isSignIn = pathname === "/auth/v1/token" || pathname === "/auth/v1/logout";

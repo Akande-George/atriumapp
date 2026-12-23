@@ -27,11 +27,15 @@ export default defineConfig({
       command: `npm run start -- -p ${FIRST_PORT + index}`,
       url: `http://localhost:${FIRST_PORT + index}/login`,
       reuseExistingServer: false,
-      // These come before .env.local, so the tests can never reach the real project.
+      // These come before .env.local, so the tests can never reach the real project or send real email.
       env: {
         SUPABASE_URL: `http://localhost:${FIRST_SUPABASE_PORT + index}`,
         SUPABASE_PUBLISHABLE_KEY: "test-publishable-key",
         SUPABASE_SECRET_KEY: "test-secret-key",
+        RESEND_URL: `http://localhost:${FIRST_SUPABASE_PORT + index}`,
+        RESEND_API_KEY: "test-resend-key",
+        EMAIL_FROM: "Atrium <atrium@example.com>",
+        APP_URL: `http://localhost:${FIRST_PORT + index}`,
       },
     })),
   ],

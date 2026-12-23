@@ -2,6 +2,7 @@
 
 import type { z } from "zod";
 import { data } from "@/data";
+import type { PasswordLink } from "@/data/contracts";
 import { runAction } from "@/features/action";
 import type { ActionResult } from "@/lib/action-result";
 import {
@@ -121,12 +122,12 @@ export async function updateClassesAction(input: z.input<typeof classListSchema>
   });
 }
 
-export async function inviteStaffAction(input: z.input<typeof staffInviteSchema>): Promise<ActionResult> {
+export async function inviteStaffAction(input: z.input<typeof staffInviteSchema>): Promise<ActionResult<PasswordLink>> {
   return runAction({
     permission: "staff.manage",
     schema: staffInviteSchema,
     input,
-    run: async (actor, values) => void (await data.staff.invite(actor, values)),
+    run: async (actor, values) => data.staff.passwordLink(actor, await data.staff.invite(actor, values)),
   });
 }
 
@@ -148,7 +149,7 @@ export async function setStaffStatusAction(input: z.input<typeof staffStatusSche
   });
 }
 
-export async function passwordLinkAction(input: z.input<typeof staffIdSchema>): Promise<ActionResult<string>> {
+export async function passwordLinkAction(input: z.input<typeof staffIdSchema>): Promise<ActionResult<PasswordLink>> {
   return runAction({
     permission: "staff.manage",
     schema: staffIdSchema,

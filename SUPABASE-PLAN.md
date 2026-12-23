@@ -24,7 +24,7 @@ Supabase changes often, so read its [changelog](https://supabase.com/changelog) 
 1. **A Supabase account and two projects:** one for testing, one for real use. The real one should be on a paid plan, because the free plan has no automatic daily backups. Check the price first.
 2. **A region.** One project holds all campuses, so Manchester's and Nigeria's records sit in one place. London (`eu-west-2`) is a sensible first choice. Get advice first, using `docs/DATA-PROTECTION.md`.
 3. **A hosting account** for the Next.js app, and the web address you want.
-4. **An email sending service** (SMTP), only if you want Atrium to email invitations. For now an admin sends each person a link.
+4. **A Resend account** with a verified domain, for emailing password links. Without it an admin sends each link by hand.
 5. **The first head admin's** name and email address.
 6. **Real campus details:** addresses, blocks and which class sits in which block.
 7. **Answers to the questions** in `docs/DATA-PROTECTION.md`. Do this before any real child is entered.

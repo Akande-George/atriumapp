@@ -20,7 +20,7 @@ type StaffFormProps = {
 
 export function StaffForm({ member, roles, save, onSaved }: StaffFormProps) {
   const { run, pending, error } = useAction(save, {
-    success: member ? "Access changed" : "Added. Now send them a password link",
+    success: member ? "Access changed" : "Added",
     onSuccess: onSaved,
   });
   const {
