@@ -7,8 +7,8 @@
 
 do $$
 declare
-  head_email text := lower('CHANGE-email@example.com'); -- CHANGE
-  head_name text := 'CHANGE Full Name'; -- CHANGE
+  head_email text := lower('george.akande.goa@gmail.com'); -- CHANGE
+  head_name text := 'George Akande'; -- CHANGE
   login uuid;
 begin
   select id into login from auth.users where lower(email) = head_email;
