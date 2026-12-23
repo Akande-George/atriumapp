@@ -1,0 +1,55 @@
+"use client";
+
+import { CheckIcon, RotateCcwIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+
+export type SaveState = "idle" | "saving" | "saved" | "failed";
+
+type AttendanceToggleProps = {
+  childName: string;
+  present: boolean;
+  saveState: SaveState;
+  disabled?: boolean;
+  onMarkPresent: () => void;
+  onUndo: () => void;
+  onRetry: () => void;
+};
+
+export function AttendanceToggle({
+  childName,
+  present,
+  saveState,
+  disabled,
+  onMarkPresent,
+  onUndo,
+  onRetry,
+}: AttendanceToggleProps) {
+  return (
+    <div className="flex shrink-0 items-center gap-2">
+      <span role="status" className="text-xs text-muted-foreground">
+        {saveState === "saving" ? "Saving" : saveState === "saved" ? "Saved" : null}
+      </span>
+      {saveState === "failed" ? (
+        <Button variant="destructive" onClick={onRetry} aria-label={`Not saved. Try again for ${childName}`}>
+          <RotateCcwIcon aria-hidden />
+          Try again
+        </Button>
+      ) : present ? (
+        <Button
+          variant="secondary"
+          disabled={disabled}
+          onClick={onUndo}
+          aria-label={`${childName} is present. Undo`}
+        >
+          {saveState === "saving" ? <Spinner aria-hidden /> : <CheckIcon aria-hidden className="text-success" />}
+          Undo
+        </Button>
+      ) : (
+        <Button disabled={disabled} onClick={onMarkPresent} aria-label={`Mark ${childName} present`}>
+          Present
+        </Button>
+      )}
+    </div>
+  );
+}
