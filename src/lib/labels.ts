@@ -1,4 +1,4 @@
-import type { ChildAttendanceStatus, ChildStatus, Gender, Role, StaffStatus, WorkerAttendanceStatus } from "@/types";
+import type { AnnouncementStatus, ChildAttendanceStatus, ChildStatus, Gender, Role, StaffStatus, WorkerAttendanceStatus } from "@/types";
 
 export const ROLE_LABELS: Record<Role, string> = {
   church_admin: "Church admin",
@@ -30,3 +30,13 @@ export const WORKER_ATTENDANCE_LABELS: Record<WorkerAttendanceStatus, string> = 
 
 /** Always shown beside the words above, so colour is never the only sign. */
 export const ATTENDANCE_TONES = { present: "success", late: "warning", absent: "danger", excused: "info" } as const;
+
+export const ANNOUNCEMENT_STATUS_LABELS: Record<AnnouncementStatus, string> = {
+  draft: "Draft",
+  scheduled: "Scheduled",
+  published: "Published",
+  expired: "Expired",
+};
+
+/** Holds no name, because the words travel in a WhatsApp link. The sender can add one. */
+export const birthdayMessage = (logoText: string): string => `Happy birthday from all of us at ${logoText} children's church!`;

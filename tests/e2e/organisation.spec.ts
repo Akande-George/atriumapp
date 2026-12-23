@@ -30,17 +30,17 @@ for (const width of [360, 768, 1280]) {
 }
 
 const MENUS: Record<string, string[]> = {
-  Coordinator: ["Home", "Services", "Sign-in", "Children", "Workers"],
-  Teacher: ["Home", "Services", "Children", "My attendance"],
-  Desk: ["Home", "Sign-in", "Children"],
+  Coordinator: ["Home", "Services", "Sign-in", "Children", "Workers", "Birthdays", "Announcements"],
+  Teacher: ["Home", "Services", "Children", "My attendance", "Birthdays"],
+  Desk: ["Home", "Sign-in", "Children", "Birthdays"],
 };
 
 test("each role lands in the right place and sees only its own menu", async ({ page }) => {
   await signIn(page, "Ilorin", "Campus admin");
   const menu = page.getByRole("navigation", { name: "Main" });
-  await expect(menu.getByRole("link")).toHaveText(["Home", "Services", "Sign-in", "Children", "Workers", "Staff", "Blocks", "Settings"]);
+  await expect(menu.getByRole("link")).toHaveText(["Home", "Services", "Sign-in", "Children", "Workers", "Birthdays", "Announcements", "Staff", "Blocks", "Settings"]);
   await expect(page.getByText("Demo data").filter({ visible: true })).toBeVisible();
-  await expect(page.getByLabel("Campus")).toHaveCount(0);
+  await expect(page.getByLabel("Campus", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login$/);
 
@@ -99,7 +99,8 @@ test("a church admin sets up a new campus with two blocks", async ({ page }) => 
   await page.getByRole("button", { name: "Finish setup" }).click();
   await expect(page.getByRole("button", { name: "Finish setup" })).toHaveCount(0);
   await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { name: "This campus is ready" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Announcements", exact: true })).toBeVisible();
+  await expect(page.getByText("This campus is not set up yet")).toHaveCount(0);
 });
 
 test("a campus admin invites a teacher, and the change is still there after a reload", async ({ page }) => {

@@ -1,0 +1,16 @@
+import "server-only";
+
+/** Sends an uploaded file with headers that stop it running as a page. A name makes the browser download it. */
+export function fileResponse({ bytes, contentType, name }: { bytes: Uint8Array; contentType: string; name?: string | null }): Response {
+  return new Response(new Uint8Array(bytes), {
+    headers: {
+      "Content-Type": contentType,
+      "Content-Length": String(bytes.length),
+      // Kept briefly to save data on slow connections, and never by shared caches.
+      "Cache-Control": "private, max-age=300",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "X-Content-Type-Options": "nosniff",
+      ...(name ? { "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}` } : {}),
+    },
+  });
+}

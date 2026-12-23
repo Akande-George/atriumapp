@@ -3,7 +3,7 @@ import { addDays, birthdayInYear, mondayOf, todayIn } from "@/lib/dates";
 import type { ClassGroup } from "@/lib/class-groups";
 import { hashPin } from "@/lib/pin";
 import { STARTING_LAYOUTS, type StartingLayout } from "@/lib/starting-layouts";
-import type { Block, Campus, Child, Id, IsoDate, Role, SchoolClass, StaffProfile } from "@/types";
+import type { Announcement, Block, Campus, Child, Id, IsoDate, Role, SchoolClass, StaffProfile } from "@/types";
 import { Transaction } from "./store";
 import { emptyRows, type Rows } from "./tables";
 
@@ -325,6 +325,36 @@ function seedCampusPeople(tx: Transaction, campus: Campus, plan: Required<Campus
   }
 }
 
+function seedAnnouncements(tx: Transaction, today: IsoDate, campusId: Id | null): void {
+  const add = (title: string, message: string, extra: Partial<Announcement> = {}) =>
+    tx.insert("announcements", {
+      campusId,
+      campusIds: [],
+      title,
+      message,
+      imageFileId: null,
+      audience: "workers",
+      blockId: null,
+      classId: null,
+      publishOn: addDays(today, -2),
+      expiresOn: addDays(today, 30),
+      pinned: false,
+      isDraft: false,
+      archived: false,
+      ...extra,
+    });
+  if (campusId === null) {
+    add("Prayer week for all campuses", "Each campus prays for its children's church this week. (Demo announcement)");
+    add("Welcome to children's church", "We are glad your family is here. Ask the desk if you need help. (Demo notice)", { audience: "parents" });
+    return;
+  }
+  add("Workers' meeting on Saturday", "We meet at 10:00 to plan the month. (Demo announcement)", { pinned: true });
+  add("Please label water bottles", "Write your family name on bottles and bags. (Demo notice)", { audience: "parents" });
+  add("Sports day", "Wear comfortable shoes. (Demo notice)", { audience: "parents", publishOn: addDays(today, 7) });
+  add("New craft cupboard", "Where to find things. (Demo announcement)", { isDraft: true });
+  add("Last month's rota", "This one has passed. (Demo announcement)", { publishOn: addDays(today, -40), expiresOn: addDays(today, -10) });
+}
+
 /** Builds the starting data. Dates are set around the day it runs. */
 export function buildSeed(now: Date = new Date()): Rows {
   const tx = new Transaction(emptyRows(), null, now);
@@ -346,6 +376,10 @@ export function buildSeed(now: Date = new Date()): Rows {
     tx.insert("campus_settings", { campusId: campus.id, followUpAfterAbsences: 3 });
     seedStaff(tx, campus, "campus_admin", "Campus Admin");
     if (plan.people) seedCampusPeople(tx, campus, plan as Required<CampusPlan>, classes, index + 1);
+  }
+  seedAnnouncements(tx, todayIn("Africa/Lagos", now), null);
+  for (const campus of tx.rows.campuses.filter((item) => item.setupComplete)) {
+    seedAnnouncements(tx, todayIn(campus.timezone, now), campus.id);
   }
   return tx.rows;
 }

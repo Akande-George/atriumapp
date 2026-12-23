@@ -99,7 +99,7 @@ export type AuthorisedPickup = RecordBase & {
   photoFileId: Id | null;
 };
 
-export type FilePurpose = "child_photo" | "pickup_photo" | "worker_photo";
+export type FilePurpose = "child_photo" | "pickup_photo" | "worker_photo" | "announcement_image";
 /** What we know about an upload. The bytes are kept in file storage. */
 export type StoredFile = RecordBase & {
   /** Null only for files above campus level. */
@@ -264,6 +264,28 @@ export type AuditLog = RecordBase & {
   /** Never holds names, phone numbers, PINs or care details. */
   detail: string;
 };
+
+export type AnnouncementAudience = "workers" | "block" | "class" | "parents";
+export type AnnouncementStatus = "draft" | "scheduled" | "published" | "expired";
+export type Announcement = RecordBase & {
+  /** Null for a church-wide announcement. */
+  campusId: Id | null;
+  /** For church-wide ones: the campuses that get it. Empty means all of them. */
+  campusIds: Id[];
+  title: string;
+  message: string;
+  imageFileId: Id | null;
+  audience: AnnouncementAudience;
+  blockId: Id | null;
+  classId: Id | null;
+  publishOn: IsoDate;
+  /** The last day it is shown. */
+  expiresOn: IsoDate | null;
+  pinned: boolean;
+  isDraft: boolean;
+  archived: boolean;
+};
+export type AnnouncementRead = RecordBase & { announcementId: Id; staffId: Id };
 
 /** Counts tries, to slow down guessing. */
 export type RateLimit = RecordBase & {

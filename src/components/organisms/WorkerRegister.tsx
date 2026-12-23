@@ -111,7 +111,7 @@ export function WorkerRegister({ serviceId, isOpen, register: initial, mark, loa
               const saving = tap?.state === "saving";
               const change = (status: WorkerAttendanceStatus | null) => void send(row.workerId, status && { status });
               return (
-                <li key={row.workerId} className="flex min-h-16 items-center gap-3 py-2">
+                <li key={row.workerId} className="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1 py-2">
                   <Avatar size="lg">
                     {row.photoFileId ? <AvatarImage src={`/files/${row.photoFileId}`} alt="" /> : null}
                     <AvatarFallback>{row.initials}</AvatarFallback>
@@ -123,24 +123,7 @@ export function WorkerRegister({ serviceId, isOpen, register: initial, mark, loa
                       {row.status && !(isOpen && row.status === "present") ? (
                         <StatusDot tone={ATTENDANCE_TONES[row.status]} label={WORKER_ATTENDANCE_LABELS[row.status]} className="text-xs" />
                       ) : null}
-                      {served(row.status) && isOpen ? (
-                        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                          Arrived
-                          <Input
-                            // Starts again when the saved time changes.
-                            key={row.arrivalTime}
-                            type="time"
-                            aria-label={`Arrival time for ${row.name}`}
-                            className="w-28"
-                            defaultValue={row.arrivalTime ?? ""}
-                            disabled={saving}
-                            onBlur={(event) => {
-                              const { value } = event.target;
-                              if (row.status && value && value !== row.arrivalTime) void send(row.workerId, { status: row.status, arrivalTime: value });
-                            }}
-                          />
-                        </label>
-                      ) : row.arrivalTime ? (
+                      {row.arrivalTime && !isOpen ? (
                         <span className="text-xs text-muted-foreground">Arrived {row.arrivalTime}</span>
                       ) : null}
                       {tap?.state === "failed" ? <span className="basis-full text-xs text-destructive">{tap.message}</span> : null}
@@ -164,6 +147,24 @@ export function WorkerRegister({ serviceId, isOpen, register: initial, mark, loa
                       Correct
                     </Button>
                   )}
+                  {served(row.status) && isOpen ? (
+                    <label className="flex basis-full items-center gap-2 pl-13 text-sm text-muted-foreground">
+                      Arrived
+                      <Input
+                        // Starts again when the saved time changes.
+                        key={row.arrivalTime}
+                        type="time"
+                        aria-label={`Arrival time for ${row.name}`}
+                        className="w-32"
+                        defaultValue={row.arrivalTime ?? ""}
+                        disabled={saving}
+                        onBlur={(event) => {
+                          const { value } = event.target;
+                          if (row.status && value && value !== row.arrivalTime) void send(row.workerId, { status: row.status, arrivalTime: value });
+                        }}
+                      />
+                    </label>
+                  ) : null}
                 </li>
               );
             })}

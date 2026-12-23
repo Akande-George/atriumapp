@@ -15,5 +15,6 @@ export interface FileRepository {
   /** Null removes the photo. A child's photo needs photo consent. */
   setChildPhoto(actor: Actor, childId: Id, bytes: Uint8Array | null): Promise<void>;
   setPickupPhoto(actor: Actor, pickupId: Id, bytes: Uint8Array | null): Promise<void>;
+  setAnnouncementImage(actor: Actor, announcementId: Id, bytes: Uint8Array | null): Promise<void>;
   setWorkerPhoto(actor: Actor, workerId: Id, bytes: Uint8Array | null): Promise<void>;
 }

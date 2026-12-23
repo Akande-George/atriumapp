@@ -144,7 +144,7 @@ test("the code screen goes back to the start after 20 seconds", async ({ page })
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByText("Your pickup code")).toBeVisible();
   await page.clock.runFor(21_000);
-  await expect(page.getByRole("heading", { name: "Welcome" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Welcome", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByLabel("Your phone number")).toHaveValue("");
 });

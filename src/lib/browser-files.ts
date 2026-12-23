@@ -1,9 +1,7 @@
-const MAX_SIDE = 640;
-
 /** Makes a photo smaller before upload. Drawing it again also drops hidden details such as location. */
-export async function compressPhoto(file: File): Promise<File> {
+export async function compressPhoto(file: File, maxSide = 640): Promise<File> {
   const image = await createImageBitmap(file);
-  const scale = Math.min(1, MAX_SIDE / Math.max(image.width, image.height));
+  const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(image.width * scale);
   canvas.height = Math.round(image.height * scale);

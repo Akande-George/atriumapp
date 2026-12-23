@@ -1,4 +1,6 @@
 import type {
+  Announcement,
+  AnnouncementRead,
   AuditLog,
   AuthorisedPickup,
   Block,
@@ -48,6 +50,8 @@ export type Tables = {
   workers: Worker;
   worker_class_assignments: WorkerClassAssignment;
   worker_attendance: WorkerAttendance;
+  announcements: Announcement;
+  announcement_reads: AnnouncementRead;
   audit_logs: AuditLog;
   rate_limits: RateLimit;
 };
@@ -105,6 +109,11 @@ export const RULES: { [Name in TableName]: Rule<Name> } = {
   worker_attendance: {
     unique: [["serviceId", "workerId"]],
     links: { ...campus, serviceId: "services", workerId: "workers", blockId: "blocks" },
+  },
+  announcements: { links: { ...campus, imageFileId: "stored_files", blockId: "blocks", classId: "classes" } },
+  announcement_reads: {
+    unique: [["announcementId", "staffId"]],
+    links: { announcementId: "announcements", staffId: "staff_profiles" },
   },
   audit_logs: { links: campus },
   rate_limits: { unique: [["key"]] },

@@ -19,7 +19,7 @@ function classesOf(rows: Rows, workerId: Id): SchoolClass[] {
 const blockOf = (rows: Rows, campusId: Id, classId: Id | undefined): Id | null =>
   rows.campus_class_blocks.find((item) => item.campusId === campusId && item.classId === classId)?.blockId ?? null;
 
-function canSeeWorker(rows: Rows, actor: Actor, worker: Worker): boolean {
+export function canSeeWorker(rows: Rows, actor: Actor, worker: Worker): boolean {
   return isInCampus(actor, worker) && (actor.role !== "coordinator" || classesOf(rows, worker.id).some((item) => coversClass(actor, item.id)));
 }
 
@@ -29,7 +29,7 @@ export function findWorker(rows: Rows, actor: Actor, id: Id): Worker {
   return worker;
 }
 
-const initialsOf = (name: string): string => {
+export const initialsOf = (name: string): string => {
   const words = name.split(/\s+/);
   return `${words[0]?.[0] ?? ""}${words.length > 1 ? (words.at(-1)?.[0] ?? "") : ""}`.toUpperCase();
 };

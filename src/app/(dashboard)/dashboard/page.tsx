@@ -2,11 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { StatusDot } from "@/components/atoms/StatusDot";
 import { EmptyState } from "@/components/molecules/EmptyState";
+import { PageSection } from "@/components/molecules/PageSection";
+import { BirthdayList } from "@/components/organisms/BirthdayList";
+import { StaffNotices } from "@/components/organisms/StaffNotices";
 import { ListPageTemplate } from "@/components/templates/ListPageTemplate";
 import { Button } from "@/components/ui/button";
 import { data } from "@/data";
+import { markAnnouncementReadAction } from "@/features/announcements/actions";
 import { requirePage } from "@/features/session";
-import { formatDate, todayIn } from "@/lib/dates";
+import { addDays, formatDate, todayIn } from "@/lib/dates";
+import { birthdayMessage } from "@/lib/labels";
 import { can } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Home" };
@@ -34,11 +39,9 @@ export default async function DashboardPage() {
     );
   }
 
-  return (
-    <ListPageTemplate title={current.name} description={formatDate(todayIn(current.timezone), "long")}>
-      {current.setupComplete ? (
-        <EmptyState title="This campus is ready" description="Its classes and blocks are set up." />
-      ) : (
+  if (!current.setupComplete) {
+    return (
+      <ListPageTemplate title={current.name}>
         <EmptyState
           title="This campus is not set up yet"
           description="Put each class in a block before anyone can use this campus."
@@ -50,7 +53,28 @@ export default async function DashboardPage() {
             ) : undefined
           }
         />
-      )}
+      </ListPageTemplate>
+    );
+  }
+
+  const today = todayIn(current.timezone);
+  const [notices, birthdays] = await Promise.all([data.announcements.forMe(actor), data.birthdays.list(actor, today, addDays(today, 7))]);
+  return (
+    <ListPageTemplate title={current.name} description={formatDate(today, "long")}>
+      <PageSection title="Announcements">
+        <StaffNotices items={notices} markRead={markAnnouncementReadAction} />
+      </PageSection>
+      <PageSection
+        title="Birthdays"
+        description="Today and the next 7 days"
+        action={
+          <Button asChild variant="outline">
+            <Link href="/birthdays">All birthdays</Link>
+          </Button>
+        }
+      >
+        <BirthdayList items={birthdays} today={today} message={birthdayMessage(current.logoText)} emptyText="No birthdays in the next 7 days." />
+      </PageSection>
     </ListPageTemplate>
   );
 }

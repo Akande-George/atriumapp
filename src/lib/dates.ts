@@ -82,6 +82,12 @@ export function ageOn(dateOfBirth: IsoDate, on: IsoDate): number {
   return Math.max(0, on < birthdayInYear(month, day, year) ? years - 1 : years);
 }
 
+/** The first and last day of a month. */
+export function monthRange(year: number, month: number): [IsoDate, IsoDate] {
+  const next = month === 12 ? `${year + 1}-01-01` : `${year}-${pad(month + 1)}-01`;
+  return [`${year}-${pad(month)}-01`, addDays(next, -1)];
+}
+
 export function mondayOf(date: IsoDate): IsoDate {
   const weekday = new Date(toUtc(date)).getUTCDay();
   return addDays(date, -((weekday + 6) % 7));

@@ -8,7 +8,8 @@
 - Phase 4, services and child attendance: done
 - Phase 5, sign in and sign out: done
 - Phase 6, workers: done
-- Next: phase 7, birthdays and announcements
+- Phase 7, birthdays and announcements: done
+- Next: phase 8, sermon series plan
 
 ## Decisions
 
@@ -36,6 +37,8 @@
 - **Limits per device** use an extra table, `rate_limits`, with hashed keys. The device is the kiosk's own sign-in (`deviceId`). Limits are 60 phone and PIN checks (about 30 families) and 10 wrong codes in 5 minutes. Wrong codes are also counted for the campus (40), because a new kiosk session gets a new `deviceId`.
 - **Pickup codes** stay attached. Undoing a sign-in keeps the code open, so marking the child again cannot skip it, and only a coordinator or admin can undo one.
 - **"Do not release to" notes:** the server refuses a release until that worker has opened the current note. It checks this in the audit log.
+- **Announcements** are one row each. A church-wide one has no `campusId` and lists its campuses in `campusIds` (empty means all). Draft, scheduled, published and expired are worked out from the dates, not stored.
+- **Public notices:** `/notices/[campus]` uses the campus name in the address, for example `/notices/lagos-maryland`. Renaming a campus changes its address. Only published announcements for parents are returned, and a picture stops working when its announcement is no longer shown.
 
 ## Assumptions
 
@@ -74,6 +77,11 @@
 - Closing a service marks unmarked workers absent, as it does for children. Late counts as served in totals and percentages.
 - Marking a worker present or late saves the time now, in the campus timezone. It can be changed while the service is open.
 - All staff in a campus can see worker photos. A worker's classes do not change what their sign-in account can open. That is set under "Staff".
+- Coordinators can write to all workers, parents, or their own blocks and classes. They edit only their own announcements. Campus admins edit all in their campus.
+- A block audience is offered only for one campus, because blocks differ between campuses.
+- Teachers see birthdays for their own class and for all workers, but no worker phone numbers.
+- The ready-made birthday message holds no name, because the words travel in a WhatsApp link. The sender can add one.
+- Parent announcements do not appear on the staff dashboard. They appear on the kiosk and the parents' page.
 - PDFs are built with a PDF library on the server, so the text is selectable.
 
 ## How to test by hand
@@ -96,6 +104,9 @@
 16. As Desk, open "Sign-in" to sign in a family without the kiosk
 17. Open "Workers" and add one. In an open service, choose "Worker attendance", mark someone late and change the arrival time
 18. Sign in as a teacher and open "My attendance"
+19. Open "Birthdays", choose "Send wishes", change the words and open WhatsApp
+20. Open "Announcements" and publish one for parents with a picture. Look at "Parents' page" and the kiosk
+21. As church admin on "All campuses", publish one for two campuses
 
 ## Open points
 
