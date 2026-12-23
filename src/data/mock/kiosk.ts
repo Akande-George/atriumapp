@@ -26,6 +26,8 @@ const WRONG_LOGINS_ALL_PHONES = 60;
 const WRONG_CODES_PER_DEVICE = 10;
 /** Also counted for the whole campus, so starting a new kiosk session does not start the count again. */
 const WRONG_CODES_PER_CAMPUS = 40;
+/** Phones are counted apart from the kiosk, so someone guessing on a phone cannot stop pickup at the kiosk. */
+const WRONG_CODES_ALL_PHONES = 20;
 /** A lost reply can be asked for again within this time. After that, a code cannot be shown a second time. */
 const REPEAT_WINDOW_MS = 2 * 60_000;
 
@@ -207,9 +209,11 @@ export function createKioskRepository(store: MockStore): KioskRepository {
       attempt(actor, (tx, campusId) => {
         const { rows } = tx;
         const key = `code:${actor.deviceId}`;
-        const campusKey = `code:${campusId}`;
-        if (triesUsed(rows, key, tx.now) >= WRONG_CODES_PER_DEVICE || triesUsed(rows, campusKey, tx.now) >= WRONG_CODES_PER_CAMPUS) {
-          return deviceLimit();
+        const isPhone = actor.deviceId.startsWith(PHONE_DEVICE);
+        const campusKey = isPhone ? `code-phones:${campusId}` : `code:${campusId}`;
+        const campusLimit = isPhone ? WRONG_CODES_ALL_PHONES : WRONG_CODES_PER_CAMPUS;
+        if (triesUsed(rows, key, tx.now) >= WRONG_CODES_PER_DEVICE || triesUsed(rows, campusKey, tx.now) >= campusLimit) {
+          return isPhone ? phonesLimit() : deviceLimit();
         }
         const found = rows.pickup_codes.find((item) => item.campusId === campusId && item.code === code && item.status === "open");
         if (!found) {

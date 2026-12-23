@@ -104,6 +104,21 @@ describe("scanning the kiosk's code", () => {
   });
 });
 
+describe("guessing pickup codes on phones", () => {
+  it("stops phones after 20 wrong codes, however often they scan, and never the kiosk", async () => {
+    const { pass } = await signInOnPhone();
+    const wrongCode = pass.code === "0000" ? "0001" : "0000";
+    const guess = async (code: string) => t.data.kiosk.requestPickup((await t.data.visits.getVisitor())!, code);
+    for (let index = 0; index < 20; index++) {
+      if (index % 5 === 0) await scan();
+      await expect(guess(wrongCode)).rejects.toMatchObject({ code: "invalid" });
+    }
+    await scan();
+    await expect(guess(pass.code)).rejects.toMatchObject({ code: "rate_limited" });
+    expect((await t.data.kiosk.requestPickup(kiosk, pass.code)).firstNames).toHaveLength(2);
+  });
+});
+
 describe("the family a phone remembers", () => {
   it("shows only kiosk details, and says when pickup was asked for", async () => {
     await signInOnPhone();
