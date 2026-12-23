@@ -12,6 +12,8 @@ type ActionOptions<Schema extends z.ZodType, Data> = {
   permission: Permission;
   schema: Schema;
   input: unknown;
+  /** False when nothing on the page changes, so it is not loaded again. */
+  changesPage?: boolean;
   run: (actor: Actor, input: z.output<Schema>) => Promise<Data>;
 };
 
@@ -20,6 +22,7 @@ export async function runAction<Schema extends z.ZodType, Data>({
   permission,
   schema,
   input,
+  changesPage = true,
   run,
 }: ActionOptions<Schema, Data>): Promise<ActionResult<Data>> {
   const actor = await getActor();
@@ -38,7 +41,7 @@ export async function runAction<Schema extends z.ZodType, Data>({
 
   try {
     const result = await run(actor, parsed.data);
-    refresh();
+    if (changesPage) refresh();
     return { ok: true, data: result };
   } catch (error) {
     unstable_rethrow(error);

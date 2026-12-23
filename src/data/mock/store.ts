@@ -91,6 +91,8 @@ export class MockStore {
     /** Null keeps everything in memory, which the unit tests use. */
     private readonly file: string | null,
     private readonly seed: () => Rows | Promise<Rows>,
+    /** Tests fix the time, so "today" is always the same. */
+    readonly now: () => Date = () => new Date(),
   ) {}
 
   /** Returns copies, so callers cannot change stored data by accident. */
@@ -105,7 +107,7 @@ export class MockStore {
       .catch(() => undefined)
       .then(async () => {
         const draft = structuredClone(await this.load());
-        const result = await change(new Transaction(draft, actorId));
+        const result = await change(new Transaction(draft, actorId, this.now()));
         await this.save(draft);
         this.loaded = Promise.resolve(draft);
         return structuredClone(result);

@@ -1,7 +1,10 @@
 import "server-only";
 import path from "node:path";
-import type { DataLayer } from "@/data/contracts";
+import type { DataLayer, FileStorage } from "@/data/contracts";
 import { createDemoAuth } from "./auth";
+import { createChildRepository } from "./children";
+import { createFamilyRepository } from "./families";
+import { createFileRepository } from "./files";
 import {
   createCampusRepository,
   createClassRepository,
@@ -9,6 +12,7 @@ import {
   createStaffRepository,
 } from "./organisation";
 import { buildSeed } from "./seed";
+import { createLocalStorage } from "./storage";
 import { MockStore } from "./store";
 
 const globalStore = globalThis as typeof globalThis & { atriumStore?: MockStore };
@@ -23,12 +27,18 @@ export function getMockStore(): MockStore {
   return globalStore.atriumStore;
 }
 
-export function createMockData(store: MockStore = getMockStore()): DataLayer {
+export function createMockData(
+  store: MockStore = getMockStore(),
+  storage: FileStorage = createLocalStorage(path.join(dataFolder(), "uploads")),
+): DataLayer {
   return {
     auth: createDemoAuth(store, dataFolder()),
     campuses: createCampusRepository(store),
     setup: createSetupRepository(store),
     classes: createClassRepository(store),
     staff: createStaffRepository(store),
+    children: createChildRepository(store, storage),
+    families: createFamilyRepository(store, storage.remove),
+    files: createFileRepository(store, storage),
   };
 }

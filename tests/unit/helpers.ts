@@ -1,6 +1,7 @@
 import { createMockData } from "@/data/mock";
 import { resolveActor } from "@/data/mock/identity";
 import { buildSeed } from "@/data/mock/seed";
+import { createMemoryStorage } from "@/data/mock/storage";
 import { MockStore } from "@/data/mock/store";
 import type { Rows } from "@/data/mock/tables";
 import type { Actor, Campus, Role } from "@/types";
@@ -15,7 +16,8 @@ export type TestData = Awaited<ReturnType<typeof createTestData>>;
 
 /** Fresh made-up data for each test, kept in memory only. */
 export async function createTestData() {
-  const store = new MockStore(null, () => structuredClone(seeded));
+  const store = new MockStore(null, () => structuredClone(seeded), () => NOW);
+  const storage = createMemoryStorage();
   const rows = (): Promise<Rows> => store.read((current) => current);
   const initial = await rows();
 
@@ -36,7 +38,7 @@ export async function createTestData() {
     return found;
   };
 
-  return { data: createMockData(store), store, rows, campus, actor };
+  return { data: createMockData(store, storage), store, storage, rows, campus, actor };
 }
 
 export const forbidden = { code: "forbidden" };

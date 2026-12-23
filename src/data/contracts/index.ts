@@ -1,6 +1,12 @@
+import type { ChildRepository } from "./children";
+import type { FamilyRepository } from "./families";
+import type { FileRepository } from "./files";
 import type { AuthProvider } from "./identity";
 import type { CampusRepository, ClassRepository, SetupRepository, StaffRepository } from "./organisation";
 
+export type * from "./children";
+export type * from "./families";
+export type * from "./files";
 export type * from "./identity";
 export type * from "./organisation";
 
@@ -11,4 +17,7 @@ export type DataLayer = {
   setup: SetupRepository;
   classes: ClassRepository;
   staff: StaffRepository;
+  children: ChildRepository;
+  families: FamilyRepository;
+  files: FileRepository;
 };

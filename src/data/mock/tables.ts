@@ -18,6 +18,7 @@ import type {
   Service,
   StaffAssignment,
   StaffProfile,
+  StoredFile,
   Worker,
   WorkerAttendance,
   WorkerClassAssignment,
@@ -31,6 +32,7 @@ export type Tables = {
   campus_class_blocks: CampusClassBlock;
   staff_profiles: StaffProfile;
   staff_assignments: StaffAssignment;
+  stored_files: StoredFile;
   families: Family;
   guardians: Guardian;
   authorised_pickups: AuthorisedPickup;
@@ -72,10 +74,11 @@ export const RULES: { [Name in TableName]: Rule<Name> } = {
     unique: [["staffId", "blockId", "classId"]],
     links: { ...campus, staffId: "staff_profiles", blockId: "blocks", classId: "classes" },
   },
+  stored_files: { links: campus },
   families: { links: campus },
   guardians: { links: { ...campus, familyId: "families" } },
-  authorised_pickups: { links: { ...campus, familyId: "families" } },
-  children: { links: { ...campus, familyId: "families", classId: "classes" } },
+  authorised_pickups: { links: { ...campus, familyId: "families", photoFileId: "stored_files" } },
+  children: { links: { ...campus, familyId: "families", classId: "classes", photoFileId: "stored_files" } },
   child_care_notes: { unique: [["childId"]], links: { ...campus, childId: "children" } },
   child_class_history: { links: { ...campus, childId: "children", classId: "classes" } },
   consents: { links: { ...campus, childId: "children" } },
@@ -92,7 +95,7 @@ export const RULES: { [Name in TableName]: Rule<Name> } = {
     unique: [["serviceId", "code"], ["serviceId", "familyId"]],
     links: { ...campus, serviceId: "services", familyId: "families" },
   },
-  workers: { links: { ...campus, staffId: "staff_profiles" } },
+  workers: { links: { ...campus, staffId: "staff_profiles", photoFileId: "stored_files" } },
   worker_class_assignments: {
     unique: [["workerId", "classId"]],
     links: { ...campus, workerId: "workers", classId: "classes" },

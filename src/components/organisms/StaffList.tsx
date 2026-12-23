@@ -3,12 +3,12 @@
 import { UserPlusIcon } from "lucide-react";
 import { useState } from "react";
 import { StatusDot, type StatusTone } from "@/components/atoms/StatusDot";
+import { FormDialog } from "@/components/molecules/FormDialog";
 import { FormError } from "@/components/molecules/FormError";
 import { SearchField } from "@/components/molecules/SearchField";
 import type { SelectOption } from "@/components/molecules/SelectField";
 import { StaffForm } from "@/components/organisms/StaffForm";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { StaffInviteValues } from "@/features/organisation/schemas";
 import { useAction } from "@/hooks/use-action";
 import type { ServerAction } from "@/lib/action-result";
@@ -92,16 +92,14 @@ export function StaffList({ staff, roles, blocks, classes, canInvite, invite, up
           ))}
         </ul>
       )}
-      <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{member ? `Change access for ${member.fullName}` : "Invite staff"}</DialogTitle>
-            <DialogDescription>
-              {member
-                ? "Changes apply straight away."
-                : "This demo does not send email. Use Accept invitation in the list to turn the account on."}
-            </DialogDescription>
-          </DialogHeader>
+      <FormDialog
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title={member ? `Change access for ${member.fullName}` : "Invite staff"}
+        description={
+          member ? "Changes apply straight away." : "This demo does not send email. Use Accept invitation in the list to turn the account on."
+        }
+      >
           <StaffForm
             key={member?.id ?? "new"}
             member={member}
@@ -115,8 +113,7 @@ export function StaffList({ staff, roles, blocks, classes, canInvite, invite, up
             }
             onSaved={() => setEditing(null)}
           />
-        </DialogContent>
-      </Dialog>
+      </FormDialog>
     </div>
   );
 }

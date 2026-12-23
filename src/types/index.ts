@@ -99,6 +99,18 @@ export type AuthorisedPickup = RecordBase & {
   photoFileId: Id | null;
 };
 
+export type FilePurpose = "child_photo" | "pickup_photo";
+/** What we know about an upload. The bytes are kept in file storage. */
+export type StoredFile = RecordBase & {
+  /** Null only for files above campus level. */
+  campusId: Id | null;
+  purpose: FilePurpose;
+  contentType: string;
+  size: number;
+  /** Shown when downloading. Null for photos. */
+  name: string | null;
+};
+
 export type Gender = "male" | "female";
 export type ChildStatus = "active" | "inactive" | "graduated";
 export type Child = RecordBase & {
@@ -233,6 +245,7 @@ export type AuditAction =
   | "child.created"
   | "child.updated"
   | "child.deleted"
+  | "family.updated"
   | "family.transferred"
   | "release.manual"
   | "attendance.corrected"

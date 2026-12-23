@@ -3,10 +3,10 @@
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { StatusDot } from "@/components/atoms/StatusDot";
+import { FormDialog } from "@/components/molecules/FormDialog";
 import { FormError } from "@/components/molecules/FormError";
 import { CampusForm } from "@/components/organisms/CampusForm";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { CampusFormValues } from "@/features/organisation/schemas";
 import { useAction } from "@/hooks/use-action";
 import type { ServerAction } from "@/lib/action-result";
@@ -61,12 +61,12 @@ export function CampusList({ campuses, timezones, create, update, setActive }: C
           </li>
         ))}
       </ul>
-      <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{current ? `Edit ${current.name}` : "Add campus"}</DialogTitle>
-            <DialogDescription>A new campus needs its blocks set up before it can be used.</DialogDescription>
-          </DialogHeader>
+      <FormDialog
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title={current ? `Edit ${current.name}` : "Add campus"}
+        description="A new campus needs its blocks set up before it can be used."
+      >
           <CampusForm
             key={current?.id ?? "new"}
             campus={current}
@@ -74,8 +74,7 @@ export function CampusList({ campuses, timezones, create, update, setActive }: C
             save={(values) => (current ? update({ ...values, id: current.id }) : create(values))}
             onSaved={() => setEditing(null)}
           />
-        </DialogContent>
-      </Dialog>
+      </FormDialog>
     </div>
   );
 }

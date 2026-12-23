@@ -4,7 +4,8 @@
 
 - Phase 1, setup: done
 - Phase 2, mock data, demo login, roles and campus setup: done
-- Next: phase 3, children and families
+- Phase 3, children and families: done
+- Next: phase 4, services and child attendance
 
 ## Decisions
 
@@ -19,6 +20,10 @@
 - **Mock store:** changes are queued, undone if any part fails, and written by swapping the file. It reloads when the file changes, so `npm run mock:reset` works while the app runs.
 - **Starting data by phase:** announcements, series and reports get their starting data in phases 7, 8 and 9, when their tables are added.
 - **Choosing a campus** always goes to the home page, because the open page may show a record from the other campus.
+- **Uploaded files:** an extra table, `stored_files`, lets `/files/[id]` check permission on every request. The bytes sit behind the `FileStorage` interface, in `.data/uploads` for now. Photos are made smaller in the browser first, which also removes hidden details such as location.
+- **Searching children** happens in the browser, so names and phone numbers never go in an address. Export sends the ids shown, and the server checks each one again.
+- **`runAction`** reloads the page data after a change. Pass `changesPage: false` for lookups.
+- **Page titles** never contain a child's name, because titles are kept in browser history.
 
 ## Assumptions
 
@@ -31,6 +36,15 @@
 - Removed blocks are archived, so past records can still name them.
 - The "do not release to" note is kept with each child's care notes.
 - The audit log is written but has no viewing screen, because none was listed.
+- A child cannot be saved without data consent. A photo needs photo consent, and refusing it later deletes the photo.
+- Desk staff can open only the "do not release to" note, not the other care notes. Opening care notes or the edit page is written to the audit log.
+- Desk staff can set a family's first PIN. Only coordinators and admins can replace one.
+- A coordinator can open a family only through a child in their own blocks.
+- A child kept in a class on purpose after a birthday stays off the move-up list.
+- The export leaves out care notes.
+- Permanent delete also removes the child's attendance, sign-ins, consents and history, and the family if it was the last child.
+- A family can move only to a campus that is set up, and not while a child is signed in.
+- An import takes up to 500 rows. Rows with the same phone number become one family. Rows with a problem are listed and left out.
 - PDFs are built with a PDF library on the server, so the text is selectable.
 
 ## How to test by hand
@@ -38,10 +52,13 @@
 1. Run `npm run dev` and open http://localhost:3000/dev/components
 2. Try the page at 360px, 768px and 1280px wide
 3. Tap "Present", then "Undo". Tap "Try again" on the failed row
-
 4. Run `npm run dev`, open http://localhost:3000 and sign in as church admin
 5. Pick Uyo in the campus menu, open "Blocks", choose "Two blocks" and finish setup
 6. Sign in as an Ilorin teacher and type `/staff` in the address bar. You should see the no-access page
+7. Sign in as Ilorin campus admin, open "Children" and search for `0800 000 0001`. Two children appear
+8. Choose "Register first-timer" and use that phone number. You should be offered the existing family
+9. Open "Review" on the blue banner, choose "Select all" and move the children up
+10. Open a child, choose "Show care notes", then "Edit details"
 
 ## Open points
 

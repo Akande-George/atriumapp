@@ -31,6 +31,13 @@ These are made up and only exist in the demo data.
 | Manchester | 07700 900002 | 1237 |
 | Manchester | 07700 900003 | 1274 |
 
+## Import children from a file
+
+1. Sign in as a coordinator or admin and open "Children", then "Import".
+2. Choose "Download empty file" and fill in one row for each child. Use made-up details only.
+3. Choose the file. Atrium lists any rows with a problem, and nothing is saved yet.
+4. Choose "Import" to save the rows that are ready.
+
 ## Run the production build with demo data
 
 Demo login refuses to run in production unless you allow it.

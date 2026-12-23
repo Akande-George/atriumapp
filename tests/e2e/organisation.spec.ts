@@ -32,7 +32,7 @@ for (const width of [360, 768, 1280]) {
 test("each role lands in the right place and sees only its own menu", async ({ page }) => {
   await signIn(page, "Ilorin", "Campus admin");
   const menu = page.getByRole("navigation", { name: "Main" });
-  await expect(menu.getByRole("link")).toHaveText(["Home", "Staff", "Blocks", "Settings"]);
+  await expect(menu.getByRole("link")).toHaveText(["Home", "Children", "Staff", "Blocks", "Settings"]);
   await expect(page.getByText("Demo data").filter({ visible: true })).toBeVisible();
   await expect(page.getByLabel("Campus")).toHaveCount(0);
   await page.getByRole("button", { name: "Sign out" }).click();
@@ -41,7 +41,7 @@ test("each role lands in the right place and sees only its own menu", async ({ p
   for (const role of ["Coordinator", "Teacher", "Desk"]) {
     await page.context().clearCookies();
     await signIn(page, "Ilorin", new RegExp(`^${role}`));
-    await expect(menu.getByRole("link")).toHaveText(["Home"]);
+    await expect(menu.getByRole("link")).toHaveText(["Home", "Children"]);
   }
 
   await page.context().clearCookies();

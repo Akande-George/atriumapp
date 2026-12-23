@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BabyIcon,
   Building2Icon,
   HouseIcon,
   LayoutGridIcon,
@@ -16,6 +17,7 @@ import { cn } from "@/lib/utils";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
   home: HouseIcon,
+  children: BabyIcon,
   staff: UsersIcon,
   blocks: LayoutGridIcon,
   settings: Settings2Icon,

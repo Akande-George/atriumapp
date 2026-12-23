@@ -1,4 +1,4 @@
-import type { Role, StaffStatus } from "@/types";
+import type { ChildStatus, Gender, Role, StaffStatus } from "@/types";
 
 export const ROLE_LABELS: Record<Role, string> = {
   church_admin: "Church admin",
@@ -14,3 +14,7 @@ export const STAFF_STATUS_LABELS: Record<StaffStatus, string> = {
   active: "Active",
   inactive: "Turned off",
 };
+
+export const CHILD_STATUS_LABELS: Record<ChildStatus, string> = { active: "Active", inactive: "Inactive", graduated: "Graduated" };
+
+export const GENDER_LABELS: Record<Gender, string> = { female: "Girl", male: "Boy" };
