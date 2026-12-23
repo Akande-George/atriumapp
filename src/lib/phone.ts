@@ -32,3 +32,8 @@ export function phoneMatches(phone: string, typed: string): boolean {
   const digits = typed.replace(/\D/g, "").replace(/^0+/, "");
   return digits.length >= 3 && /^[\d\s()+.-]+$/.test(typed) && phone.includes(digits);
 }
+
+/** Opens WhatsApp with a message to edit. Keep children's names out of the text, because it becomes part of the link. */
+export function whatsappLink(phone: string, message: string): string {
+  return `https://wa.me/${phone.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`;
+}

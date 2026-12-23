@@ -49,7 +49,7 @@ export function ImportChildren({ preview, importRows }: ImportChildrenProps) {
       >
         <p className="text-sm text-muted-foreground">
           These columns are needed: {IMPORT_COLUMNS.filter((column) => column.required).map((column) => column.title).join(", ")}. Write dates
-          as 2020-03-31 or 31/03/2020. Data consent must be yes.
+          as 2020-03-31 or 31/03/2020. Data consent must be yes. Without a date joined, a child counts as a first-timer at their next service.
         </p>
       </PageSection>
 

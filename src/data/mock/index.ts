@@ -1,6 +1,7 @@
 import "server-only";
 import path from "node:path";
 import type { DataLayer, FileStorage } from "@/data/contracts";
+import { createAttendanceRepository } from "./attendance";
 import { createDemoAuth } from "./auth";
 import { createChildRepository } from "./children";
 import { createFamilyRepository } from "./families";
@@ -11,7 +12,9 @@ import {
   createSetupRepository,
   createStaffRepository,
 } from "./organisation";
+import { createPickupRepository } from "./pickups";
 import { buildSeed } from "./seed";
+import { createServiceRepository } from "./services";
 import { createLocalStorage } from "./storage";
 import { MockStore } from "./store";
 
@@ -40,5 +43,8 @@ export function createMockData(
     children: createChildRepository(store, storage),
     families: createFamilyRepository(store, storage.remove),
     files: createFileRepository(store, storage),
+    services: createServiceRepository(store),
+    attendance: createAttendanceRepository(store),
+    pickups: createPickupRepository(store),
   };
 }

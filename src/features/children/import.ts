@@ -75,7 +75,7 @@ export async function checkImport(actor: Actor, csv: string): Promise<{ preview:
       dateOfBirth: readDate(cell("dateOfBirth")),
       homeAddress: cell("homeAddress"),
       school: cell("school"),
-      dateJoined: today,
+      dateJoined: readDate(cell("dateJoined")) || today,
       allergies: cell("allergies"),
       medicalNotes: cell("medicalNotes"),
       classId: "",
@@ -89,8 +89,9 @@ export async function checkImport(actor: Actor, csv: string): Promise<{ preview:
     });
     const fail = (problem: string) => ({ name, input: null, problem });
     if (!parsed.success) return fail(parsed.error.issues.map((issue) => issue.message).join(" "));
-    const { dateOfBirth, phone } = parsed.data;
+    const { dateOfBirth, dateJoined, phone } = parsed.data;
     if (dateOfBirth > today) return fail("The date of birth is in the future.");
+    if (dateJoined > today || dateJoined < dateOfBirth) return fail("Check the date joined.");
     if (!suggestClass(classes, dateOfBirth, today)) return fail("This child is too old for the classes.");
     if (!normalisePhone(phone, campus.phoneCountryCode)) return fail("Enter a valid phone number.");
     const key = `${name.toLowerCase()}|${dateOfBirth}`;

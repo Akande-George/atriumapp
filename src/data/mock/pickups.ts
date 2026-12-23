@@ -1,0 +1,103 @@
+import type { Collector, PickupRepository } from "@/data/contracts";
+import { clockIn } from "@/lib/dates";
+import { AppError, notFoundError } from "@/lib/errors";
+import { assertCan } from "@/lib/permissions";
+import type { Actor, CheckIn, Id } from "@/types";
+import { campusRow, canSeeChild, findChild } from "./access";
+import { endCodeIfDone } from "./attendance";
+import { audit } from "./audit";
+import { describeChild } from "./children";
+import { findService } from "./services";
+import type { MockStore } from "./store";
+import type { Rows } from "./tables";
+
+/** Parents and the authorised pickup list. Nobody else can be picked as the collector. */
+export function collectorsFor(rows: Rows, familyId: Id): Collector[] {
+  const pick = ({ id, fullName, relationship, phone }: Omit<Collector, "photoFileId">) => ({ id, fullName, relationship, phone });
+  return [
+    ...rows.guardians.filter((item) => item.familyId === familyId).map((item) => ({ ...pick(item), photoFileId: null })),
+    ...rows.authorised_pickups.filter((item) => item.familyId === familyId).map((item) => ({ ...pick(item), photoFileId: item.photoFileId })),
+  ];
+}
+
+export function findCheckIn(rows: Rows, actor: Actor, id: Id): CheckIn {
+  const checkIn = rows.check_ins.find((item) => item.id === id);
+  if (!checkIn) throw notFoundError();
+  findService(rows, actor, checkIn.serviceId);
+  findChild(rows, actor, checkIn.childId);
+  return checkIn;
+}
+
+const warningFor = (rows: Rows, childId: Id) => rows.child_care_notes.find((item) => item.childId === childId)?.doNotReleaseTo ?? null;
+
+export function createPickupRepository(store: MockStore): PickupRepository {
+  return {
+    async listSignedIn(actor, serviceId) {
+      assertCan(actor, "pickup.confirm");
+      return store.read((rows) => {
+        const service = findService(rows, actor, serviceId);
+        const { timezone } = campusRow(rows, service.campusId);
+        const clock = (time: string) => clockIn(timezone, new Date(time));
+        return rows.check_ins
+          .filter((item) => item.serviceId === serviceId && !item.signedOutAt)
+          .flatMap((checkIn) => {
+            const child = rows.children.find((item) => item.id === checkIn.childId);
+            if (!child || !canSeeChild(actor, child)) return [];
+            const { name, initials, photoFileId, className, classGroup } = describeChild(rows, child, store.now());
+            return [
+              {
+                checkInId: checkIn.id,
+                childId: child.id,
+                name,
+                initials,
+                photoFileId,
+                className,
+                classGroup,
+                signedInAt: clock(checkIn.signedInAt),
+                requestedAt: checkIn.pickupRequestedAt && clock(checkIn.pickupRequestedAt),
+                needsCode: checkIn.pickupCodeId !== null,
+                hasWarning: warningFor(rows, child.id) !== null,
+                collectors: collectorsFor(rows, checkIn.familyId),
+              },
+            ];
+          })
+          .sort((a, b) => Number(b.requestedAt !== null) - Number(a.requestedAt !== null) || a.name.localeCompare(b.name));
+      });
+    },
+
+    async viewWarning(actor, checkInId) {
+      assertCan(actor, "pickup.confirm");
+      return store.write(actor.staffId, (tx) => {
+        const { childId, campusId } = findCheckIn(tx.rows, actor, checkInId);
+        audit(tx, actor, "care_notes.viewed", { campusId, entityId: childId, detail: "Pickup warning opened" });
+        return warningFor(tx.rows, childId);
+      });
+    },
+
+    async release(actor, checkInId, collectorId) {
+      assertCan(actor, "pickup.confirm");
+      await store.write(actor.staffId, (tx) => {
+        const checkIn = findCheckIn(tx.rows, actor, checkInId);
+        const collector = collectorsFor(tx.rows, checkIn.familyId).find((item) => item.id === collectorId);
+        if (!collector) throw new AppError("invalid", "Choose someone from the pickup list.");
+        if (checkIn.signedOutAt) {
+          // A second tap after a lost reply is fine. A different collector is not.
+          if (checkIn.collectedByName === collector.fullName && checkIn.releasedByStaffId === actor.staffId) return;
+          throw new AppError("conflict", "This child has already been collected.");
+        }
+        if (checkIn.pickupCodeId && !checkIn.pickupRequestedAt) {
+          throw new AppError("conflict", "Ask the family to enter their pickup code at the kiosk first.");
+        }
+        tx.update("check_ins", checkInId, {
+          signedOutAt: tx.now.toISOString(),
+          collectedByName: collector.fullName,
+          collectedByRelationship: collector.relationship,
+          releasedByStaffId: actor.staffId,
+          releasedByName: actor.name,
+          releaseMethod: checkIn.pickupCodeId ? "code" : "register",
+        });
+        endCodeIfDone(tx, checkIn.pickupCodeId);
+      });
+    },
+  };
+}

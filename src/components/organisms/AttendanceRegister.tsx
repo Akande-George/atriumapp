@@ -1,0 +1,191 @@
+"use client";
+
+import { useState } from "react";
+import { StatusDot, type StatusTone } from "@/components/atoms/StatusDot";
+import { AttendanceMenu } from "@/components/molecules/AttendanceMenu";
+import { AttendanceToggle } from "@/components/molecules/AttendanceToggle";
+import { ChildRow } from "@/components/molecules/ChildRow";
+import { FormDialog } from "@/components/molecules/FormDialog";
+import { PageSection } from "@/components/molecules/PageSection";
+import { SearchField } from "@/components/molecules/SearchField";
+import { SelectField } from "@/components/molecules/SelectField";
+import { AttendanceCounts } from "@/components/organisms/AttendanceCounts";
+import { CorrectionForm, type Correction } from "@/components/organisms/CorrectionForm";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { useRegister } from "@/hooks/use-register";
+import type { ServerAction } from "@/lib/action-result";
+import type { CountedChild } from "@/lib/attendance";
+import type { ClassGroup } from "@/lib/class-groups";
+import { ATTENDANCE_LABELS } from "@/lib/labels";
+import type { ChildAttendanceStatus } from "@/types";
+
+export type RegisterEntry = CountedChild & {
+  childId: string;
+  name: string;
+  initials: string;
+  photoFileId: string | null;
+  ageYears: number;
+  className: string;
+  classGroup: ClassGroup;
+  hasCareAlert: boolean;
+  signIn: "in" | "out" | null;
+};
+export type RegisterData = {
+  rows: RegisterEntry[];
+  others: CountedChild[];
+  classes: { id: string; name: string; group: ClassGroup; blockId: string }[];
+  blocks: { id: string; name: string }[];
+};
+type AttendanceRegisterProps = {
+  serviceId: string;
+  isOpen: boolean;
+  register: RegisterData;
+  mark: ServerAction<{ serviceId: string; childId: string; status: ChildAttendanceStatus | null }>;
+  load: ServerAction<{ id: string }, RegisterData>;
+  /** Only for people who may correct a closed service. */
+  correct?: ServerAction<Correction>;
+};
+
+const TONES: Record<ChildAttendanceStatus, StatusTone> = { present: "success", absent: "danger", excused: "info" };
+
+export function AttendanceRegister({ serviceId, isOpen, register: initial, mark, load, correct }: AttendanceRegisterProps) {
+  const { register, rows, taps, unsaved, send } = useRegister({ serviceId, initial, live: isOpen, mark, load });
+  const [search, setSearch] = useState("");
+  const [classId, setClassId] = useState("");
+  const [show, setShow] = useState("");
+  const [correcting, setCorrecting] = useState<RegisterEntry | null>(null);
+  const { classes, blocks, others } = register;
+
+  const term = search.trim().toLowerCase();
+  const shown = rows.filter(
+    (row) =>
+      (!term || row.name.toLowerCase().includes(term)) &&
+      (!classId || row.classId === classId) &&
+      (!show || (show === "unmarked" ? row.status === null : row.status === show)),
+  );
+  const counted = [...rows, ...others];
+  const statuses = Object.entries(ATTENDANCE_LABELS).map(([value, label]) => ({ value, label }));
+
+  return (
+    <div className="grid grid-cols-1 gap-8">
+      <AttendanceCounts attendance={counted} classes={classes} blocks={blocks} part="totals" />
+
+      <PageSection title="Register" description={isOpen ? "Each tap is saved straight away." : undefined}>
+        {unsaved > 0 ? (
+          <Alert variant="destructive">
+            <AlertTitle>{unsaved === 1 ? "1 mark is not saved" : `${unsaved} marks are not saved`}</AlertTitle>
+            <AlertDescription>Keep this page open. Tap &quot;Try again&quot; on each one, or wait for the connection to come back.</AlertDescription>
+          </Alert>
+        ) : null}
+        <SearchField label="Search the register" placeholder="Search by name" value={search} onValueChange={setSearch} />
+        <div className="grid grid-cols-2 gap-3">
+          {classes.length > 1 ? (
+            <SelectField
+              label="Class"
+              placeholder="All classes"
+              options={classes.map((item) => ({ value: item.id, label: item.name }))}
+              value={classId}
+              onChange={(event) => setClassId(event.target.value)}
+            />
+          ) : null}
+          <SelectField
+            label="Show"
+            placeholder="Everyone"
+            options={isOpen ? [{ value: "unmarked", label: "Not marked" }, ...statuses] : statuses}
+            value={show}
+            onChange={(event) => setShow(event.target.value)}
+          />
+        </div>
+
+        {shown.length === 0 ? (
+          <p className="py-10 text-center text-muted-foreground">{rows.length === 0 ? "No children are on this register." : "No children match."}</p>
+        ) : (
+          <ul className="divide-y rounded-xl border px-3 sm:px-4">
+            {shown.map((row) => {
+              const tap = taps[row.childId];
+              const collected = row.signIn === "out";
+              return (
+                <li key={row.childId}>
+                  <ChildRow
+                    name={row.name}
+                    initials={row.initials}
+                    photoUrl={row.photoFileId ? `/files/${row.photoFileId}` : undefined}
+                    ageYears={row.ageYears}
+                    className={row.className}
+                    classGroup={row.classGroup}
+                    hasCareAlert={row.hasCareAlert}
+                    note={
+                      <>
+                        {row.isFirstTimer && row.status !== "absent" ? <StatusDot tone="info" label="First time" className="text-xs" /> : null}
+                        {row.status && !(isOpen && row.status === "present") ? (
+                          <StatusDot tone={TONES[row.status]} label={ATTENDANCE_LABELS[row.status]} className="text-xs" />
+                        ) : null}
+                        {isOpen && collected ? <StatusDot tone="neutral" label="Collected" className="text-xs" /> : null}
+                        {tap?.state === "failed" ? <span className="basis-full text-xs text-destructive">{tap.message}</span> : null}
+                      </>
+                    }
+                    action={
+                      isOpen ? (
+                        <div className="flex shrink-0 items-center">
+                          <AttendanceToggle
+                            childName={row.name}
+                            present={row.status === "present"}
+                            saveState={tap?.state ?? "idle"}
+                            disabled={collected || tap?.state === "saving"}
+                            onMarkPresent={() => void send(row.childId, "present")}
+                            onUndo={() => void send(row.childId, null)}
+                            onRetry={() => void send(row.childId, row.status)}
+                          />
+                          <AttendanceMenu
+                            childName={row.name}
+                            status={row.status}
+                            disabled={collected || tap?.state === "saving"}
+                            onChange={(status) => void send(row.childId, status)}
+                          />
+                        </div>
+                      ) : correct ? (
+                        <Button variant="ghost" onClick={() => setCorrecting(row)} aria-label={`Correct ${row.name}`}>
+                          Correct
+                        </Button>
+                      ) : undefined
+                    }
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {others.length > 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {others.length === 1 ? "1 child has" : `${others.length} children have`} since moved to another class or campus. They are counted but not
+            listed.
+          </p>
+        ) : null}
+      </PageSection>
+
+      <PageSection title={blocks.length > 1 ? "By class and block" : "By class"}>
+        <AttendanceCounts attendance={counted} classes={classes} blocks={blocks} part="breakdown" />
+      </PageSection>
+
+      {correct ? (
+        <FormDialog
+          open={correcting !== null}
+          onClose={() => setCorrecting(null)}
+          title={correcting ? `Correct ${correcting.name}` : ""}
+          description="This service is closed, so the change and your reason are recorded."
+        >
+          {correcting ? (
+            <CorrectionForm
+              serviceId={serviceId}
+              childId={correcting.childId}
+              current={correcting.status}
+              correct={correct}
+              onSaved={() => setCorrecting(null)}
+            />
+          ) : null}
+        </FormDialog>
+      ) : null}
+    </div>
+  );
+}

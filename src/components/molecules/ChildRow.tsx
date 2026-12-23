@@ -35,8 +35,9 @@ export function ChildRow({
         <AvatarFallback>{initials}</AvatarFallback>
       </Avatar>
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1.5 font-medium">
-          <span className="truncate">{name}</span>
+        {/* Names wrap and are never cut short, because two children can share a first name. */}
+        <p className="flex items-center gap-1.5 leading-snug font-medium">
+          <span className="min-w-0 break-words">{name}</span>
           {hasCareAlert ? (
             <span className="shrink-0 text-destructive">
               <TriangleAlertIcon aria-hidden className="size-4" />

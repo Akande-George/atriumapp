@@ -14,7 +14,11 @@ export const metadata: Metadata = { title: "Children" };
 export default async function ChildrenPage() {
   const actor = await requirePage("children.view");
   const canManage = can(actor, "children.manage");
-  const [children, moves] = await Promise.all([data.children.list(actor), canManage ? data.children.listMoves(actor) : null]);
+  const [children, moves, followUps] = await Promise.all([
+    data.children.list(actor),
+    canManage ? data.children.listMoves(actor) : null,
+    actor.campusId && can(actor, "followUps.view") ? data.attendance.followUps(actor).then((result) => result.children) : [],
+  ]);
   const due = moves ? moves.moveUp.length + moves.graduate.length : 0;
 
   return (
@@ -49,6 +53,17 @@ export default async function ChildrenPage() {
             <strong>{due}</strong> {due === 1 ? "child is" : "children are"} ready to move up or graduate
           </span>
           <span className="font-medium underline underline-offset-4">Review</span>
+        </Link>
+      ) : null}
+      {followUps.length > 0 ? (
+        <Link
+          href="/children/follow-up"
+          className="flex min-h-14 items-center justify-between gap-4 rounded-xl bg-warning-soft px-4 py-3 text-warning outline-none focus-visible:ring-3 focus-visible:ring-ring"
+        >
+          <span>
+            <strong>{followUps.length}</strong> {followUps.length === 1 ? "child has" : "children have"} missed several services in a row
+          </span>
+          <span className="font-medium underline underline-offset-4">Follow up</span>
         </Link>
       ) : null}
       {children.length === 0 ? (

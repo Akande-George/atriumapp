@@ -26,7 +26,7 @@ export function AttendanceToggle({
   onRetry,
 }: AttendanceToggleProps) {
   return (
-    <div className="flex shrink-0 items-center gap-2">
+    <div className="flex shrink-0 flex-col-reverse items-center gap-x-2 sm:flex-row">
       <span role="status" className="text-xs text-muted-foreground">
         {saveState === "saving" ? "Saving" : saveState === "saved" ? "Saved" : null}
       </span>

@@ -130,7 +130,7 @@ test("a CSV file is checked first, then only good rows are imported and exported
   await page.getByRole("button", { name: "Import 2 children" }).click();
   await expect(page).toHaveURL(/\/children$/);
   await page.getByLabel("Search children").fill("csvsample");
-  await expect(page.getByText("2 children")).toBeVisible();
+  await expect(page.getByText("2 children", { exact: true })).toBeVisible();
 
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export CSV" }).click();

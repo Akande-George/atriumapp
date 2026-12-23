@@ -5,7 +5,8 @@
 - Phase 1, setup: done
 - Phase 2, mock data, demo login, roles and campus setup: done
 - Phase 3, children and families: done
-- Next: phase 4, services and child attendance
+- Phase 4, services and child attendance: done
+- Next: phase 5, sign in and sign out
 
 ## Decisions
 
@@ -24,6 +25,10 @@
 - **Searching children** happens in the browser, so names and phone numbers never go in an address. Export sends the ids shown, and the server checks each one again.
 - **`runAction`** reloads the page data after a change. Pass `changesPage: false` for lookups.
 - **Page titles** never contain a child's name, because titles are kept in browser history.
+- **Register:** `src/hooks/use-register.ts` keeps each tap on screen until the server has it, resends failed taps when the connection returns, and loads other people's marks every 20 seconds. Totals are counted in the browser from the same rows with `src/lib/attendance.ts`.
+- **Marking present** also signs the child in (`check_ins`), so every present child needs a recorded pickup. Undo removes both.
+- **Pickup** has one way out, `pickups.release`. Phase 5 adds codes to it.
+- **WhatsApp links** need the parent's number in the link, because that is how WhatsApp opens a chat. The ready-made message never holds a child's name.
 
 ## Assumptions
 
@@ -45,6 +50,12 @@
 - Permanent delete also removes the child's attendance, sign-ins, consents and history, and the family if it was the last child.
 - A family can move only to a campus that is set up, and not while a child is signed in.
 - An import takes up to 500 rows. Rows with the same phone number become one family. Rows with a problem are listed and left out.
+- A first-timer is a child who joined within 6 days of the service and has never been present before. An import without a "Date joined" counts as joining today.
+- Attendance percentage is present out of present plus absent. Excused services are left out, and do not break or add to a run of absences.
+- A teacher cannot undo a sign-in made by a parent or the desk. A coordinator or admin can, until pickup starts.
+- Closing a service covers the whole campus, including when a coordinator of one block does it. A closed service cannot be opened again, only corrected.
+- Someone looking at an old register sees totals for children who have since moved class or campus, but not their names.
+- Desk staff do not see the register. Their sign-in screen comes in phase 5.
 - PDFs are built with a PDF library on the server, so the text is selectable.
 
 ## How to test by hand
@@ -59,6 +70,9 @@
 8. Choose "Register first-timer" and use that phone number. You should be offered the existing family
 9. Open "Review" on the blue banner, choose "Select all" and move the children up
 10. Open a child, choose "Show care notes", then "Edit details"
+11. Open "Services", choose "Open a service" and mark a few children present. Then turn off your Wi-Fi, mark one more, and turn it back on. The failed mark is sent by itself
+12. Choose "Close service". It refuses until each pickup is recorded under "Pickup"
+13. On the closed service, choose "Correct" beside a child and give a reason
 
 ## Open points
 

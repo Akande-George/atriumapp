@@ -5,6 +5,7 @@ import { ClassTag } from "@/components/atoms/ClassTag";
 import { StatusDot } from "@/components/atoms/StatusDot";
 import { DetailList } from "@/components/molecules/DetailList";
 import { PageSection } from "@/components/molecules/PageSection";
+import { AttendanceHistory } from "@/components/organisms/AttendanceHistory";
 import { CareNotesPanel } from "@/components/organisms/CareNotesPanel";
 import { ChildActions } from "@/components/organisms/ChildActions";
 import { ConsentPanel } from "@/components/organisms/ConsentPanel";
@@ -33,7 +34,7 @@ export default async function ChildPage({ params }: PageProps<"/children/[id]">)
   const actor = await requirePage("children.view");
   const { id } = await params;
   const child = await loadOrStop(data.children.get(actor, id));
-  const classes = await data.classes.list();
+  const [classes, attendance] = await Promise.all([data.classes.list(), data.attendance.history(actor, id)]);
   const canManage = can(actor, "children.manage");
   const photoAllowed = child.consents.some((item) => item.kind === "photo" && item.granted);
 
@@ -118,6 +119,10 @@ export default async function ChildPage({ params }: PageProps<"/children/[id]">)
           </ul>
         </PageSection>
       ) : null}
+
+      <PageSection title="Attendance">
+        <AttendanceHistory percentage={attendance.percentage} entries={attendance.entries} />
+      </PageSection>
 
       <PageSection title="Consent">
         <ConsentPanel childId={child.id} consents={child.consents} record={canManage ? recordConsentAction : undefined} />

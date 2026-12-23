@@ -28,6 +28,8 @@ export const PERMISSIONS = {
   "children.register": [...LEADERS, "desk"],
   "families.search": [...LEADERS, "desk"],
   "signin.assist": [...LEADERS, "desk"],
+  "followUps.view": LEADERS,
+  "services.view": [...LEADERS, "teacher"],
   "attendance.mark": [...LEADERS, "teacher"],
   "pickup.confirm": [...LEADERS, "teacher"],
   "lessons.view": [...LEADERS, "teacher"],

@@ -11,6 +11,7 @@ export const IMPORT_COLUMNS = [
   { field: "phone", title: "Parent phone", required: true },
   { field: "homeAddress", title: "Home address", required: false },
   { field: "school", title: "School", required: false },
+  { field: "dateJoined", title: "Date joined", required: false },
   { field: "allergies", title: "Allergies", required: false },
   { field: "medicalNotes", title: "Medical notes", required: false },
   { field: "dataConsent", title: "Data consent", required: true },

@@ -30,6 +30,15 @@ export async function signIn(page: Page, campus: string, role: string | RegExp) 
   await page.waitForURL(/\/(dashboard|kiosk)$/);
 }
 
+/** Opens a service for today and returns its address. */
+export async function openService(page: Page): Promise<string> {
+  await page.goto("/services");
+  await page.getByRole("button", { name: "Open a service" }).click();
+  await page.getByRole("button", { name: "Open service", exact: true }).click();
+  await page.waitForURL(/\/services\/[0-9a-f-]{36}$/);
+  return page.url();
+}
+
 export async function expectNoOverflow(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, `sideways scroll on ${page.url()}`).toBe(0);

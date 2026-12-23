@@ -1,0 +1,24 @@
+import { z } from "zod";
+import { isRealDate } from "@/lib/dates";
+
+const status = z.enum(["present", "absent", "excused"]);
+
+export const serviceSchema = z.object({
+  name: z.string().trim().min(1, "Enter a name.").max(60, "Keep this under 60 characters."),
+  date: z.string().refine(isRealDate, "Enter a date."),
+  startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Enter a start time."),
+});
+export type ServiceValues = z.input<typeof serviceSchema>;
+export const serviceUpdateSchema = serviceSchema.extend({ id: z.uuid() });
+export const serviceIdSchema = z.object({ id: z.uuid() });
+
+export const markSchema = z.object({ serviceId: z.uuid(), childId: z.uuid(), status: status.nullable() });
+export const correctionSchema = z.object({
+  serviceId: z.uuid(),
+  childId: z.uuid(),
+  status,
+  reason: z.string().trim().min(1, "Give a reason.").max(200, "Keep this under 200 characters."),
+});
+
+export const checkInIdSchema = z.object({ checkInId: z.uuid() });
+export const releaseSchema = z.object({ checkInId: z.uuid(), collectorId: z.uuid("Choose who is collecting.") });
