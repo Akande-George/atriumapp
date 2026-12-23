@@ -153,7 +153,7 @@
 - "Change from previous period" compares with the same number of days just before, and says how many campuses that covered.
 - Different children in an overall report are counted from the attendance when the report is made, for submitted services only.
 - Report file names end in `-v2` and so on for a revised version, and include the service name when a campus had two services that day. An overall report for dates that are not a full week has both dates in its name.
-- The all-campuses home page shows closed services in the last 7 days, whether or not a report was submitted.
+- The all-campuses home page shows closed services in the last 7 days, whether or not a report was submitted. Each campus is a card that opens it. The table that compares them is on "Reports".
 
 - Someone at a kiosk who types many wrong pickup codes can stop code entry at that campus for 5 minutes. Staff can still release children by hand.
 

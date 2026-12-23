@@ -1,4 +1,4 @@
-import { BookOpenIcon, CakeIcon, CalendarCheckIcon, ChartColumnIcon, ClipboardListIcon, MegaphoneIcon } from "lucide-react";
+import { BookOpenIcon, Building2Icon, CakeIcon, CalendarCheckIcon, ChartColumnIcon, ClipboardListIcon, MegaphoneIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { StatusDot } from "@/components/atoms/StatusDot";
@@ -8,13 +8,15 @@ import { LessonRow } from "@/components/molecules/LessonRow";
 import { SectionCard } from "@/components/molecules/SectionCard";
 import { StatCard } from "@/components/molecules/StatCard";
 import { BirthdayList } from "@/components/organisms/BirthdayList";
-import { CampusTotalsTable } from "@/components/organisms/CampusTotalsTable";
+import { CampusCards } from "@/components/organisms/CampusCards";
+import { CampusTotalCards } from "@/components/organisms/CampusTotalCards";
 import { StaffNotices } from "@/components/organisms/StaffNotices";
 import { TrendChart } from "@/components/organisms/TrendChart";
 import { ListPageTemplate } from "@/components/templates/ListPageTemplate";
 import { Button } from "@/components/ui/button";
 import { data } from "@/data";
 import { markAnnouncementReadAction } from "@/features/announcements/actions";
+import { selectCampusAction } from "@/features/auth/actions";
 import { requirePage } from "@/features/session";
 import { addDays, formatDate, mondayOf, todayIn } from "@/lib/dates";
 import { birthdayMessage } from "@/lib/labels";
@@ -29,6 +31,8 @@ export default async function DashboardPage() {
 
   if (!current) {
     const churchToday = todayIn("Africa/Lagos");
+    const totals = await data.reports.campusTotals(actor, { from: addDays(churchToday, -6), to: churchToday });
+    const isSetUp = new Map(campuses.map((campus) => [campus.id, campus.setupComplete]));
     return (
       <ListPageTemplate
         title="All campuses"
@@ -39,8 +43,19 @@ export default async function DashboardPage() {
           </Button>
         }
       >
-        <CampusTotalsTable campuses={await data.reports.campusTotals(actor, { from: addDays(churchToday, -6), to: churchToday })} />
-        <p className="text-muted-foreground">Choose a campus in the menu to work in it.</p>
+        <CampusTotalCards campuses={totals} />
+        <SectionCard
+          title="Campuses"
+          icon={Building2Icon}
+          description="Choose one to work in it"
+          action={
+            <Button asChild variant="outline">
+              <Link href="/reports">Compare campuses</Link>
+            </Button>
+          }
+        >
+          <CampusCards campuses={totals.map((campus) => ({ ...campus, isSetUp: isSetUp.get(campus.campusId) ?? false }))} selectCampus={selectCampusAction} />
+        </SectionCard>
       </ListPageTemplate>
     );
   }

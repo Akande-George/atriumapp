@@ -1,4 +1,4 @@
-import { StatCard } from "@/components/molecules/StatCard";
+import { CampusTotalCards } from "@/components/organisms/CampusTotalCards";
 import { ReportTable } from "@/components/organisms/ReportTable";
 
 type CampusTotalsTableProps = {
@@ -16,16 +16,9 @@ type CampusTotalsTableProps = {
 
 /** Totals for all campuses, then each one beside the others. A campus with no closed service says so. */
 export function CampusTotalsTable({ campuses }: CampusTotalsTableProps) {
-  const total = (key: "attendance" | "firstTimers" | "workersServed" | "signedInNow") => campuses.reduce((sum, item) => sum + item[key], 0);
-  const withServices = campuses.filter((item) => item.services > 0).length;
   return (
     <div className="grid grid-cols-1 gap-6">
-      <div role="group" aria-label="Totals for all campuses" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatCard label="Total attendance" value={total("attendance")} note={`${withServices} of ${campuses.length} campuses`} />
-        <StatCard label="First-timers" value={total("firstTimers")} />
-        <StatCard label="Workers present" value={total("workersServed")} />
-        <StatCard label="Signed in now" value={total("signedInNow")} />
-      </div>
+      <CampusTotalCards campuses={campuses} />
       <ReportTable
         columns={[
           { label: "Campus" },

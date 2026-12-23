@@ -146,6 +146,19 @@ test("a head admin sets up a new campus with two blocks", async ({ page }) => {
   await page.waitForURL(/\/services$/);
 });
 
+test("a head admin opens a campus from its card", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await signIn(page, "All campuses", "Head admin");
+  const campuses = page.getByRole("region", { name: "Campuses" });
+  await expect(campuses.getByRole("button")).toHaveCount(8);
+  await expect(campuses.getByRole("button", { name: /^Uyo/ })).toContainText("Not set up yet");
+  await expect(campuses.getByRole("button", { name: /^Ilorin/ })).toContainText("attendance");
+  await expectNoOverflow(page);
+  await expectAccessible(page);
+  await campuses.getByRole("button", { name: /^Ilorin/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Ilorin" })).toBeVisible();
+});
+
 test("a campus admin invites a worker, and the change is still there after a reload", async ({ page, request }, info) => {
   await signIn(page, "Lagos (Maryland)", "Campus admin");
   await page.goto("/staff");
