@@ -177,6 +177,40 @@
   html {
     @apply font-sans;
   }
+  /* Anything that can be pressed changes colour smoothly. A class on the element still wins. */
+  a,
+  button,
+  summary {
+    @apply transition-colors duration-150 ease-out;
+  }
+}
+
+/* Motion is short and only says "this arrived" or "this changed", so it never holds up a busy desk. */
+@media screen {
+  /* A new page or step. No end state is kept, so nothing is left moved once it is done. */
+  .page-enter {
+    animation: rise 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  /* The grey shapes wait a moment, so a quick page does not flash. */
+  .late-enter {
+    animation: rise 200ms ease-out 120ms backwards;
+  }
+  /* A number that has just changed, or a tick that has just been given. */
+  .pop {
+    animation: pop 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
 }
 
 @media print {
@@ -190,6 +224,7 @@
   ::before,
   ::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
   }
 }

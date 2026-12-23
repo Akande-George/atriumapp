@@ -13,7 +13,7 @@ type DetailPageTemplateProps = {
 
 export function DetailPageTemplate({ back, title, media, summary, action, children }: DetailPageTemplateProps) {
   return (
-    <div className="grid grid-cols-1 gap-8">
+    <div className="page-enter grid grid-cols-1 gap-8">
       <header className="grid grid-cols-1 gap-2 lg:-mx-8 lg:-mt-8 lg:border-b lg:px-8 lg:pt-3 lg:pb-6 print:m-0 print:border-0 print:p-0">
         <Link
           href={back.href}

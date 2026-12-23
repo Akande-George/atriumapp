@@ -42,7 +42,7 @@ export function AttendanceToggle({
           onClick={onUndo}
           aria-label={`${personName} is present. Undo`}
         >
-          {saveState === "saving" ? <Spinner aria-hidden /> : <CheckIcon aria-hidden className="text-success" />}
+          {saveState === "saving" ? <Spinner aria-hidden /> : <CheckIcon aria-hidden className="pop text-success" />}
           Undo
         </Button>
       ) : (

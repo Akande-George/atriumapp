@@ -140,6 +140,8 @@
 - A block audience is offered only for one campus, because blocks differ between campuses.
 - Workers see every birthday in the campus. The birthday page shows no worker phone numbers or ages to them.
 - The ready-made birthday message holds no name, because the words travel in a WhatsApp link. The sender can add one.
+- The campus home page is a grid of `SectionCard`s, two across from 1280px. An empty card uses `EmptyNote`, with a button only for people who may take that step.
+- Motion is plain CSS in `globals.css`: `page-enter` for a new page or step, `late-enter` for loading shapes, `pop` for a new tick or number. Keep it at 260ms or less, and never hold up a tap. "Reduce motion" turns it off.
 - Parent announcements do not appear on the staff dashboard. They appear on the kiosk and the parents' page.
 - A head admin on "All campuses" makes shared series. With one campus chosen, they make a series for that campus and can share it later.
 - The HOD and campus admins can edit every series of their campus. In a shared one, they set only dates, teachers and taught status.

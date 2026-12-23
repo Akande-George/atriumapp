@@ -28,7 +28,7 @@ export function KioskHome({ services, findChildren, signIn, requestPickup, ownPh
   if (screen.name === "collect") return <CollectPanel requestPickup={requestPickup} onDone={start} ownPhone={ownPhone} />;
   if (screen.name === "choose") {
     return (
-      <div className="grid gap-4">
+      <div key="choose" className="page-enter grid gap-4">
         <h1 className="font-display text-5xl leading-none">Which service?</h1>
         {today.map((service) => (
           <Button key={service.id} size="kiosk" onClick={() => setScreen({ name: "signIn", serviceId: service.id })}>
@@ -42,7 +42,7 @@ export function KioskHome({ services, findChildren, signIn, requestPickup, ownPh
     );
   }
   return (
-    <div className="grid gap-8">
+    <div key="start" className="page-enter grid gap-8">
       <div>
         <h1 className="font-display text-6xl leading-none">Welcome</h1>
         <p className="mt-4 text-xl text-muted-foreground">

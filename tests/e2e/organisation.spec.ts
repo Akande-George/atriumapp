@@ -134,6 +134,16 @@ test("a head admin sets up a new campus with two blocks", async ({ page }) => {
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "Announcements", exact: true })).toBeVisible();
   await expect(page.getByText("This campus is not set up yet")).toHaveCount(0);
+
+  // With nothing recorded yet, each card says so and offers the next step.
+  await expect(page.getByRole("region", { name: "Today" }).getByRole("link", { name: "Go to services" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Birthdays" })).toContainText("No birthdays in the next 7 days.");
+  await expect(page.getByRole("region", { name: "Children present" })).toContainText("Numbers appear here after the first service closes.");
+  await expectAccessible(page);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expectNoOverflow(page);
+  await page.getByRole("link", { name: "Go to services" }).click();
+  await page.waitForURL(/\/services$/);
 });
 
 test("a campus admin invites a worker, and the change is still there after a reload", async ({ page, request }, info) => {

@@ -47,7 +47,7 @@ export function CheckInPanel({ serviceId, findChildren, signIn, onDone, ownPhone
   if (family) {
     const anyoneReady = family.some((child) => child.state === "ready");
     return (
-      <div className="grid gap-6">
+      <div className="page-enter grid gap-6">
         <h1 className="font-display text-5xl leading-none">Hello</h1>
         <ChildPicker items={family.map(({ firstName, ...child }) => ({ ...child, name: firstName }))} chosen={chosen} onChange={setChosen} />
         {anyoneReady ? null : <p className="text-lg">Everyone is signed in already. If you have lost your code, ask the HOD.</p>}
@@ -67,7 +67,7 @@ export function CheckInPanel({ serviceId, findChildren, signIn, onDone, ownPhone
   }
   return (
     <form
-      className="grid gap-6"
+      className="page-enter grid gap-6"
       onSubmit={(event) => {
         event.preventDefault();
         lookup.run({ serviceId, phone, pin });
@@ -97,7 +97,7 @@ export function CheckInPanel({ serviceId, findChildren, signIn, onDone, ownPhone
 function CodeScreen({ code, onDone, ownPhone }: { code: string | null; onDone: () => void; ownPhone: boolean }) {
   useIdleReset(ownPhone ? null : 20, onDone, false);
   return (
-    <div className="grid gap-6">
+    <div className="page-enter grid gap-6">
       {code ? (
         <>
           <PickupCode code={code} />

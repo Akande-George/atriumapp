@@ -16,15 +16,15 @@ export type LessonEntry = {
   teacherName: string | null;
   schoolClass: { name: string; group: ClassGroup } | null;
 };
-type LessonRowProps = { lesson: LessonEntry; showSeries?: boolean };
+type LessonRowProps = { lesson: LessonEntry; showSeries?: boolean; /** Off where the date is already written above the list. */ showDate?: boolean };
 
-export function LessonRow({ lesson, showSeries = false }: LessonRowProps) {
+export function LessonRow({ lesson, showSeries = false, showDate = true }: LessonRowProps) {
   return (
     <Link
       href={`/lessons/${lesson.id}`}
       className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring"
     >
-      <span className="w-24 shrink-0 text-sm font-medium tabular-nums">{formatDate(lesson.date, "day")}</span>
+      {showDate ? <span className="w-24 shrink-0 text-sm font-medium tabular-nums">{formatDate(lesson.date, "day")}</span> : null}
       <span className="min-w-0 flex-1 basis-48">
         <span className="block font-medium break-words">{lesson.topic}</span>
         <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">

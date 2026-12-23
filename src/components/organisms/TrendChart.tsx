@@ -9,10 +9,9 @@ type TrendChartProps = { services: { serviceId: string; date: string; name: stri
 
 /** Children present at each service, with the same numbers in a table for anyone who cannot use the chart. */
 export function TrendChart({ services }: TrendChartProps) {
-  if (services.length === 0) return <p className="text-muted-foreground">Numbers appear here after the first service closes.</p>;
   const points = services.map((item) => ({ ...item, day: formatDate(item.date, "day").replace(/^\S+ /, "") }));
   return (
-    <div className="grid grid-cols-1 gap-2 rounded-xl border p-4">
+    <div className="grid grid-cols-1 gap-2">
       <div aria-hidden className="print:hidden">
         <ChartContainer config={{ present: { label: "Present", color: "var(--chart-1)" } }} className="aspect-auto h-56 w-full">
           <BarChart accessibilityLayer={false} data={points} margin={{ top: 20, left: -16, right: 0 }}>

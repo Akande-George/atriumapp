@@ -25,7 +25,7 @@ export function CollectPanel({ requestPickup, onDone, ownPhone = false }: Collec
 
   if (firstNames) {
     return (
-      <div className="grid gap-6 text-center">
+      <div className="page-enter grid gap-6 text-center">
         <h1 className="font-display text-5xl leading-none">We have told the teacher</h1>
         <p role="status" className="text-2xl">
           Please go to the classroom to collect {names.format(firstNames)}.
@@ -39,7 +39,7 @@ export function CollectPanel({ requestPickup, onDone, ownPhone = false }: Collec
   }
   return (
     <form
-      className="grid gap-6"
+      className="page-enter grid gap-6"
       onSubmit={(event) => {
         event.preventDefault();
         run({ code });

@@ -3,6 +3,7 @@
 import { Children, type ReactNode } from "react";
 import { Pager } from "@/components/molecules/Pager";
 import { usePages } from "@/hooks/use-pages";
+import { cn } from "@/lib/utils";
 
 type PagedItemsProps = {
   as?: "ul" | "ol" | "div";
@@ -16,7 +17,7 @@ export function PagedItems({ as: List = "ul", className, children }: PagedItemsP
   const { shown, pager } = usePages(Children.toArray(children));
   return (
     <div className="grid grid-cols-1 gap-4">
-      <List className={className}>{shown}</List>
+      <List key={pager.page} className={cn(pager.pageCount > 1 && "page-enter", className)}>{shown}</List>
       <Pager {...pager} />
     </div>
   );
