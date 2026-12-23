@@ -83,8 +83,8 @@ export interface ServiceReportRepository {
   saveDraft(actor: Actor, serviceId: Id, texts: ReportTexts): Promise<void>;
   /** Campus and church admins only. Keeps a fixed copy of the numbers. */
   submit(actor: Actor, serviceId: Id, texts: ReportTexts): Promise<void>;
-  /** One submitted version. */
-  get(actor: Actor, id: Id): Promise<{ report: SubmittedServiceReport; sharesDay: boolean; timezone: string }>;
+  /** One submitted version, for its PDF. Written to the audit log. */
+  download(actor: Actor, id: Id): Promise<{ report: SubmittedServiceReport; sharesDay: boolean; timezone: string }>;
 }
 
 export type CampusSubmissions = {
@@ -103,6 +103,8 @@ export interface OverallReportRepository {
   start(actor: Actor, period: Period): Promise<Id>;
   /** A draft has numbers as they are now. A finished report has its fixed copy. */
   get(actor: Actor, id: Id): Promise<{ report: OverallReport; numbers: OverallNumbers; suggested: Omit<OverallReportTexts, "openingNote"> }>;
+  /** A finished report, for its PDF. Written to the audit log. */
+  download(actor: Actor, id: Id): Promise<{ report: OverallReport & { submittedAt: string }; numbers: OverallNumbers }>;
   save(actor: Actor, id: Id, texts: OverallReportTexts): Promise<void>;
   finish(actor: Actor, id: Id, texts: OverallReportTexts): Promise<void>;
 }

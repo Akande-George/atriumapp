@@ -28,6 +28,13 @@ describe("campuses", () => {
     await expect(t.data.campuses.get(t.actor("campus_admin"), t.campus("Lagos").id)).rejects.toMatchObject(notFound);
   });
 
+  it("refuses a name that would share another campus's page for parents", async () => {
+    const church = t.actor("church_admin", null);
+    await expect(t.data.campuses.create(church, { ...campusInput, name: "Lagos  Maryland" })).rejects.toMatchObject({ code: "conflict" });
+    await expect(t.data.campuses.update(church, t.campus("Uyo").id, { ...campusInput, name: "ILORIN!" })).rejects.toMatchObject({ code: "conflict" });
+    await expect(t.data.campuses.update(church, t.campus("Uyo").id, { ...campusInput, name: "Uyo" })).resolves.toBeTruthy();
+  });
+
   it("signs staff out when their campus is turned off", async () => {
     const teacher = t.actor("teacher");
     await t.data.campuses.setActive(t.actor("church_admin", null), t.campus("Ilorin").id, false);
@@ -85,6 +92,17 @@ describe("block setup", () => {
     const after = await t.rows();
     expect(after.child_attendance).toEqual(before);
     expect(after.blocks.find((item) => item.id === blocks[0].id)?.archived).toBe(true);
+  });
+
+  it("records whose access ended when a block is removed", async () => {
+    const admin = t.actor("campus_admin");
+    const { blocks, classes } = await t.data.setup.getLayout(admin);
+    const affected = (await t.rows()).staff_assignments.filter((item) => item.blockId === blocks[0].id).map((item) => item.staffId);
+    expect(affected.length).toBeGreaterThan(0);
+    for (const item of classes) await t.data.setup.assignClass(admin, item.id, blocks[1].id);
+    await t.data.setup.removeBlock(admin, blocks[0].id);
+    const logged = (await t.rows()).audit_logs.filter((item) => item.action === "staff.updated").map((item) => item.entityId);
+    expect(logged).toEqual(expect.arrayContaining(affected));
   });
 
   it("hides another campus's blocks behind not found", async () => {

@@ -5,6 +5,7 @@ import type {
   StaffAccess,
   StaffRepository,
 } from "@/data/contracts";
+import { campusSlug } from "@/lib/campus-link";
 import { AppError, forbiddenError, notFoundError } from "@/lib/errors";
 import { assertCan, assertSameCampus, campusOf } from "@/lib/permissions";
 import { STARTING_LAYOUTS } from "@/lib/starting-layouts";
@@ -14,6 +15,15 @@ import type { MockStore, Transaction } from "./store";
 import type { Rows } from "./tables";
 
 const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** The parents' page uses the campus name in its address, so two names must not become the same address. */
+function assertFreeAddress(rows: Rows, name: string, id: Id | null): void {
+  const slug = campusSlug(name);
+  if (!slug) throw new AppError("invalid", "Use letters or numbers in the campus name.");
+  if (rows.campuses.some((item) => item.id !== id && campusSlug(item.name) === slug)) {
+    throw new AppError("conflict", "Another campus has almost the same name. Choose a clearer one.");
+  }
+}
 
 export function createCampusRepository(store: MockStore): CampusRepository {
   return {
@@ -39,6 +49,7 @@ export function createCampusRepository(store: MockStore): CampusRepository {
     async create(actor, input) {
       assertCan(actor, "campuses.manage");
       return store.write(actor.staffId, (tx) => {
+        assertFreeAddress(tx.rows, input.name, null);
         const campus = tx.insert("campuses", { ...input, active: true, setupComplete: false });
         tx.insert("campus_settings", { campusId: campus.id, followUpAfterAbsences: 3 });
         audit(tx, actor, "campus.updated", { campusId: campus.id, entityId: campus.id, detail: "Campus added" });
@@ -49,6 +60,7 @@ export function createCampusRepository(store: MockStore): CampusRepository {
     async update(actor, id, input) {
       assertCan(actor, "campuses.manage");
       return store.write(actor.staffId, (tx) => {
+        assertFreeAddress(tx.rows, input.name, id);
         const campus = tx.update("campuses", id, input);
         audit(tx, actor, "campus.updated", { campusId: id, entityId: id, detail: "Campus details changed" });
         return campus;
@@ -179,6 +191,7 @@ export function createSetupRepository(store: MockStore): SetupRepository {
         }
         for (const assignment of tx.rows.staff_assignments.filter((item) => item.blockId === blockId)) {
           tx.remove("staff_assignments", assignment.id);
+          audit(tx, actor, "staff.updated", { campusId, entityId: assignment.staffId, detail: "Block removed, so access to it ended" });
         }
         tx.update("blocks", blockId, { archived: true });
       }),

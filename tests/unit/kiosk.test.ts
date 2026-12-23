@@ -86,6 +86,21 @@ describe("the family PIN", () => {
     await expect(familyChildren()).resolves.toHaveLength(2);
   });
 
+  it("stops all guessing for the day after 15 wrong PINs, for known and unknown numbers alike, until staff set a new one", async () => {
+    const guess = (phone: string, pin = "9999") => familyChildren({ phone, pin }).catch((error: Error) => error.message);
+    for (const start of [0, 11, 22]) {
+      inMinutes(start);
+      for (let index = 0; index < 5; index++) expect(await guess(login.phone)).toBe(await guess("0800 555 9999"));
+    }
+    inMinutes(60);
+    expect(await guess(login.phone, login.pin)).toMatch(/Too many tries today/);
+    expect(await guess("0800 555 9999")).toMatch(/Too many tries today/);
+    const { guardians } = await t.rows();
+    const { familyId } = guardians.find((item) => item.phone === "+2348000000001" && item.campusId === kiosk.campusId)!;
+    await t.data.families.setPin(t.actor("campus_admin"), familyId, "4821");
+    await expect(familyChildren({ ...login, pin: "4821" })).resolves.toHaveLength(2);
+  });
+
   it("starts counting again after a right PIN", async () => {
     for (let index = 0; index < 4; index++) await familyChildren({ ...login, pin: "9999" }).catch(() => undefined);
     await familyChildren();
@@ -242,9 +257,9 @@ describe("ways around the code or the warning", () => {
     const child = children.find((item) => teacher.classIds.includes(item.classId) && item.campusId === teacher.campusId)!;
     const family = families.findIndex((item) => item.id === child.familyId);
     const phone = guardians.find((item) => item.familyId === child.familyId)!.phone;
-    await t.data.families.setPin(t.actor("campus_admin"), families[family].id, "4321");
+    await t.data.families.setPin(t.actor("campus_admin"), families[family].id, "4821");
     await t.data.attendance.mark(teacher, serviceId, child.id, "present");
-    const login = { phone, pin: "4321" };
+    const login = { phone, pin: "4821" };
     const { code } = await t.data.kiosk.signIn(kiosk, serviceId, login, [child.id]);
 
     await expect(t.data.attendance.mark(teacher, serviceId, child.id, null)).rejects.toMatchObject(conflict);

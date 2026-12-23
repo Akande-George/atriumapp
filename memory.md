@@ -11,7 +11,8 @@
 - Phase 7, birthdays and announcements: done
 - Phase 8, sermon series plan: done
 - Phase 9, dashboard, reports, campus and overall service reports: done
-- Next: phase 10, final check
+- Phase 10, final check: done
+- Next: phase 11, connect Supabase. Do not start until asked. The plan is in `SUPABASE-PLAN.md`
 
 ## Decisions
 
@@ -49,6 +50,14 @@
 - **PDF fonts** are complete files in `assets/fonts` (open licence, kept beside them). `fonts.ts` works around a fault in `@react-pdf/renderer` 4.9.2 that put Yoruba tone marks beside their letters. In large headings (Anton SC) a mark on a capital letter still sits too low.
 - **PDF footer** is placed from the top of the page and before the content. Any other way, it showed on the last page only.
 - **Dates** outside 1900 to 2099 are refused everywhere, so moving lessons cannot make a date the app cannot read.
+- **Security headers** are set in `next.config.ts`. Scripts may come from this site only. Inline scripts are allowed, because blocking them needs a new code on every request, which would stop Next.js saving ready-made pages. Reconsider this in phase 11.
+- **Campus isolation:** `tests/unit/campus-isolation.test.ts` calls every repository method as each Lagos role with Ilorin's ids. A new method without an entry there fails the type check.
+- **Security review in phase 10** found nothing critical and no way to another campus's records. Its six smaller findings were fixed, each with a test except the greeting in the worker's WhatsApp link.
+- **Family PIN guessing:** 5 wrong tries lock for 10 minutes. 15 in a day lock that phone number until the next day, or until a coordinator or admin sets a new PIN. PINs such as 0000 and 1234 are refused.
+- **Report downloads** use `download`, which writes to the audit log. Service names and lesson topics are checked for children's names when a report is submitted.
+- **Campus names** that would share one parents' page address are refused.
+- **Dialogs** all use `FormDialog`, which gives focus back to the button that opened it. Without that, keyboard users lost their place.
+- **Slow internet:** at 400 kbit/s with a 400 ms delay and nothing saved, the register's names show in 2.8 seconds and the whole page is 415 KB.
 - **Browser tests** need the computer awake. With the lid closed, tests time out for no real reason.
 
 ## Assumptions
@@ -106,6 +115,10 @@
 - Report file names end in `-v2` and so on for a revised version, and include the service name when a campus had two services that day. An overall report for dates that are not a full week has both dates in its name.
 - The all-campuses home page shows closed services in the last 7 days, whether or not a report was submitted.
 
+- A coordinator can move a child they can see into a class outside their blocks. After that, they no longer see the child.
+- Desk staff can open a child's full record except the care notes, and see parents' phone numbers on birthdays.
+- Someone at a kiosk who types many wrong pickup codes can stop code entry at that campus for 5 minutes. Staff can still release children by hand.
+
 ## How to test by hand
 
 1. Run `npm run dev` and open http://localhost:3000/dev/components
@@ -135,6 +148,11 @@
 25. As Manchester campus admin, open "Reports" and the newest service's report. Write remarks, submit it, download the PDF, then choose "Correct this report"
 26. As church admin on "All campuses", open "Reports", then "Overall report". Start it for last week, finish it and choose "Share"
 
+27. At the kiosk, enter a wrong PIN 5 times. It locks for 10 minutes
+28. Open a register and mark a child using only the Tab and Enter keys
+
 ## Open points
+
+- Nobody has tested the app with a real screen reader, on a real Android phone or on a real weak connection. The checks were automatic, or simulated in Chrome.
 
 - The dev server showed one hydration warning on the preview page during the first cold start. It did not come back in 24 further loads, so the cause is unknown. Browser tests now fail on any console or page error.

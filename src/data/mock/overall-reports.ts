@@ -3,6 +3,7 @@ import { addDays, daysBetween, todayIn } from "@/lib/dates";
 import { AppError, notFoundError } from "@/lib/errors";
 import { assertCan } from "@/lib/permissions";
 import type { Actor, Campus, Id, OverallCampus, OverallNumbers, OverallReport, OverallReportTexts, Service } from "@/types";
+import { audit } from "./audit";
 import { differentChildren, isWithin } from "./reports";
 import { assertNoChildDetails, latestReport, latestSubmitted } from "./service-reports";
 import type { MockStore, Transaction } from "./store";
@@ -167,6 +168,17 @@ export function createOverallReportRepository(store: MockStore): OverallReportRe
         const report = find(rows, id);
         const numbers = report.numbers ?? overallNumbers(rows, { from: report.from, to: report.to });
         return { report, numbers, suggested: suggestedTexts(numbers) };
+      });
+    },
+
+    async download(actor, id) {
+      assertChurchAdmin(actor);
+      return store.write(actor.staffId, (tx) => {
+        const report = find(tx.rows, id);
+        const { numbers, submittedAt } = report;
+        if (!numbers || !submittedAt) throw notFoundError();
+        audit(tx, actor, "data.exported", { campusId: null, entityId: id, detail: `Overall report PDF, version ${report.version}` });
+        return { report: { ...report, submittedAt }, numbers };
       });
     },
 

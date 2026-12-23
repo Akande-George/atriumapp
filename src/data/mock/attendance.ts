@@ -1,7 +1,7 @@
 import type { AttendanceRepository, FollowUp, RegisterRow } from "@/data/contracts";
 import { absencesInARow, attendancePercentage, type CountedChild } from "@/lib/attendance";
 import { addDays } from "@/lib/dates";
-import { AppError } from "@/lib/errors";
+import { AppError, notFoundError } from "@/lib/errors";
 import { assertCan, can, campusOf } from "@/lib/permissions";
 import type { Actor, AttendanceSource, Child, ChildAttendanceStatus, Id, Service } from "@/types";
 import { canSeeChild, childName, coversClass, findChild, primaryGuardian, todayAt } from "./access";
@@ -174,6 +174,8 @@ export function createAttendanceRepository(store: MockStore): AttendanceReposito
         const { rows } = tx;
         const service = findService(rows, actor, serviceId);
         const child = findChild(rows, actor, childId);
+        // A church admin on "All campuses" passes both checks above, so they are compared with each other too.
+        if (child.campusId !== service.campusId) throw notFoundError();
         const record = rows.child_attendance.find((item) => item.serviceId === serviceId && item.childId === childId);
         if ((record?.status ?? null) === status) return;
         if (service.status === "closed") throw new AppError("conflict", "This service is closed. A coordinator or admin can correct it.");

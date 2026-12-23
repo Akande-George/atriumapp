@@ -66,7 +66,7 @@ export default async function WorkerPage({ params }: PageProps<"/workers/[id]">)
             { label: "Sign-in account", value: worker.staffId ? "Linked" : "None" },
           ]}
         />
-        <ContactButtons name={worker.fullName} phone={worker.phone} whatsapp={worker.phone} message={`Hello ${worker.fullName.split(" ")[0]}`} />
+        <ContactButtons name={worker.fullName} phone={worker.phone} whatsapp={worker.phone} message="Hello from children's church" />
       </PageSection>
       <PageSection title="Attendance">
         <AttendanceHistory

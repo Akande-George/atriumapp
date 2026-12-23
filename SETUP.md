@@ -52,3 +52,21 @@ Demo login refuses to run in production unless you allow it.
 3. Run `npm test`.
 4. Run `npm run build`.
 5. Run `npm run test:e2e`. This needs Google Chrome installed.
+
+## Guides
+
+- `docs/WORKER-GUIDE.md`: one page for workers, ready to print
+- `docs/DATA-PROTECTION.md`: what to confirm about consent and keeping records before launch
+- `SUPABASE-PLAN.md`: the full plan for connecting the real database
+
+## Later: connect Supabase
+
+Do not start this yet. It is phase 11, and it begins only when you ask.
+
+1. Read `docs/DATA-PROTECTION.md` and get answers from your advisers.
+2. Create a Supabase account and two projects, one for testing and one for real use.
+3. Choose the region for the real project. `SUPABASE-PLAN.md` explains the choice.
+4. Choose a hosting account, a web address and an email sending service.
+5. Write down the first church admin's name and email, and each campus's address and blocks.
+6. Ask for phase 11. You will then be told which keys to put in a file named `.env.local`. Never paste keys into a chat or save them in git.
+7. Test every role on the testing project before any real record goes in.

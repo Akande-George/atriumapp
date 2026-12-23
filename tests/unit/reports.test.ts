@@ -116,7 +116,7 @@ describe("service reports", () => {
     const { child_attendance } = await t.rows();
     const absent = child_attendance.find((item) => item.serviceId === serviceId && item.status === "absent")!;
     await t.data.attendance.correct(admin, serviceId, absent.childId, "present", "Missed on the day");
-    const unchanged = await t.data.serviceReports.get(admin, before.id);
+    const unchanged = await t.data.serviceReports.download(admin, before.id);
     expect(unchanged.report.numbers).toEqual(before.numbers);
 
     await t.data.serviceReports.submit(admin, serviceId, words({ remarks: "Count corrected" }));
@@ -132,10 +132,27 @@ describe("service reports", () => {
     await expect(t.data.serviceReports.saveDraft(admin, open, words())).rejects.toMatchObject(conflict);
     const serviceId = await serviceOn("Ilorin");
     const child = (await t.rows()).children.find((item) => item.campusId === admin.campusId)!;
-    for (const text of [`Well done ${child.firstName.toUpperCase()} ${child.lastName}`, "Call 0803 000 0001 today", "Call +234-803-000-0001"]) {
+    for (const text of [`Well done ${child.firstName.toUpperCase()} ${child.lastName}`, "Call 0803 000 0001 today", "Call +234-803-000-0001", "Call 0803.123.4567"]) {
       await expect(t.data.serviceReports.saveDraft(admin, serviceId, words({ remarks: text }))).rejects.toMatchObject(invalid);
     }
     await expect(t.data.serviceReports.saveDraft(admin, serviceId, words({ needs: "20 chairs by 2027-04-01" }))).resolves.toBeUndefined();
+  });
+
+  it("refuses a child's name that comes from a lesson topic", async () => {
+    const admin = t.actor("campus_admin", "Manchester");
+    const serviceId = await serviceOn("Manchester");
+    const { children, lessons } = await t.rows();
+    const child = children.find((item) => item.campusId === admin.campusId)!;
+    const lesson = lessons.find((item) => item.topic === "The two builders")!;
+    await t.store.write(null, (tx) => void tx.update("lessons", lesson.id, { topic: `Prayer for ${child.firstName} ${child.lastName}` }));
+    await expect(t.data.serviceReports.submit(admin, serviceId, words())).rejects.toMatchObject(invalid);
+  });
+
+  it("writes each PDF download to the audit log", async () => {
+    const admin = t.actor("campus_admin");
+    const [{ id }] = (await t.data.serviceReports.forService(admin, await serviceOn("Ilorin"))).submitted;
+    await t.data.serviceReports.download(admin, id);
+    expect((await t.rows()).audit_logs).toContainEqual(expect.objectContaining({ action: "data.exported", entityId: id, actorName: admin.name }));
   });
 
   it("cannot be read or written from another campus, or by other roles", async () => {
@@ -143,10 +160,10 @@ describe("service reports", () => {
     const serviceId = await serviceOn("Ilorin");
     const [{ id }] = (await t.data.serviceReports.forService(t.actor("campus_admin"), serviceId)).submitted;
     await expect(t.data.serviceReports.forService(lagos, serviceId)).rejects.toMatchObject(notFound);
-    await expect(t.data.serviceReports.get(lagos, id)).rejects.toMatchObject(notFound);
+    await expect(t.data.serviceReports.download(lagos, id)).rejects.toMatchObject(notFound);
     await expect(t.data.serviceReports.submit(lagos, serviceId, words())).rejects.toMatchObject(notFound);
     for (const role of ["teacher", "desk", "kiosk"] as Role[]) {
-      await expect(t.data.serviceReports.get(t.actor(role), id)).rejects.toMatchObject(forbidden);
+      await expect(t.data.serviceReports.download(t.actor(role), id)).rejects.toMatchObject(forbidden);
     }
   });
 });
@@ -181,6 +198,7 @@ describe("the overall report", () => {
     const church = t.actor("church_admin", null);
     const id = await t.data.overallReports.start(church, LAST_WEEK);
     expect(await t.data.overallReports.start(church, LAST_WEEK)).toBe(id);
+    await expect(t.data.overallReports.download(church, id)).rejects.toMatchObject(notFound);
     await t.data.overallReports.finish(church, id, summary({ openingNote: "Thank you all" }));
     await t.data.serviceReports.submit(t.actor("campus_admin", "Manchester"), await serviceOn("Manchester"), words());
     expect((await t.data.overallReports.get(church, id)).numbers.includedCount).toBe(2);
@@ -203,6 +221,7 @@ describe("the overall report", () => {
         t.data.overallReports.submissions(actor, LAST_WEEK),
         t.data.overallReports.start(actor, LAST_WEEK),
         t.data.overallReports.get(actor, id),
+        t.data.overallReports.download(actor, id),
         t.data.overallReports.finish(actor, id, summary()),
       ]) {
         await expect(attempt).rejects.toMatchObject(forbidden);

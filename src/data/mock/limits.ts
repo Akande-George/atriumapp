@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { Id } from "@/types";
 import type { Transaction } from "./store";
 import type { Rows } from "./tables";
 
@@ -9,6 +10,14 @@ const hashed = (key: string) => createHash("sha256").update(key).digest("hex");
 export function triesUsed(rows: Rows, key: string, now: Date): number {
   const row = rows.rate_limits.find((item) => item.key === hashed(key));
   return row && row.endsAt > now.toISOString() ? row.count : 0;
+}
+
+/** Wrong family PINs for one phone number in a day, whether or not the number is known. */
+export const dailyLoginKey = (campusId: Id, phone: string) => `login-day:${campusId}:${phone}`;
+
+export function clearTries(tx: Transaction, key: string): void {
+  const row = tx.rows.rate_limits.find((item) => item.key === hashed(key));
+  if (row) tx.remove("rate_limits", row.id);
 }
 
 /** Adds a try and returns the new total. The window starts at the first try. */

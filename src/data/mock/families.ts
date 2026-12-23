@@ -1,4 +1,5 @@
 import type { FamilyRepository } from "@/data/contracts";
+import { EASY_PIN_MESSAGE, isEasyPin } from "@/lib/easy-pin";
 import { AppError, forbiddenError, notFoundError } from "@/lib/errors";
 import { assertCan, can, campusOf } from "@/lib/permissions";
 import { phoneMatches } from "@/lib/phone";
@@ -6,6 +7,7 @@ import { hashPin } from "@/lib/pin";
 import type { Actor, Id } from "@/types";
 import { campusRow, canSeeChild, canSeeFamily, childName, findFamily, primaryGuardian, toPhone } from "./access";
 import { audit } from "./audit";
+import { clearTries, dailyLoginKey } from "./limits";
 import type { MockStore, Transaction } from "./store";
 
 const MAX_RESULTS = 20;
@@ -136,6 +138,10 @@ export function createFamilyRepository(store: MockStore, removeFile: (id: Id) =>
       await store.write(actor.staffId, (tx) => {
         const family = findFamily(tx.rows, actor, familyId);
         if (family.pinHash && !can(actor, "children.manage")) throw forbiddenError();
+        if (isEasyPin(pin)) throw new AppError("invalid", EASY_PIN_MESSAGE);
+        for (const guardian of tx.rows.guardians.filter((item) => item.familyId === familyId)) {
+          clearTries(tx, dailyLoginKey(family.campusId, guardian.phone));
+        }
         tx.update("families", familyId, { pinHash: hashPin(pin), pinFailedCount: 0, pinLockedUntil: null });
         audit(tx, actor, "family.updated", { campusId: family.campusId, entityId: familyId, detail: "Family PIN set" });
       });

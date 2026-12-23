@@ -8,6 +8,8 @@ export function fileResponse({ bytes, contentType, name }: { bytes: Uint8Array; 
       "Content-Length": String(bytes.length),
       // Kept briefly to save data on slow connections, and never by shared caches.
       "Cache-Control": "private, max-age=300",
+      // On a shared device, the next person's sign-in must not reuse the copy.
+      Vary: "Cookie",
       "Content-Security-Policy": "default-src 'none'; sandbox",
       "X-Content-Type-Options": "nosniff",
       ...(name ? { "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}` } : {}),

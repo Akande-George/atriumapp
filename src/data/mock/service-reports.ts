@@ -4,6 +4,7 @@ import { AppError, notFoundError } from "@/lib/errors";
 import { assertCan } from "@/lib/permissions";
 import type { Actor, Id, ReportTexts, Service, ServiceReport, ServiceReportNumbers } from "@/types";
 import { campusRow, isInCampus } from "./access";
+import { audit } from "./audit";
 import { findService } from "./services";
 import type { MockStore, Transaction } from "./store";
 import type { Rows } from "./tables";
@@ -18,15 +19,15 @@ const isSubmitted = (report: ServiceReport): report is SubmittedServiceReport =>
 export const latestSubmitted = (rows: Rows, serviceId: Id): SubmittedServiceReport | undefined => versionsOf(rows, serviceId).find(isSubmitted);
 
 /** Reports hold numbers only. This catches a phone number or a child's full name typed by mistake. */
-export function assertNoChildDetails(rows: Rows, campusId: Id | null, texts: Record<string, string | null>): void {
+export function assertNoChildDetails(rows: Rows, campusId: Id | null, texts: Record<string, string | null>, place = ""): void {
   const text = Object.values(texts).filter(Boolean).join("\n").toLowerCase();
-  if (/\d(?:[\s()-]?\d){9,}/.test(text)) throw new AppError("invalid", "Take out the phone number. Reports hold numbers of people only.");
+  if (/\d(?:[\s().\/-]{0,3}\d){9,}/.test(text)) throw new AppError("invalid", `Take out the phone number${place}. Reports hold numbers of people only.`);
   const named = rows.children.some(
     (child) =>
       (campusId === null || child.campusId === campusId) &&
       [child.firstName, child.preferredName].some((first) => first && text.includes(`${first} ${child.lastName}`.toLowerCase())),
   );
-  if (named) throw new AppError("invalid", "Take out the child's name. Reports never name children.");
+  if (named) throw new AppError("invalid", `Take out the child's name${place}. Reports never name children.`);
 }
 
 function lessonsTaught(rows: Rows, service: Service): ServiceReportNumbers["lessons"] {
@@ -143,21 +144,26 @@ export function createServiceReportRepository(store: MockStore): ServiceReportRe
       assertCan(actor, "reports.submit");
       await store.write(actor.staffId, (tx) => {
         const { service, report } = saveTexts(tx, actor, serviceId, texts);
+        const numbers = reportNumbers(tx.rows, service);
+        const typed = [service.name, ...numbers.lessons.flatMap(({ topic, biblePassage }) => [topic, biblePassage])];
+        assertNoChildDetails(tx.rows, service.campusId, Object.fromEntries(typed.entries()), " from the service name or lesson");
         tx.update("service_reports", report.id, {
           status: "submitted",
           submittedByName: actor.name,
           submittedAt: tx.now.toISOString(),
-          numbers: reportNumbers(tx.rows, service),
+          numbers,
         });
       });
     },
 
-    async get(actor, id) {
+    async download(actor, id) {
       assertCan(actor, "reports.view");
-      return store.read((rows) => {
+      return store.write(actor.staffId, (tx) => {
+        const { rows } = tx;
         const report = rows.service_reports.find((item) => item.id === id);
         if (!report || !isInCampus(actor, report) || !isSubmitted(report)) throw notFoundError();
         const service = findService(rows, actor, report.serviceId);
+        audit(tx, actor, "data.exported", { campusId: report.campusId, entityId: id, detail: `Service report PDF, version ${report.version}` });
         return { report, sharesDay: sharesDay(rows, service), timezone: campusRow(rows, report.campusId).timezone };
       });
     },

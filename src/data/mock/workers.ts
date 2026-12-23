@@ -244,6 +244,7 @@ export function createWorkerAttendanceRepository(store: MockStore): WorkerAttend
         const { rows } = tx;
         const service = findService(rows, actor, serviceId);
         const worker = findWorker(rows, actor, workerId);
+        if (worker.campusId !== service.campusId) throw notFoundError();
         if (service.status === "closed") throw new AppError("conflict", "This service is closed. Correct it with a reason instead.");
         const record = rows.worker_attendance.find((item) => item.serviceId === serviceId && item.workerId === workerId);
         if (!mark) {

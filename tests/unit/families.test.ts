@@ -68,6 +68,9 @@ describe("families", () => {
     const family = await familyIn("Ilorin");
     await expect(t.data.families.setPin(t.actor("desk"), family.id, "4821")).rejects.toMatchObject(forbidden);
     await expect(t.data.families.setPin(t.actor("campus_admin"), family.id, "48a1")).rejects.toMatchObject({ code: "invalid" });
+    for (const easy of ["0000", "1234", "8765"]) {
+      await expect(t.data.families.setPin(t.actor("campus_admin"), family.id, easy)).rejects.toMatchObject({ code: "invalid" });
+    }
     await t.data.families.setPin(t.actor("campus_admin"), family.id, "4821");
     const saved = (await familyIn("Ilorin")).pinHash!;
     expect(saved).not.toContain("4821");

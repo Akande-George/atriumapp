@@ -8,13 +8,16 @@ import { hashPin, verifyPin } from "@/lib/pin";
 import type { Actor, AttendanceSource, Child, Family, Id, Service } from "@/types";
 import { campusRow, canSeeChild, childName, findFamily, todayAt } from "./access";
 import { signIn } from "./attendance";
-import { addTry, triesUsed } from "./limits";
+import { addTry, dailyLoginKey, triesUsed } from "./limits";
 import { findService } from "./services";
 import type { MockStore, Transaction } from "./store";
 import type { Rows } from "./tables";
 
 const PIN_TRIES = 5;
 const LOCK_MINUTES = 10;
+/** After this many wrong PINs in a day, only staff can help. Short locks alone would let someone keep guessing. */
+const PIN_TRIES_PER_DAY = 15;
+const DAY_MINUTES = 24 * 60;
 const DEVICE_WINDOW_MINUTES = 5;
 /** Finding a family and then signing in uses two, so this is 30 families. */
 const LOGINS_PER_DEVICE = 60;
@@ -26,6 +29,7 @@ const REPEAT_WINDOW_MS = 2 * 60_000;
 
 const wrongLogin = () => new AppError("invalid", "That phone number and PIN do not match. Try again, or ask someone at the desk.");
 const lockedLogin = () => new AppError("locked", "Too many tries. Wait 10 minutes, or ask someone at the desk.");
+const lockedForToday = () => new AppError("locked", "Too many tries today. Ask someone at the desk to help you.");
 const deviceLimit = () => new AppError("rate_limited", "Too many tries on this screen. Wait 5 minutes, or ask someone at the desk.");
 
 /** Compared when a phone number is unknown, so both kinds of wrong answer take the same time. */
@@ -109,13 +113,17 @@ function checkLogin(tx: Transaction, actor: Actor, campusId: Id, { phone: typed,
   if (addTry(tx, `login:${actor.deviceId}`, DEVICE_WINDOW_MINUTES) > LOGINS_PER_DEVICE) return deviceLimit();
   const now = tx.now.toISOString();
   const phone = normalisePhone(typed, campusRow(rows, campusId).phoneCountryCode);
+  const typedNumber = phone ?? typed.replace(/\D/g, "");
+  const dayKey = dailyLoginKey(campusId, typedNumber);
+  if (triesUsed(rows, dayKey, tx.now) >= PIN_TRIES_PER_DAY) return lockedForToday();
   const families = rows.families.filter(
     (family) => family.campusId === campusId && rows.guardians.some((item) => item.familyId === family.id && item.phone === phone),
   );
   if (families.length === 0) {
-    const key = `phone:${campusId}:${phone ?? typed.replace(/\D/g, "")}`;
+    const key = `phone:${campusId}:${typedNumber}`;
     verifyPin(pin, NO_PIN);
     if (triesUsed(rows, key, tx.now) >= PIN_TRIES) return lockedLogin();
+    addTry(tx, dayKey, DAY_MINUTES);
     return addTry(tx, key, LOCK_MINUTES) >= PIN_TRIES ? lockedLogin() : wrongLogin();
   }
 
@@ -125,6 +133,7 @@ function checkLogin(tx: Transaction, actor: Actor, campusId: Id, { phone: typed,
     if (match.pinFailedCount > 0 || match.pinLockedUntil) tx.update("families", match.id, { pinFailedCount: 0, pinLockedUntil: null });
     return match;
   }
+  if (unlocked.length > 0) addTry(tx, dayKey, DAY_MINUTES);
   let locked = families.length - unlocked.length;
   for (const family of unlocked) {
     const failed = family.pinFailedCount + 1;
