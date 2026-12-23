@@ -11,19 +11,21 @@ type KioskService = { id: string; name: string; startTime: string; canSignIn: bo
 type KioskHomeProps = CheckInActions & {
   services: KioskService[];
   requestPickup: ServerAction<{ code: string }, { firstNames: string[] }>;
+  /** True on a parent's own phone. */
+  ownPhone?: boolean;
   /** Shown under the buttons on the first screen only. */
   children?: ReactNode;
 };
 
-export function KioskHome({ services, findChildren, signIn, requestPickup, children }: KioskHomeProps) {
+export function KioskHome({ services, findChildren, signIn, requestPickup, ownPhone, children }: KioskHomeProps) {
   const [screen, setScreen] = useState<{ name: "start" | "choose" | "collect" } | { name: "signIn"; serviceId: string }>({ name: "start" });
   const start = () => setScreen({ name: "start" });
   const today = services.filter((service) => service.canSignIn);
 
   if (screen.name === "signIn") {
-    return <CheckInPanel serviceId={screen.serviceId} findChildren={findChildren} signIn={signIn} onDone={start} />;
+    return <CheckInPanel serviceId={screen.serviceId} findChildren={findChildren} signIn={signIn} onDone={start} ownPhone={ownPhone} />;
   }
-  if (screen.name === "collect") return <CollectPanel requestPickup={requestPickup} onDone={start} />;
+  if (screen.name === "collect") return <CollectPanel requestPickup={requestPickup} onDone={start} ownPhone={ownPhone} />;
   if (screen.name === "choose") {
     return (
       <div className="grid gap-4">

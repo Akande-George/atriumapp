@@ -23,7 +23,10 @@ export async function kioskSignInAction(input: z.input<typeof kioskSignInSchema>
     schema: kioskSignInSchema,
     input,
     changesPage: false,
-    run: (actor, { serviceId, childIds, ...login }) => data.kiosk.signIn(actor, serviceId, login, childIds),
+    run: async (actor, { serviceId, childIds, ...login }) => {
+      const { code } = await data.kiosk.signIn(actor, serviceId, login, childIds);
+      return { code };
+    },
   });
 }
 

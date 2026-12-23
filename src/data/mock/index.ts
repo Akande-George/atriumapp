@@ -28,6 +28,7 @@ import { createServiceRepository } from "./services";
 import { createLocalStorage } from "./storage";
 import { MockStore } from "./store";
 import { TABLE_NAMES } from "./tables";
+import { createVisits } from "./visits";
 import { createWorkerAttendanceRepository, createWorkerRepository } from "./workers";
 
 const globalStore = globalThis as typeof globalThis & { atriumStore?: MockStore; atriumTables?: string };
@@ -69,6 +70,7 @@ export function createMockData(
     pickups: createPickupRepository(store),
     kiosk: createKioskRepository(store),
     signIns: createSignInRepository(store),
+    visits: createVisits(store, dataFolder()),
     workers: createWorkerRepository(store),
     birthdays: createBirthdayRepository(store),
     announcements: createAnnouncementRepository(store, storage),

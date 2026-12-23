@@ -107,6 +107,7 @@ A wrong PIN must be returned as an answer, not raised as an error. An error woul
 - A `proxy.ts` file refreshes the session, as Supabase's guide for Next.js describes. Send its cache headers too, so a shared cache can never hold someone's session.
 - The head admin's chosen campus stays in its own signed, http-only cookie. The server checks it on each request.
 - Each kiosk gets its own account with the `kiosk` role.
+- Parents who scan the QR code get no Supabase account. `src/data/mock/visits.ts` moves over as it is, with its own server-only secret, and every change still goes through our server.
 - Turn on two-step sign-in for head admins, campus admins and HODs.
 - Remove the demo login. Its code must not run when Supabase is on.
 

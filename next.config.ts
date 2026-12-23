@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { localAddresses } from "./src/lib/local-network";
 
 const isDev = process.env.NODE_ENV === "development";
 
@@ -27,6 +28,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Lets a phone on the same Wi-Fi use the app while developing, to try the QR code.
+  allowedDevOrigins: isDev ? localAddresses() : [],
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

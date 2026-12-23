@@ -195,7 +195,7 @@ describe("signing in", () => {
     const { code } = await t.data.kiosk.signIn(kiosk, serviceId, login, [first.id]);
     inMinutes(5);
     // The code was shown once already, so it is not shown again.
-    expect(await t.data.kiosk.signIn(kiosk, serviceId, login, [later.id])).toEqual({ code: null });
+    expect(await t.data.kiosk.signIn(kiosk, serviceId, login, [later.id])).toEqual({ code: null, pickupCodeId: expect.any(String) });
     expect((await t.data.kiosk.requestPickup(kiosk, code!)).firstNames).toHaveLength(2);
   });
 

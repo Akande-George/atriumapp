@@ -55,6 +55,9 @@
 - **WhatsApp links** need the parent's number in the link, because that is how WhatsApp opens a chat. The ready-made message never holds a child's name.
 - **Kiosk data:** `KioskChild` in `src/data/contracts/kiosk.ts` is everything a kiosk may know: first name, class and sign-in state. A test checks the exact fields.
 - **Who can use the family PIN at the kiosk:** the parents, and the people who may collect, each with their own phone number. The family page lists the numbers that work. Someone taken off the list may still know the PIN and a parent's number, so the app asks staff to set a new PIN. A worker still releases children only to people on the list.
+- **QR code at the kiosk:** the kiosk's first screen shows a QR code. A parent scans it with their own phone and gets the kiosk screens at `/scan`. The scan gives the phone the access of that kiosk (`visits.ts`), in cookies with their own keys that are sent to `/scan` only, so it is never a staff session. The code changes every 30 seconds and works for 2 minutes; a scan lasts 20 minutes. The PIN is still needed, and only a worker signs a child out.
+- **A parent's phone remembers** the phone number (in the browser) and, for 12 hours, the pickup code it was given. After a new scan it can ask for pickup without typing the code. It never learns a code that was given somewhere else. Phones have a shared limit of 60 wrong tries in 5 minutes, which does not stop the kiosk.
+- **Trying the QR code while developing:** when the kiosk is open at `localhost`, the code uses this computer's Wi-Fi address (`local-network.ts`), and `next.config.ts` allows it. The QR drawing uses the small `uqr` package.
 - **Wrong tries** are saved, not thrown, inside `kiosk.ts`, because a thrown error undoes the change and would lose the count. Unknown phone numbers lock in the same way as real ones, so the error never shows which numbers exist.
 - **Limits per device** use an extra table, `rate_limits`, with hashed keys. The device is the kiosk's own sign-in (`deviceId`). Limits are 60 phone and PIN checks (about 30 families) and 10 wrong codes in 5 minutes. Wrong codes are also counted for the campus (40), because a new kiosk session gets a new `deviceId`.
 - **Pickup codes** stay attached. Undoing a sign-in keeps the code open, so marking the child again cannot skip it, and only the HOD or an admin can undo one.
@@ -182,6 +185,8 @@
 32. Sign in as HOD of Atrium. The menu matches the campus admin's. Under "Staff", only workers and the kiosk can be changed
 
 33. Add two more services for coming days. On the first one's "Change schedule" page, choose "Use for other services", tick both and copy
+
+To try the QR code: open a service for today, sign in as Kiosk on the computer, and scan the code with a phone on the same Wi-Fi. Sign in with a phone number and PIN from `SETUP.md`. Scan again and choose "Collect my children". As a worker, open "Pickup" and see "Family is here".
 
 ## Open points
 

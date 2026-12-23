@@ -11,7 +11,7 @@ import { createTestData, TODAY, type TestData } from "./helpers";
 type Call = (actor: Actor) => Promise<unknown>;
 /** TypeScript refuses this file when a repository method is missing here, so a new one cannot be forgotten. */
 type Calls = {
-  [Repository in Exclude<keyof DataLayer, "auth">]: { [Method in keyof DataLayer[Repository]]: { refused: Call; as?: string } | { nothingForeign: Call } };
+  [Repository in Exclude<keyof DataLayer, "auth" | "visits">]: { [Method in keyof DataLayer[Repository]]: { refused: Call; as?: string } | { nothingForeign: Call } };
 };
 
 const ROLES: Role[] = ["campus_admin", "hod", "worker", "kiosk"];
@@ -129,6 +129,7 @@ beforeEach(async () => {
   const worker = rows.workers.find((item) => item.campusId === ilorin.campusId)!;
   const pickupId = rows.authorised_pickups.find((item) => item.campusId === ilorin.campusId)!.id;
   const checkInId = rows.check_ins.find((item) => item.childId === foreignChild.id && item.serviceId === openService)!.id;
+  const foreignCode = rows.pickup_codes.find((item) => item.serviceId === openService)!;
   const closedService = rows.services.find((item) => item.campusId === ilorin.campusId && item.status === "closed")!.id;
   const reportId = rows.service_reports.find((item) => item.campusId === ilorin.campusId)!.id;
   const fileId = rows.lesson_files.find((item) => item.lessonId === lessonId)!.fileId;
@@ -269,6 +270,7 @@ beforeEach(async () => {
       openServices: { nothingForeign: (a) => data.kiosk.openServices(a) },
       findChildren: { refused: (a) => data.kiosk.findChildren(a, openService, { phone, pin: "1200" }) },
       signIn: { refused: (a) => data.kiosk.signIn(a, openService, { phone, pin: "1200" }, [foreignChild.id]) },
+      family: { nothingForeign: (a) => data.kiosk.family(a, { pickupCodeId: foreignCode.id, code: foreignCode.code }) },
       // Checked on its own below, because a wrong code is "invalid", not "not found".
       requestPickup: { nothingForeign: (a) => data.kiosk.requestPickup(a, code!).catch(() => null) },
     },

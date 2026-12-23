@@ -2,7 +2,7 @@ import "server-only";
 import { refresh } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
-import { getActor } from "@/features/session";
+import { getActor as getStaff } from "@/features/session";
 import type { ActionResult } from "@/lib/action-result";
 import { AppError } from "@/lib/errors";
 import { can, type Permission } from "@/lib/permissions";
@@ -14,6 +14,9 @@ type ActionOptions<Schema extends z.ZodType, Data> = {
   input: unknown;
   /** False when nothing on the page changes, so it is not loaded again. */
   changesPage?: boolean;
+  /** Who is asking, when it is not a signed-in member of staff. */
+  getActor?: () => Promise<Actor | null>;
+  signedOutMessage?: string;
   run: (actor: Actor, input: z.output<Schema>) => Promise<Data>;
 };
 
@@ -23,10 +26,12 @@ export async function runAction<Schema extends z.ZodType, Data>({
   schema,
   input,
   changesPage = true,
+  getActor = getStaff,
+  signedOutMessage = "You have been signed out. Sign in and try again.",
   run,
 }: ActionOptions<Schema, Data>): Promise<ActionResult<Data>> {
   const actor = await getActor();
-  if (!actor) return { ok: false, message: "You have been signed out. Sign in and try again." };
+  if (!actor) return { ok: false, message: signedOutMessage };
   if (!can(actor, permission)) return { ok: false, message: "You do not have permission to do that." };
 
   const parsed = schema.safeParse(input);

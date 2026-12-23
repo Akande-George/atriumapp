@@ -13,7 +13,7 @@ import type { MockStore } from "./store";
 const COOKIE = "atrium_session";
 const MAX_AGE_SECONDS = 60 * 60 * 12;
 
-function isAvailable(): boolean {
+export function isAvailable(): boolean {
   return process.env.NODE_ENV !== "production" || process.env.ALLOW_DEMO_MODE === "true";
 }
 
@@ -21,7 +21,7 @@ function assertAvailable(): void {
   if (!isAvailable()) throw new AppError("forbidden", "Demo login is turned off.");
 }
 
-function sessionKey(dataFolder: string): Uint8Array {
+export function sessionKey(dataFolder: string): Uint8Array {
   const configured = process.env.SESSION_SECRET;
   if (configured && configured.length >= 32) return new TextEncoder().encode(configured);
   if (process.env.NODE_ENV === "production") {

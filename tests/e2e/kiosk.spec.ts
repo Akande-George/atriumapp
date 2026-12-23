@@ -1,4 +1,5 @@
-import type { Page } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
+import jsQR from "jsqr";
 import { expect, expectAccessible, expectNoOverflow, openService, signIn, test } from "./helpers";
 
 const KIOSK_SIZES = [
@@ -174,4 +175,80 @@ test("the code screen goes back to the start after 20 seconds", async ({ page })
   await expect(page.getByRole("heading", { name: "Welcome", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByLabel("Your phone number")).toHaveValue("");
+});
+
+/** Reads the QR code from the kiosk's screen as a camera would, and opens it on a parent's phone. */
+async function scan(kiosk: Page, browser: Browser, phone?: Page): Promise<Page> {
+  const picture = await kiosk.getByRole("img", { name: /QR code/ }).evaluate(async (svg) => {
+    const image = new Image();
+    image.src = `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`;
+    image.width = image.height = 480;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 480;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0, 480, 480);
+    return [...context.getImageData(0, 0, 480, 480).data];
+  });
+  const address = jsQR(new Uint8ClampedArray(picture), 480, 480)!.data;
+  const page = phone ?? (await (await browser.newContext({ viewport: { width: 360, height: 740 } })).newPage());
+  await page.goto(address);
+  await page.waitForURL(/\/scan$/);
+  return page;
+}
+
+test("a parent scans the kiosk's code to sign in and to collect, on their own phone", async ({ page, browser }) => {
+  await signIn(page, "Ilorin", "Campus admin");
+  const service = await openService(page);
+  await change(page, "Kiosk");
+
+  const phone = await scan(page, browser);
+  await expect(phone.getByRole("heading", { name: "Welcome" })).toBeVisible();
+  await expectNoOverflow(phone);
+  await expectAccessible(phone);
+  await enterFamily(phone);
+  await chooseEveryone(phone);
+  await phone.getByRole("button", { name: "Sign in" }).click();
+  const code = await readCode(phone);
+  expect(code).toMatch(/^\d{4}$/);
+  await expect(phone.getByRole("listitem")).toHaveCount(2);
+  await expectNoOverflow(phone);
+  await expectAccessible(phone);
+
+  // The scan gives the phone nothing else in the app.
+  for (const address of ["/kiosk", "/children", service]) {
+    await phone.goto(new URL(address, page.url()).href);
+    await expect(phone).toHaveURL(/\/login$/);
+  }
+
+  await phone.goto(new URL("/scan", page.url()).href);
+  await expect(phone.getByText(code, { exact: true })).toBeVisible();
+  // Twenty minutes later the scan has ended, but the phone still knows the family.
+  await phone.context().clearCookies({ name: "atrium_visit" });
+  await phone.reload();
+  await expect(phone.getByText(code, { exact: true })).toBeVisible();
+  await expect(phone.getByRole("button", { name: "Collect my children" })).toHaveCount(0);
+
+  await page.reload();
+  await scan(page, browser, phone);
+  await phone.getByRole("button", { name: "Collect my children" }).click();
+  await expect(phone.getByRole("heading", { name: "We have told the teacher" })).toBeVisible();
+  await expectAccessible(phone);
+
+  await change(page, "Campus admin");
+  await page.goto(`${service}/pickup`);
+  await expect(page.getByText("Family is here").first()).toBeVisible();
+
+  await phone.getByRole("button", { name: "Not your phone? Clear these details" }).click();
+  await expect(phone.getByRole("heading", { name: "Scan the code at the door" })).toBeVisible();
+  await expect(phone.getByText(code, { exact: true })).toHaveCount(0);
+  await phone.context().close();
+});
+
+test("a phone that has not scanned, or has an old code, is told what to do", async ({ page }) => {
+  await page.goto("/scan/not-a-real-code");
+  await expect(page).toHaveURL(/\/scan$/);
+  await expect(page.getByRole("heading", { name: "Scan the code at the door" })).toBeVisible();
+  await expectNoOverflow(page);
+  await expectAccessible(page);
 });

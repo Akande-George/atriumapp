@@ -6,6 +6,9 @@ import type { Rows } from "./tables";
 /** Keys are hashed, so the table never holds a phone number. */
 const hashed = (key: string) => createHash("sha256").update(key).digest("hex");
 
+/** Marks a parent's phone, so phones can be limited together without stopping the kiosk itself. */
+export const PHONE_DEVICE = "phone:";
+
 /** How many tries this key has used in its current window. */
 export function triesUsed(rows: Rows, key: string, now: Date): number {
   const row = rows.rate_limits.find((item) => item.key === hashed(key));

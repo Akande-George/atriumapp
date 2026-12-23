@@ -12,6 +12,7 @@ import type { ScheduleRepository } from "./schedules";
 import type { AttendanceRepository, ServiceRepository } from "./services";
 import type { KioskRepository, SignInRepository } from "./kiosk";
 import type { CampusRepository, ClassRepository, SetupRepository, StaffRepository } from "./organisation";
+import type { VisitProvider } from "./visits";
 import type { WorkerAttendanceRepository, WorkerRepository } from "./workers";
 
 export type * from "./announcements";
@@ -28,6 +29,7 @@ export type * from "./organisation";
 export type * from "./pickups";
 export type * from "./schedules";
 export type * from "./services";
+export type * from "./visits";
 export type * from "./workers";
 
 /** Everything the app can ask for. The mock and Supabase versions both provide this. */
@@ -47,6 +49,7 @@ export type DataLayer = {
   pickups: PickupRepository;
   kiosk: KioskRepository;
   signIns: SignInRepository;
+  visits: VisitProvider;
   workers: WorkerRepository;
   birthdays: BirthdayRepository;
   announcements: AnnouncementRepository;

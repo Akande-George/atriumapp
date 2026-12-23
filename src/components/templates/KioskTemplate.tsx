@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Logo } from "@/components/atoms/Logo";
 
-type KioskTemplateProps = { campusText: string; corner?: ReactNode; children: ReactNode };
+type KioskTemplateProps = { campusText?: string; corner?: ReactNode; children: ReactNode };
 
 export function KioskTemplate({ campusText, corner, children }: KioskTemplateProps) {
   return (

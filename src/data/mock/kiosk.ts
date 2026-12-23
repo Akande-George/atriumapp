@@ -8,7 +8,7 @@ import { hashPin, verifyPin } from "@/lib/pin";
 import type { Actor, AttendanceSource, Child, Family, Id, Service } from "@/types";
 import { campusRow, canSeeChild, childName, findFamily, todayAt } from "./access";
 import { signIn } from "./attendance";
-import { addTry, dailyFamilyKey, dailyLoginKey, triesUsed } from "./limits";
+import { addTry, dailyFamilyKey, dailyLoginKey, PHONE_DEVICE, triesUsed } from "./limits";
 import { findService } from "./services";
 import type { MockStore, Transaction } from "./store";
 import type { Rows } from "./tables";
@@ -21,6 +21,8 @@ const DAY_MINUTES = 24 * 60;
 const DEVICE_WINDOW_MINUTES = 5;
 /** Finding a family and then signing in uses two, so this is 30 families. */
 const LOGINS_PER_DEVICE = 60;
+/** For all parents' phones in a campus together, because scanning again makes a phone look like a new device. */
+const WRONG_LOGINS_ALL_PHONES = 60;
 const WRONG_CODES_PER_DEVICE = 10;
 /** Also counted for the whole campus, so starting a new kiosk session does not start the count again. */
 const WRONG_CODES_PER_CAMPUS = 40;
@@ -31,6 +33,8 @@ const wrongLogin = () => new AppError("invalid", "That phone number and PIN do n
 const lockedLogin = () => new AppError("locked", "Too many tries. Wait 10 minutes, or ask someone at the desk.");
 const lockedForToday = () => new AppError("locked", "Too many tries today. Ask someone at the desk to help you.");
 const deviceLimit = () => new AppError("rate_limited", "Too many tries on this screen. Wait 5 minutes, or ask someone at the desk.");
+
+const phonesLimit = () => new AppError("rate_limited", "Too many wrong tries on phones just now. Use the screen at the door, or ask someone at the desk.");
 
 /** Compared when a phone number is unknown, so both kinds of wrong answer take the same time. */
 const NO_PIN = hashPin("none");
@@ -50,6 +54,12 @@ function stateOf(rows: Rows, serviceId: Id, childId: Id): KioskChild["state"] {
 }
 
 const className = (rows: Rows, child: Child) => rows.classes.find((item) => item.id === child.classId)?.name ?? "";
+const kioskChild = (rows: Rows, serviceId: Id, child: Child): KioskChild => ({
+  id: child.id,
+  firstName: child.preferredName ?? child.firstName,
+  className: className(rows, child),
+  state: stateOf(rows, serviceId, child.id),
+});
 const activeChildren = (rows: Rows, familyId: Id) => rows.children.filter((child) => child.familyId === familyId && child.status === "active");
 
 function serviceForSignIn(tx: Transaction, actor: Actor, serviceId: Id): Service {
@@ -74,7 +84,7 @@ function newCode(rows: Rows, service: Service): string {
 }
 
 /** One code covers the whole family for a service, including a child a teacher marked by hand. */
-function signInFamily(tx: Transaction, service: Service, familyId: Id, children: Child[], source: AttendanceSource): { code: string | null } {
+function signInFamily(tx: Transaction, service: Service, familyId: Id, children: Child[], source: AttendanceSource): { code: string | null; pickupCodeId: Id } {
   const { rows } = tx;
   const states = children.map((child) => stateOf(rows, service.id, child.id));
   if (states.includes("collected")) throw new AppError("conflict", "A child you chose has already been collected from this service.");
@@ -96,7 +106,7 @@ function signInFamily(tx: Transaction, service: Service, familyId: Id, children:
       tx.update("check_ins", checkIn.id, { pickupCodeId: current.id });
     }
   }
-  return { code: alreadyShown ? null : current.code };
+  return { code: alreadyShown ? null : current.code, pickupCodeId: current.id };
 }
 
 function chosenFrom(children: Child[], childIds: Id[]): Child[] {
@@ -111,6 +121,10 @@ function chosenFrom(children: Child[], childIds: Id[]): Child[] {
 function checkLogin(tx: Transaction, actor: Actor, campusId: Id, { phone: typed, pin }: FamilyLogin): Family | AppError {
   const { rows } = tx;
   if (addTry(tx, `login:${actor.deviceId}`, DEVICE_WINDOW_MINUTES) > LOGINS_PER_DEVICE) return deviceLimit();
+  const isPhone = actor.deviceId.startsWith(PHONE_DEVICE);
+  const phonesKey = `login-phones:${campusId}`;
+  if (isPhone && triesUsed(rows, phonesKey, tx.now) >= WRONG_LOGINS_ALL_PHONES) return phonesLimit();
+  const countForPhones = () => isPhone && addTry(tx, phonesKey, DEVICE_WINDOW_MINUTES);
   const now = tx.now.toISOString();
   const phone = normalisePhone(typed, campusRow(rows, campusId).phoneCountryCode);
   const typedNumber = phone ?? typed.replace(/\D/g, "");
@@ -126,6 +140,7 @@ function checkLogin(tx: Transaction, actor: Actor, campusId: Id, { phone: typed,
     const key = `phone:${campusId}:${typedNumber}`;
     verifyPin(pin, NO_PIN);
     if (triesUsed(rows, key, tx.now) >= PIN_TRIES) return lockedLogin();
+    countForPhones();
     addTry(tx, dayKey, DAY_MINUTES);
     return addTry(tx, key, LOCK_MINUTES) >= PIN_TRIES ? lockedLogin() : wrongLogin();
   }
@@ -137,6 +152,7 @@ function checkLogin(tx: Transaction, actor: Actor, campusId: Id, { phone: typed,
     return match;
   }
   if (unlocked.length > 0) addTry(tx, dayKey, DAY_MINUTES);
+  countForPhones();
   let locked = families.length - unlocked.length;
   for (const family of unlocked) {
     addTry(tx, dailyFamilyKey(family.id), DAY_MINUTES);
@@ -176,12 +192,7 @@ export function createKioskRepository(store: MockStore): KioskRepository {
         const service = serviceForSignIn(tx, actor, serviceId);
         const family = checkLogin(tx, actor, campusId, login);
         if (family instanceof AppError) return family;
-        return activeChildren(tx.rows, family.id).map((child): KioskChild => ({
-          id: child.id,
-          firstName: child.preferredName ?? child.firstName,
-          className: className(tx.rows, child),
-          state: stateOf(tx.rows, service.id, child.id),
-        }));
+        return activeChildren(tx.rows, family.id).map((child) => kioskChild(tx.rows, service.id, child));
       }),
 
     signIn: async (actor, serviceId, login, childIds) =>
@@ -217,6 +228,26 @@ export function createKioskRepository(store: MockStore): KioskRepository {
         };
         return { firstNames: waiting.map((item) => firstName(item.childId)) };
       }),
+
+    async family(actor, pass) {
+      assertCan(actor, "kiosk.use");
+      const campusId = campusOf(actor);
+      return store.read((rows) => {
+        // The code is compared too: a family signed in again later has a new one, which this phone was not given.
+        const found = rows.pickup_codes.find(
+          (item) => item.id === pass.pickupCodeId && item.campusId === campusId && item.code === pass.code && item.status === "open",
+        );
+        const checkIns = rows.check_ins.filter((item) => found && item.pickupCodeId === found.id);
+        if (!found || checkIns.length === 0) return null;
+        const here = checkIns.filter((item) => !item.signedOutAt);
+        return {
+          children: rows.children
+            .filter((child) => checkIns.some((item) => item.childId === child.id))
+            .map((child) => kioskChild(rows, found.serviceId, child)),
+          pickupAsked: here.length > 0 && here.every((item) => item.pickupRequestedAt !== null),
+        };
+      });
+    },
   };
 }
 
@@ -252,7 +283,8 @@ export function createSignInRepository(store: MockStore): SignInRepository {
         const service = serviceForSignIn(tx, actor, serviceId);
         const children = chosenFrom(familyChildren(tx.rows, actor, familyId), childIds);
         if (children.some((child) => child.campusId !== service.campusId)) throw notFoundError();
-        return signInFamily(tx, service, familyId, children, "desk");
+        const { code } = signInFamily(tx, service, familyId, children, "desk");
+        return { code };
       });
     },
   };

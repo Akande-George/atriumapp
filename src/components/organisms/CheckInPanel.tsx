@@ -9,6 +9,7 @@ import { TextField } from "@/components/molecules/TextField";
 import { Button } from "@/components/ui/button";
 import { useAction } from "@/hooks/use-action";
 import { useIdleReset } from "@/hooks/use-countdown";
+import { useSavedPhone } from "@/hooks/use-saved-phone";
 import type { ServerAction } from "@/lib/action-result";
 
 export type KioskChildOption = { id: string; firstName: string; className: string; state: "ready" | "signed_in" | "collected" };
@@ -17,26 +18,32 @@ export type CheckInActions = {
   findChildren: ServerAction<FamilyLogin, KioskChildOption[]>;
   signIn: ServerAction<FamilyLogin & { childIds: string[] }, { code: string | null }>;
 };
-type CheckInPanelProps = CheckInActions & { serviceId: string; onDone: () => void };
+type CheckInPanelProps = CheckInActions & {
+  serviceId: string;
+  onDone: () => void;
+  /** True on a parent's phone: it keeps the number for next time and does not clear itself. */
+  ownPhone?: boolean;
+};
 
-/** The phone number and PIN live only in this panel, and go when it closes. */
-export function CheckInPanel({ serviceId, findChildren, signIn, onDone }: CheckInPanelProps) {
-  const [phone, setPhone] = useState("");
+/** On a kiosk, the phone number and PIN live only in this panel, and go when it closes. */
+export function CheckInPanel({ serviceId, findChildren, signIn, onDone, ownPhone = false }: CheckInPanelProps) {
+  const { phone, setPhone, remember } = useSavedPhone(ownPhone);
   const [pin, setPin] = useState("");
   const [family, setFamily] = useState<KioskChildOption[] | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   const [signedIn, setSignedIn] = useState<{ code: string | null } | null>(null);
   const lookup = useAction(findChildren, {
     onSuccess: (found) => {
+      remember();
       setFamily(found);
       const ready = found.filter((child) => child.state === "ready");
       setChosen(ready.length === 1 ? [ready[0].id] : []);
     },
   });
   const confirm = useAction(signIn, { onSuccess: setSignedIn });
-  useIdleReset(60, onDone, true);
+  useIdleReset(ownPhone ? null : 60, onDone, true);
 
-  if (signedIn) return <CodeScreen code={signedIn.code} onDone={onDone} />;
+  if (signedIn) return <CodeScreen code={signedIn.code} onDone={onDone} ownPhone={ownPhone} />;
   if (family) {
     const anyoneReady = family.some((child) => child.state === "ready");
     return (
@@ -70,7 +77,7 @@ export function CheckInPanel({ serviceId, findChildren, signIn, onDone }: CheckI
       <TextField
         label="Your phone number"
         type="tel"
-        autoComplete="off"
+        autoComplete={ownPhone ? "tel" : "off"}
         value={phone}
         onChange={(event) => setPhone(event.target.value)}
         className="h-16 text-2xl md:text-2xl"
@@ -87,8 +94,8 @@ export function CheckInPanel({ serviceId, findChildren, signIn, onDone }: CheckI
   );
 }
 
-function CodeScreen({ code, onDone }: { code: string | null; onDone: () => void }) {
-  useIdleReset(20, onDone, false);
+function CodeScreen({ code, onDone, ownPhone }: { code: string | null; onDone: () => void; ownPhone: boolean }) {
+  useIdleReset(ownPhone ? null : 20, onDone, false);
   return (
     <div className="grid gap-6">
       {code ? (
@@ -105,7 +112,7 @@ function CodeScreen({ code, onDone }: { code: string | null; onDone: () => void 
       <Button size="kiosk" onClick={onDone}>
         Done
       </Button>
-      <p className="text-center text-muted-foreground">This screen closes by itself after 20 seconds.</p>
+      {ownPhone ? null : <p className="text-center text-muted-foreground">This screen closes by itself after 20 seconds.</p>}
     </div>
   );
 }

@@ -11,16 +11,17 @@ import type { ServerAction } from "@/lib/action-result";
 type CollectPanelProps = {
   requestPickup: ServerAction<{ code: string }, { firstNames: string[] }>;
   onDone: () => void;
+  ownPhone?: boolean;
 };
 
 const names = new Intl.ListFormat("en-GB");
 
 /** Tells the teacher the family is here. The child is signed out only when the teacher confirms. */
-export function CollectPanel({ requestPickup, onDone }: CollectPanelProps) {
+export function CollectPanel({ requestPickup, onDone, ownPhone = false }: CollectPanelProps) {
   const [code, setCode] = useState("");
   const [firstNames, setFirstNames] = useState<string[] | null>(null);
   const { run, pending, error } = useAction(requestPickup, { onSuccess: (result) => setFirstNames(result.firstNames) });
-  useIdleReset(firstNames ? 20 : 60, onDone, !firstNames);
+  useIdleReset(ownPhone ? null : firstNames ? 20 : 60, onDone, !firstNames);
 
   if (firstNames) {
     return (
