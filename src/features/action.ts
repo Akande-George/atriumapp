@@ -1,0 +1,50 @@
+import "server-only";
+import { refresh } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
+import { z } from "zod";
+import { getActor } from "@/features/session";
+import type { ActionResult } from "@/lib/action-result";
+import { AppError } from "@/lib/errors";
+import { can, type Permission } from "@/lib/permissions";
+import type { Actor } from "@/types";
+
+type ActionOptions<Schema extends z.ZodType, Data> = {
+  permission: Permission;
+  schema: Schema;
+  input: unknown;
+  run: (actor: Actor, input: z.output<Schema>) => Promise<Data>;
+};
+
+/** Checks who is asking, what they may do and what they sent, in that order, before any change. */
+export async function runAction<Schema extends z.ZodType, Data>({
+  permission,
+  schema,
+  input,
+  run,
+}: ActionOptions<Schema, Data>): Promise<ActionResult<Data>> {
+  const actor = await getActor();
+  if (!actor) return { ok: false, message: "You have been signed out. Sign in and try again." };
+  if (!can(actor, permission)) return { ok: false, message: "You do not have permission to do that." };
+
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) {
+    const { fieldErrors, formErrors } = z.flattenError(parsed.error);
+    return {
+      ok: false,
+      message: formErrors[0] ?? "Check the details and try again.",
+      fieldErrors: fieldErrors as Record<string, string[] | undefined>,
+    };
+  }
+
+  try {
+    const result = await run(actor, parsed.data);
+    refresh();
+    return { ok: true, data: result };
+  } catch (error) {
+    unstable_rethrow(error);
+    if (error instanceof AppError) return { ok: false, message: error.message };
+    // Only the kind of error is logged, because messages could hold personal details.
+    console.error("Action failed:", error instanceof Error ? error.name : "unknown error");
+    return { ok: false, message: "Something went wrong. Try again." };
+  }
+}

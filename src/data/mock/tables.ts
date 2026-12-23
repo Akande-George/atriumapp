@@ -1,0 +1,111 @@
+import type {
+  AuditLog,
+  AuthorisedPickup,
+  Block,
+  Campus,
+  CampusClassBlock,
+  CampusSettings,
+  CheckIn,
+  Child,
+  ChildAttendance,
+  ChildCareNote,
+  ChildClassHistory,
+  Consent,
+  Family,
+  Guardian,
+  PickupCode,
+  SchoolClass,
+  Service,
+  StaffAssignment,
+  StaffProfile,
+  Worker,
+  WorkerAttendance,
+  WorkerClassAssignment,
+} from "@/types";
+
+export type Tables = {
+  campuses: Campus;
+  campus_settings: CampusSettings;
+  blocks: Block;
+  classes: SchoolClass;
+  campus_class_blocks: CampusClassBlock;
+  staff_profiles: StaffProfile;
+  staff_assignments: StaffAssignment;
+  families: Family;
+  guardians: Guardian;
+  authorised_pickups: AuthorisedPickup;
+  children: Child;
+  child_care_notes: ChildCareNote;
+  child_class_history: ChildClassHistory;
+  consents: Consent;
+  services: Service;
+  child_attendance: ChildAttendance;
+  check_ins: CheckIn;
+  pickup_codes: PickupCode;
+  workers: Worker;
+  worker_class_assignments: WorkerClassAssignment;
+  worker_attendance: WorkerAttendance;
+  audit_logs: AuditLog;
+};
+
+export type TableName = keyof Tables;
+export type Rows = { [Name in TableName]: Tables[Name][] };
+
+type Rule<Name extends TableName> = {
+  /** Column sets that must be unique together. */
+  unique?: (keyof Tables[Name] & string)[][];
+  /** Column to the table it must point at. Null values are allowed. */
+  links?: Partial<Record<keyof Tables[Name] & string, TableName>>;
+};
+
+const campus = { campusId: "campuses" } as const;
+
+/** The same rules the database will enforce in phase 11. */
+export const RULES: { [Name in TableName]: Rule<Name> } = {
+  campuses: { unique: [["name"]] },
+  campus_settings: { unique: [["campusId"]], links: campus },
+  blocks: { links: campus },
+  classes: { unique: [["name"]] },
+  campus_class_blocks: { unique: [["campusId", "classId"]], links: { ...campus, classId: "classes", blockId: "blocks" } },
+  staff_profiles: { unique: [["email"]], links: campus },
+  staff_assignments: {
+    unique: [["staffId", "blockId", "classId"]],
+    links: { ...campus, staffId: "staff_profiles", blockId: "blocks", classId: "classes" },
+  },
+  families: { links: campus },
+  guardians: { links: { ...campus, familyId: "families" } },
+  authorised_pickups: { links: { ...campus, familyId: "families" } },
+  children: { links: { ...campus, familyId: "families", classId: "classes" } },
+  child_care_notes: { unique: [["childId"]], links: { ...campus, childId: "children" } },
+  child_class_history: { links: { ...campus, childId: "children", classId: "classes" } },
+  consents: { links: { ...campus, childId: "children" } },
+  services: { unique: [["campusId", "date", "name"]], links: campus },
+  child_attendance: {
+    unique: [["serviceId", "childId"]],
+    links: { ...campus, serviceId: "services", childId: "children", classId: "classes", blockId: "blocks" },
+  },
+  check_ins: {
+    unique: [["serviceId", "childId"]],
+    links: { ...campus, serviceId: "services", childId: "children", familyId: "families", pickupCodeId: "pickup_codes" },
+  },
+  pickup_codes: {
+    unique: [["serviceId", "code"], ["serviceId", "familyId"]],
+    links: { ...campus, serviceId: "services", familyId: "families" },
+  },
+  workers: { links: { ...campus, staffId: "staff_profiles" } },
+  worker_class_assignments: {
+    unique: [["workerId", "classId"]],
+    links: { ...campus, workerId: "workers", classId: "classes" },
+  },
+  worker_attendance: {
+    unique: [["serviceId", "workerId"]],
+    links: { ...campus, serviceId: "services", workerId: "workers", blockId: "blocks" },
+  },
+  audit_logs: { links: campus },
+};
+
+export const TABLE_NAMES = Object.keys(RULES) as TableName[];
+
+export function emptyRows(): Rows {
+  return Object.fromEntries(TABLE_NAMES.map((name) => [name, []])) as unknown as Rows;
+}

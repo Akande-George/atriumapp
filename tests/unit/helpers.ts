@@ -1,0 +1,43 @@
+import { createMockData } from "@/data/mock";
+import { resolveActor } from "@/data/mock/identity";
+import { buildSeed } from "@/data/mock/seed";
+import { MockStore } from "@/data/mock/store";
+import type { Rows } from "@/data/mock/tables";
+import type { Actor, Campus, Role } from "@/types";
+
+/** A Wednesday, so "last Sunday" and "last week" are easy to reason about. */
+export const NOW = new Date("2027-03-10T10:00:00.000Z");
+export const TODAY = "2027-03-10";
+
+const seeded = buildSeed(NOW);
+
+export type TestData = Awaited<ReturnType<typeof createTestData>>;
+
+/** Fresh made-up data for each test, kept in memory only. */
+export async function createTestData() {
+  const store = new MockStore(null, () => structuredClone(seeded));
+  const rows = (): Promise<Rows> => store.read((current) => current);
+  const initial = await rows();
+
+  const campus = (name: string): Campus => {
+    const found = initial.campuses.find((item) => item.name.startsWith(name));
+    if (!found) throw new Error(`No campus called ${name}`);
+    return found;
+  };
+
+  /** The nth person with this role in a campus. */
+  const actor = (role: Role, campusName: string | null = "Ilorin", index = 0): Actor => {
+    const campusId = campusName ? campus(campusName).id : null;
+    const staff = initial.staff_profiles.filter(
+      (item) => item.role === role && (role === "church_admin" || item.campusId === campusId),
+    )[index];
+    const found = staff && resolveActor(initial, staff.id, campusId);
+    if (!found) throw new Error(`No ${role} in ${campusName}`);
+    return found;
+  };
+
+  return { data: createMockData(store), store, rows, campus, actor };
+}
+
+export const forbidden = { code: "forbidden" };
+export const notFound = { code: "not_found" };

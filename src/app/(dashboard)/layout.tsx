@@ -1,0 +1,57 @@
+import { redirect } from "next/navigation";
+import { ThemeProvider } from "next-themes";
+import { DemoLabel } from "@/components/atoms/DemoLabel";
+import { Logo } from "@/components/atoms/Logo";
+import { AccountPanel } from "@/components/molecules/AccountPanel";
+import { CampusSwitcher } from "@/components/molecules/CampusSwitcher";
+import { AppBottomBar } from "@/components/organisms/AppBottomBar";
+import { AppSidebar } from "@/components/organisms/AppSidebar";
+import { DashboardTemplate } from "@/components/templates/DashboardTemplate";
+import { Toaster } from "@/components/ui/sonner";
+import { data } from "@/data";
+import { selectCampusAction, signOutAction } from "@/features/auth/actions";
+import { getActor } from "@/features/session";
+import { ROLE_LABELS } from "@/lib/labels";
+import { navigationFor } from "@/lib/navigation";
+
+export default async function StaffLayout({ children }: LayoutProps<"/">) {
+  const actor = await getActor();
+  if (!actor) redirect("/login");
+  if (actor.role === "kiosk") redirect("/kiosk");
+
+  const campuses = await data.campuses.list(actor);
+  const current = campuses.find((campus) => campus.id === actor.campusId);
+  const logoText = current?.logoText ?? "All campuses";
+  const items = navigationFor(actor);
+  const campus =
+    actor.role === "church_admin" ? (
+      <CampusSwitcher
+        campuses={campuses.map(({ id, name }) => ({ id, name }))}
+        selectedId={actor.campusId}
+        selectCampus={selectCampusAction}
+      />
+    ) : (
+      <p className="font-medium">{current?.name}</p>
+    );
+  const account = (
+    <AccountPanel name={actor.name} roleLabel={ROLE_LABELS[actor.role]} isDemo signOut={signOutAction} />
+  );
+
+  return (
+    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+      <DashboardTemplate
+        sidebar={<AppSidebar items={items} logoText={logoText} campus={campus} account={account} />}
+        topBar={
+          <>
+            <Logo campusText={logoText} />
+            <DemoLabel />
+          </>
+        }
+        bottomBar={<AppBottomBar items={items} campus={campus} account={account} />}
+      >
+        {children}
+      </DashboardTemplate>
+      <Toaster position="top-center" />
+    </ThemeProvider>
+  );
+}

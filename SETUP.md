@@ -10,6 +10,34 @@
 4. Run `npm run dev`.
 5. Open http://localhost:3000 in your browser.
 
+## Sign in to the demo
+
+1. Open http://localhost:3000. The login page appears.
+2. Pick a campus, then a role. No password is needed.
+3. For the church admin, leave the campus on "All campuses".
+4. To change role, choose "Sign out" and pick another. On a phone, it is under "More".
+5. To put the starting data back, run `npm run mock:reset`.
+
+## Demo family PINs
+
+These are made up and only exist in the demo data.
+
+| Campus | Phone | PIN |
+| --- | --- | --- |
+| Ilorin, Lagos | 0800 000 0001 | 1200 |
+| Ilorin, Lagos | 0800 000 0002 | 1237 |
+| Ilorin, Lagos | 0800 000 0003 | 1274 |
+| Manchester | 07700 900001 | 1200 |
+| Manchester | 07700 900002 | 1237 |
+| Manchester | 07700 900003 | 1274 |
+
+## Run the production build with demo data
+
+Demo login refuses to run in production unless you allow it.
+
+1. Run `npm run build`.
+2. Run `ALLOW_DEMO_MODE=true SESSION_SECRET=<at least 32 random characters> npm run start`.
+
 ## Check that everything works
 
 1. Run `npm run lint`.

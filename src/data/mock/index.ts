@@ -1,0 +1,34 @@
+import "server-only";
+import path from "node:path";
+import type { DataLayer } from "@/data/contracts";
+import { createDemoAuth } from "./auth";
+import {
+  createCampusRepository,
+  createClassRepository,
+  createSetupRepository,
+  createStaffRepository,
+} from "./organisation";
+import { buildSeed } from "./seed";
+import { MockStore } from "./store";
+
+const globalStore = globalThis as typeof globalThis & { atriumStore?: MockStore };
+
+function dataFolder(): string {
+  return path.resolve(/* turbopackIgnore: true */ process.cwd(), process.env.ATRIUM_DATA_DIR ?? ".data");
+}
+
+/** Next.js can load this file more than once, so the store is shared through globalThis. */
+export function getMockStore(): MockStore {
+  globalStore.atriumStore ??= new MockStore(path.join(dataFolder(), "db.json"), () => buildSeed());
+  return globalStore.atriumStore;
+}
+
+export function createMockData(store: MockStore = getMockStore()): DataLayer {
+  return {
+    auth: createDemoAuth(store, dataFolder()),
+    campuses: createCampusRepository(store),
+    setup: createSetupRepository(store),
+    classes: createClassRepository(store),
+    staff: createStaffRepository(store),
+  };
+}

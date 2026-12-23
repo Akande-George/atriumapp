@@ -1,0 +1,48 @@
+"use client";
+
+import {
+  Building2Icon,
+  HouseIcon,
+  LayoutGridIcon,
+  ListOrderedIcon,
+  Settings2Icon,
+  UsersIcon,
+  type LucideIcon,
+} from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { NavIcon, NavItem } from "@/lib/navigation";
+import { cn } from "@/lib/utils";
+
+const ICONS: Record<NavIcon, LucideIcon> = {
+  home: HouseIcon,
+  staff: UsersIcon,
+  blocks: LayoutGridIcon,
+  settings: Settings2Icon,
+  campuses: Building2Icon,
+  classes: ListOrderedIcon,
+};
+
+type NavLinkProps = { item: NavItem; layout: "row" | "stacked"; onNavigate?: () => void };
+
+export function NavLink({ item, layout, onNavigate }: NavLinkProps) {
+  const pathname = usePathname();
+  const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+  const Icon = ICONS[item.icon];
+  return (
+    <Link
+      href={item.href}
+      onClick={onNavigate}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "flex min-h-11 items-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring",
+        layout === "row" ? "gap-3 px-3 text-sm" : "min-w-0 flex-1 flex-col justify-center gap-0.5 py-1.5 text-xs",
+        active ? "font-semibold text-brand-ink" : "text-muted-foreground hover:text-foreground",
+        active && layout === "row" && "bg-accent",
+      )}
+    >
+      <Icon aria-hidden className="size-5 shrink-0" />
+      <span className="max-w-full truncate">{item.label}</span>
+    </Link>
+  );
+}

@@ -193,3 +193,8 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Anton SC draws "ff" and "fi" as lowercase pairs, which breaks its small capitals. */
+.font-display {
+  font-variant-ligatures: none;
+}

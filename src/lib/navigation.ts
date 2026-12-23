@@ -1,0 +1,19 @@
+import { can, type Permission } from "@/lib/permissions";
+import type { Actor } from "@/types";
+
+export type NavIcon = "home" | "staff" | "blocks" | "settings" | "campuses" | "classes";
+export type NavItem = { href: string; label: string; icon: NavIcon };
+
+/** In order of use. The first four sit on the phone's bottom bar. */
+const ITEMS: (NavItem & { permission: Permission })[] = [
+  { href: "/dashboard", label: "Home", icon: "home", permission: "staffArea.view" },
+  { href: "/staff", label: "Staff", icon: "staff", permission: "staff.manage" },
+  { href: "/setup", label: "Blocks", icon: "blocks", permission: "setup.manage" },
+  { href: "/settings", label: "Settings", icon: "settings", permission: "setup.manage" },
+  { href: "/campuses", label: "Campuses", icon: "campuses", permission: "campuses.manage" },
+  { href: "/classes", label: "Class list", icon: "classes", permission: "classes.manage" },
+];
+
+export function navigationFor(actor: Pick<Actor, "role">): NavItem[] {
+  return ITEMS.filter((item) => can(actor, item.permission)).map(({ href, label, icon }) => ({ href, label, icon }));
+}

@@ -12,7 +12,8 @@
     "test:rules": "vitest run --project rules",
     "test:components": "vitest run --project components",
     "test:e2e": "playwright test",
-    "format": "prettier --write src tests"
+    "format": "prettier --write src tests",
+    "mock:reset": "tsx --conditions=react-server scripts/mock-reset.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.26",
