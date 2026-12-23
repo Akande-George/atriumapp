@@ -146,6 +146,24 @@ test("a head admin sets up a new campus with two blocks", async ({ page }) => {
   await page.waitForURL(/\/services$/);
 });
 
+test("someone can check the password they typed, and it starts hidden", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/login");
+  const box = page.getByLabel("Password", { exact: true });
+  const eye = page.getByRole("button", { name: "Show password" });
+  await box.fill("sample password");
+  await expect(box).toHaveAttribute("type", "password");
+  await eye.click();
+  await expect(box).toHaveAttribute("type", "text");
+  await expect(box).toHaveValue("sample password");
+  await expect(eye).toHaveAttribute("aria-pressed", "true");
+  await expectNoOverflow(page);
+  await expectAccessible(page);
+  await eye.press("Enter");
+  await expect(box).toHaveAttribute("type", "password");
+  await expect(page).toHaveURL(/\/login$/);
+});
+
 test("a head admin opens a campus from its card", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await signIn(page, "All campuses", "Head admin");

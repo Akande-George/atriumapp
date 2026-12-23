@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { FormError } from "@/components/molecules/FormError";
-import { TextField } from "@/components/molecules/TextField";
+import { PasswordField } from "@/components/molecules/PasswordField";
 import { Button } from "@/components/ui/button";
 import { passwordSchema, type PasswordValues } from "@/features/auth/schemas";
 import { useAction } from "@/hooks/use-action";
@@ -26,9 +26,8 @@ export function PasswordForm({ setPassword }: PasswordFormProps) {
       onSubmit={handleSubmit(({ password }) => run({ password, link: window.location.hash.slice(1) }))}
       className="grid grid-cols-1 gap-4"
     >
-      <TextField
+      <PasswordField
         label="New password"
-        type="password"
         autoComplete="new-password"
         description="At least 10 characters. Three or four unrelated words work well."
         error={errors.password?.message}

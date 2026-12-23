@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { FormError } from "@/components/molecules/FormError";
+import { PasswordField } from "@/components/molecules/PasswordField";
 import { TextField } from "@/components/molecules/TextField";
 import { Button } from "@/components/ui/button";
 import { signInSchema, type SignInValues } from "@/features/auth/schemas";
@@ -27,7 +28,7 @@ export function LoginForm({ signIn, canReset }: LoginFormProps) {
     // "post" keeps the password out of the address if someone submits before the page is ready.
     <form method="post" noValidate onSubmit={handleSubmit((values) => run(values))} className="grid grid-cols-1 gap-4">
       <TextField label="Email" type="email" autoComplete="username" error={errors.email?.message} {...register("email")} />
-      <TextField label="Password" type="password" autoComplete="current-password" error={errors.password?.message} {...register("password")} />
+      <PasswordField label="Password" autoComplete="current-password" error={errors.password?.message} {...register("password")} />
       <FormError message={error} />
       <Button type="submit" disabled={pending}>
         {pending ? "Signing in" : "Sign in"}
