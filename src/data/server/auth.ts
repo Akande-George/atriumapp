@@ -19,8 +19,8 @@ const OWN_LINK_SECONDS = 60 * 60;
 const LINKS_PER_HOUR = 3;
 /** People in one church building can share a network. */
 const LINKS_PER_CLIENT = 20;
-/** Every request, real address or not, so nobody can fill the database. High enough that one person cannot reach it alone. */
-const ALL_REQUESTS_PER_HOUR = 1000;
+/** After this many requests, real or not, made-up ones are no longer written down, so nobody can fill the database. */
+const FLOOD_PER_HOUR = 1000;
 const ALL_LINKS_PER_HOUR = 60;
 const PASSWORD_TRIES = 10;
 const PASSWORD_MINUTES = 15;
@@ -137,14 +137,18 @@ export function createAuth(store: DataStore, logins: Logins, mailer: Mailer): Au
         const own = `password-link:${address}`;
         const place = `password-link-from:${clientKey(client)}`;
         const requests = "password-link:requests";
-        // Counted for unknown addresses too, so these limits give nothing away.
-        if (triesUsed(tx.rows, place, tx.now) >= LINKS_PER_CLIENT || triesUsed(tx.rows, requests, tx.now) >= ALL_REQUESTS_PER_HOUR) return "limited";
-        addTry(tx, place, 60);
-        addTry(tx, requests, 60);
-        if (triesUsed(tx.rows, own, tx.now) >= LINKS_PER_HOUR) return "limited";
-        addTry(tx, own, 60);
-
         const staff = tx.rows.staff_profiles.find((item) => item.email === address);
+        // In a flood, nothing more is written for made-up requests, and real accounts are still served.
+        const isFlood = triesUsed(tx.rows, requests, tx.now) >= FLOOD_PER_HOUR;
+        if (!isFlood) {
+          if (triesUsed(tx.rows, place, tx.now) >= LINKS_PER_CLIENT) return "limited";
+          addTry(tx, place, 60);
+          addTry(tx, requests, 60);
+        }
+        // Counted for unknown addresses too, so the limit gives nothing away. In a flood they are not, so it is not shown.
+        if (triesUsed(tx.rows, own, tx.now) >= LINKS_PER_HOUR) return isFlood ? null : "limited";
+        if (staff || !isFlood) addTry(tx, own, 60);
+
         // Kiosks have no inbox. The account itself is not changed, so a stranger cannot sign someone out this way.
         if (!staff || staff.status === "inactive" || staff.role === "kiosk") return null;
         // Only real emails count here, so made-up addresses cannot use it up. Reaching it is not shown, because that would tell which addresses exist.

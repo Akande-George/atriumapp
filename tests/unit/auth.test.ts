@@ -249,16 +249,22 @@ describe("a forgotten password", () => {
     expect(JSON.stringify((await t.rows()).rate_limits)).not.toContain("203.0.113");
   });
 
-  it("counts requests without a usable address together, and all requests up to 1000", async () => {
+  it("counts requests without a usable address together", async () => {
     for (let index = 0; index < 20; index++) await ask(`person-${index}@example.com`, index % 2 ? null : "made up");
     await expect(ask(WORKER, null)).rejects.toMatchObject({ code: "rate_limited" });
     await expect(ask(WORKER, "203.0.113.9")).resolves.toBeUndefined();
-    const { rate_limits } = await t.rows();
-    const all = rate_limits.find((item) => item.count === 21)!;
+  });
+
+  it("still serves real accounts in a flood, writes nothing for made-up ones, and shows no difference", async () => {
+    await ask("first@example.com");
+    await ask("second@example.com");
+    const all = (await t.rows()).rate_limits.find((item) => item.count === 2)!;
     await t.store.write(null, (tx) => void tx.update("rate_limits", all.id, { count: 1000 }));
     const before = (await t.rows()).rate_limits.length;
-    await expect(ask("one-more@example.com", "203.0.113.10")).rejects.toMatchObject({ code: "rate_limited" });
+    for (let index = 0; index < 5; index++) await expect(ask("made-up@example.com", "203.0.113.10")).resolves.toBeUndefined();
     expect((await t.rows()).rate_limits).toHaveLength(before);
+    for (let index = 0; index < 5; index++) await expect(ask(WORKER, "203.0.113.10")).resolves.toBeUndefined();
+    expect(t.mail.sent).toHaveLength(3);
   });
 
   it("treats every address of one connection as one device", () => {
