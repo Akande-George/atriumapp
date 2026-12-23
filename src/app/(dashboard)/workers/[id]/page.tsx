@@ -13,6 +13,7 @@ import { data } from "@/data";
 import { loadOrStop, requireCampusPage } from "@/features/session";
 import { saveWorkerPhotoAction, setWorkerStatusAction } from "@/features/workers/actions";
 import { formatDate, MONTH_NAMES } from "@/lib/dates";
+import { can } from "@/lib/permissions";
 import { formatPhone } from "@/lib/phone";
 
 export const metadata: Metadata = { title: "Worker" };
@@ -73,9 +74,11 @@ export default async function WorkerPage({ params }: PageProps<"/workers/[id]">)
           }))}
         />
       </PageSection>
-      <PageSection title="Manage this record">
-        <WorkerStatus workerId={id} status={worker.status} setStatus={setWorkerStatusAction} />
-      </PageSection>
+      {can(actor, "staff.manage") && (
+        <PageSection title="Manage this record">
+          <WorkerStatus workerId={id} status={worker.status} setStatus={setWorkerStatusAction} />
+        </PageSection>
+      )}
     </DetailPageTemplate>
   );
 }

@@ -43,7 +43,7 @@ export async function updateWorkerAction(id: string, worker: WorkerValues): Prom
 
 export async function setWorkerStatusAction(input: z.input<typeof workerStatusSchema>): Promise<ActionResult> {
   return runAction({
-    permission: "workers.manage",
+    permission: "staff.manage",
     schema: workerStatusSchema,
     input,
     run: (actor, { id, status }) => data.workers.setStatus(actor, id, status),

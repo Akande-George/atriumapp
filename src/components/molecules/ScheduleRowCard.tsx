@@ -87,7 +87,7 @@ export function ScheduleRowCard({ row, workers, add, remove, makeLead, onEdit }:
           onChange={(event) => event.target.value && adding.run({ postId, workerId: event.target.value })}
         />
       ) : (
-        <p className="text-sm text-muted-foreground">Planned by another block&apos;s coordinator.</p>
+        <p className="text-sm text-muted-foreground">Another coordinator or an admin plans this row.</p>
       )}
       <FormError message={adding.error ?? removing.error ?? leading.error} />
     </li>

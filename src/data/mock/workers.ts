@@ -24,9 +24,30 @@ export function findWorker(rows: Rows, actor: Actor, id: Id): Worker {
   return worker;
 }
 
-function historyOf(rows: Rows, workerId: Id): WorkerHistory {
+/**
+ * Nobody belongs to a block, so a coordinator looks after the people who have served, or will serve, in their blocks or in a job
+ * with no block, and anyone new. Someone who has only ever served in other blocks is a name on the schedule to them.
+ */
+function managesWorker(rows: Rows, actor: Actor, { id }: Worker): boolean {
+  if (actor.role !== "coordinator") return true;
+  const places = [
+    ...rows.worker_attendance.filter((item) => item.workerId === id).map((item) => item.blockId),
+    ...rows.service_duties.filter((item) => item.workerId === id).map((item) => blockAt(rows, item.serviceId, id)),
+  ];
+  return places.length === 0 || places.some((blockId) => coversRecord(actor, { blockId }));
+}
+
+/** For contact details and changes. `findWorker` is only for putting a name on the schedule or the register. */
+export function findManagedWorker(rows: Rows, actor: Actor, id: Id): Worker {
+  const worker = findWorker(rows, actor, id);
+  if (!managesWorker(rows, actor, worker)) throw notFoundError();
+  return worker;
+}
+
+/** `viewer` is left out for a person's own history. A coordinator sees only the part from their own blocks. */
+function historyOf(rows: Rows, workerId: Id, viewer?: Actor): WorkerHistory {
   const entries = rows.worker_attendance
-    .filter((item) => item.workerId === workerId)
+    .filter((item) => item.workerId === workerId && (!viewer || coversRecord(viewer, item)))
     .map((record) => ({ record, service: rows.services.find((item) => item.id === record.serviceId) as Service }))
     .filter(({ service }) => service.status === "closed")
     .sort((a, b) => `${b.service.date}${b.service.startTime}`.localeCompare(`${a.service.date}${a.service.startTime}`))
@@ -41,7 +62,7 @@ function historyOf(rows: Rows, workerId: Id): WorkerHistory {
   return { percentage: workerPercentage(oneADay(entries)), entries };
 }
 
-function describe(rows: Rows, worker: Worker): WorkerSummary {
+function describe(rows: Rows, actor: Actor, worker: Worker): WorkerSummary {
   const { id, fullName, photoFileId, roleTitle, status, phone } = worker;
   return {
     id,
@@ -51,7 +72,7 @@ function describe(rows: Rows, worker: Worker): WorkerSummary {
     status,
     phone,
     initials: initialsOf(fullName),
-    percentage: historyOf(rows, id).percentage,
+    percentage: historyOf(rows, id, actor).percentage,
   };
 }
 
@@ -99,8 +120,8 @@ export function createWorkerRepository(store: MockStore): WorkerRepository {
       assertCan(actor, "workers.manage");
       return store.read((rows) =>
         rows.workers
-          .filter((item) => isInCampus(actor, item))
-          .map((item) => describe(rows, item))
+          .filter((item) => isInCampus(actor, item) && managesWorker(rows, actor, item))
+          .map((item) => describe(rows, actor, item))
           .sort((a, b) => a.fullName.localeCompare(b.fullName)),
       );
     },
@@ -108,10 +129,10 @@ export function createWorkerRepository(store: MockStore): WorkerRepository {
     async get(actor, id) {
       assertCan(actor, "workers.manage");
       return store.read((rows) => {
-        const worker = findWorker(rows, actor, id);
+        const worker = findManagedWorker(rows, actor, id);
         const { email, birthDay, birthMonth, birthYear, dateJoined, staffId } = worker;
         return {
-          ...describe(rows, worker),
+          ...describe(rows, actor, worker),
           email,
           birthDay,
           birthMonth,
@@ -119,7 +140,7 @@ export function createWorkerRepository(store: MockStore): WorkerRepository {
           dateJoined,
           staffId,
           countryCode: campusRow(rows, worker.campusId).phoneCountryCode,
-          history: historyOf(rows, id),
+          history: historyOf(rows, id, actor),
         };
       });
     },
@@ -136,14 +157,20 @@ export function createWorkerRepository(store: MockStore): WorkerRepository {
     async update(actor, id, input) {
       assertCan(actor, "workers.manage");
       await store.write(actor.staffId, (tx) => {
-        const worker = findWorker(tx.rows, actor, id);
+        const worker = findManagedWorker(tx.rows, actor, id);
         tx.update("workers", id, prepare(tx, actor, worker.campusId, id, input));
       });
     },
 
     async setStatus(actor, id, status) {
-      assertCan(actor, "workers.manage");
-      await store.write(actor.staffId, (tx) => void tx.update("workers", findWorker(tx.rows, actor, id).id, { status }));
+      // This takes someone off every register in the campus and ends their duties, so it is not for one block's coordinator.
+      assertCan(actor, "staff.manage");
+      await store.write(actor.staffId, (tx) => {
+        const worker = findWorker(tx.rows, actor, id);
+        if (worker.status === status) return;
+        audit(tx, actor, "staff.updated", { campusId: worker.campusId, entityId: id, detail: `Worker changed from ${worker.status} to ${status}` });
+        tx.update("workers", id, { status });
+      });
     },
 
     async accountOptions(actor, workerId) {

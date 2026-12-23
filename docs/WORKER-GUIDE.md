@@ -4,7 +4,7 @@
 
 1. Sign in on your phone. Your campus name is at the top.
 2. **Coordinator or admin:** open "Services" and choose "Open a service".
-3. Choose "Schedule", then "Change schedule", and say who serves where. **Teachers and reception can use the app only after this.** Send the team the PDF.
+3. Choose "Schedule", then "Change schedule", and say who serves where. **Teachers and reception can use the app only after this.** Only an admin can fill in reception. Send the team the PDF.
 4. Place the kiosk near the door and sign it in as the kiosk.
 
 ## When a family arrives

@@ -11,7 +11,7 @@ import type { PostKind } from "@/types";
 type CardProps = ComponentProps<typeof ScheduleRowCard>;
 type FormProps = ComponentProps<typeof ScheduleRowForm>;
 type Row = CardProps["row"] & { kind: PostKind; classIds: string[]; blockId: string | null };
-type SchedulePlannerProps = Pick<FormProps, "serviceId" | "classes" | "blocks"> &
+type SchedulePlannerProps = Pick<FormProps, "serviceId" | "kinds" | "classes" | "blocks"> &
   Pick<CardProps, "add" | "remove" | "makeLead"> & {
     rows: Row[];
     workers: (CardProps["workers"][number] & { hasAccount: boolean })[];
@@ -19,7 +19,7 @@ type SchedulePlannerProps = Pick<FormProps, "serviceId" | "classes" | "blocks"> 
     removePost: FormProps["remove"];
   };
 
-export function SchedulePlanner({ serviceId, rows, workers, classes, blocks, add, remove, makeLead, savePost, removePost }: SchedulePlannerProps) {
+export function SchedulePlanner({ serviceId, rows, workers, kinds, classes, blocks, add, remove, makeLead, savePost, removePost }: SchedulePlannerProps) {
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const row = editing === "new" || !editing ? undefined : editing;
   const free = workers.filter((item) => !item.place);
@@ -59,12 +59,13 @@ export function SchedulePlanner({ serviceId, rows, workers, classes, blocks, add
         open={editing !== null}
         onClose={() => setEditing(null)}
         title={row ? `Edit ${row.name}` : "Add a row"}
-        description={row ? "The people in it stay." : "A class, a door manager, the reception or another job."}
+        description={row ? "The people in it stay." : "A class, a door manager or another job."}
       >
         <ScheduleRowForm
           key={row?.postId ?? "new"}
           serviceId={serviceId}
           row={row && { postId: row.postId, values: { kind: row.kind, name: row.kind === "class" ? "" : row.name, classIds: row.classIds, blockId: row.blockId ?? "" } }}
+          kinds={kinds}
           classes={classes}
           blocks={blocks}
           save={savePost}

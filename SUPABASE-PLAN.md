@@ -62,9 +62,9 @@ Turn on row level security for every table. The rules below repeat what `src/lib
 | `services` | All | Own campus | Own campus | Read | Read | None |
 | `child_attendance`, `check_ins` | All | Own campus | Own blocks | Own classes | Through functions | None |
 | `pickup_codes`, `rate_limits` | None | None | None | None | None | None |
-| `workers` | All | Own campus | Own campus | Own row | Own row | None |
+| `workers` | All | Own campus | People who serve in own blocks, in jobs with no block, or nowhere yet. Names only for the rest. Cannot change status | Own row | Own row | None |
 | `worker_attendance` | All | Own campus | Own blocks and jobs with no block | Own rows | Own rows | None |
-| `service_schedules`, `service_posts`, `service_duties` | All | Own campus | Read, change own blocks and jobs with no block | Read, own campus | Read, own campus | None |
+| `service_schedules`, `service_posts`, `service_duties` | All | Own campus | Read, change own blocks and jobs with no block, never reception | Read, own campus | Read, own campus | None |
 | `class_reports` | All | Own campus | Own blocks | Own class at own service | None | None |
 | `stored_files` | Follows the record that uses the file | Same | Same | Same | Same | None |
 | `announcements` | All | Own campus | Own ones | Read those meant for them | Read those meant for them | None |

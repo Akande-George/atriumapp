@@ -22,7 +22,7 @@ export const metadata: Metadata = { title: "Change schedule" };
 export default async function EditSchedulePage({ params }: PageProps<"/schedule/[id]/edit">) {
   const actor = await requireCampusPage("workers.manage");
   const { id } = await params;
-  const { service, details, rows, workers, classes, blocks } = await loadOrStop(data.schedules.plan(actor, id));
+  const { service, details, rows, workers, kinds, classes, blocks } = await loadOrStop(data.schedules.plan(actor, id));
   if (service.status === "closed") redirect(`/schedule/${id}`);
   const options = (items: { id: string; name: string }[]) => items.map((item) => ({ value: item.id, label: item.name }));
   return (
@@ -44,6 +44,7 @@ export default async function EditSchedulePage({ params }: PageProps<"/schedule/
         serviceId={id}
         rows={rows}
         workers={workers}
+        kinds={kinds}
         classes={options(classes)}
         blocks={options(blocks)}
         add={addPersonAction}

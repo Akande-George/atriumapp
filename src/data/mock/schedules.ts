@@ -1,7 +1,7 @@
 import type { PostInput, Schedule, ScheduleDetails, ScheduleRepository } from "@/data/contracts";
 import { AppError, notFoundError } from "@/lib/errors";
 import { assertCan, campusOf } from "@/lib/permissions";
-import type { Actor, Id, Service, ServicePost } from "@/types";
+import { POST_KINDS, type Actor, type Id, type Service, type ServicePost } from "@/types";
 import { campusRow, coversClass, isInCampus } from "./access";
 import { audit } from "./audit";
 import { activeDuties, blockAt, openDuties, placeAt, postName, postsFor, postsOf, workerOf } from "./schedule-rules";
@@ -13,9 +13,13 @@ import { expectedAt, findWorker } from "./workers";
 const CLOSED_SHOWN = 8;
 const NO_DETAILS: ScheduleDetails = { team: null, arrivalTime: null, dressCode: null, note: null };
 
-/** Coordinators plan the classes and doors of their own blocks, and jobs that belong to no block. */
+/**
+ * Coordinators plan the classes and doors of their own blocks, and jobs that belong to no block.
+ * Reception opens every family in the campus, which is more than a coordinator can open, so only an admin gives it.
+ */
 function mayChange(actor: Actor, { kind, classIds, blockId }: Pick<ServicePost, "kind" | "classIds" | "blockId">): boolean {
   if (kind === "class") return classIds.every((id) => coversClass(actor, id));
+  if (kind === "reception") return actor.role !== "coordinator";
   return actor.role !== "coordinator" || blockId === null || actor.blockIds.includes(blockId);
 }
 
@@ -62,7 +66,7 @@ export function createScheduleRepository(store: MockStore): ScheduleRepository {
       const post = tx.rows.service_posts.find((item) => item.id === postId);
       if (!post) throw notFoundError();
       const service = openService(tx.rows, actor, post.serviceId);
-      if (!mayChange(actor, post)) throw new AppError("forbidden", "This row belongs to another block. Ask that block's coordinator.");
+      if (!mayChange(actor, post)) throw new AppError("forbidden", "Another coordinator or an admin plans this row.");
       return change(tx, post, service);
     });
   }
@@ -120,6 +124,7 @@ export function createScheduleRepository(store: MockStore): ScheduleRepository {
     }
     if (!input.name.trim()) throw new AppError("invalid", "Enter a name for this row.");
     const known = !input.blockId || rows.blocks.some((item) => item.id === input.blockId && item.campusId === service.campusId && !item.archived);
+    if (input.kind === "reception" && !mayChange(actor, input)) throw new AppError("forbidden", "Only an admin can plan reception.");
     if (!known || !mayChange(actor, input)) throw new AppError("invalid", "Choose a block from the list.");
     return { kind: input.kind, name: input.name.trim(), classIds: [], blockId: input.blockId };
   }
@@ -163,6 +168,7 @@ export function createScheduleRepository(store: MockStore): ScheduleRepository {
             .filter((item) => item.campusId === service.campusId && expectedAt(item, service))
             .map((item) => ({ workerId: item.id, name: item.fullName, hasAccount: item.staffId !== null, place: placeAt(rows, serviceId, item.id) }))
             .sort((a, b) => a.name.localeCompare(b.name)),
+          kinds: POST_KINDS.filter((kind) => kind !== "reception" || actor.role !== "coordinator"),
           classes: rows.classes
             .filter((item) => inUse.has(item.id) && coversClass(actor, item.id))
             .sort((a, b) => a.position - b.position)

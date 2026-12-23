@@ -25,6 +25,7 @@ export type Schedule = {
 export type SchedulePlan = Schedule & {
   workers: { workerId: Id; name: string; /** Without an account, a duty opens nothing for them. */ hasAccount: boolean; place: string | null }[];
   /** What this person may put in a row. */
+  kinds: PostKind[];
   classes: { id: Id; name: string }[];
   blocks: { id: Id; name: string }[];
 };

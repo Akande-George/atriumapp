@@ -172,7 +172,14 @@ describe("planning a schedule", () => {
     const [one, two] = [t.actor("coordinator", "Ilorin", 0), t.actor("coordinator", "Ilorin", 1)];
     const theirs = (await rowOf(two.classIds[0])).postId;
     await t.data.schedules.addPerson(one, (await rowOf(one.classIds[0])).postId, me.workerId);
-    await t.schedule(one, serviceId, { kind: "reception" }, [other]);
+    await t.schedule(one, serviceId, { kind: "other" }, [other]);
+    // Reception opens every family in the campus, so a coordinator cannot give it to anyone.
+    const reception = (await rowsOf()).find((row) => row.kind === "reception")!.postId;
+    await expect(t.data.schedules.addPerson(one, reception, other)).rejects.toMatchObject(forbidden);
+    await expect(t.data.schedules.removePost(one, reception)).rejects.toMatchObject(forbidden);
+    const another = { kind: "reception" as const, name: "Reception 2", classIds: [], blockId: null };
+    await expect(t.data.schedules.savePost(one, serviceId, null, another)).rejects.toMatchObject(forbidden);
+    expect((await t.data.schedules.plan(one, serviceId)).kinds).not.toContain("reception");
     await expect(t.data.schedules.addPerson(one, theirs, me.workerId)).rejects.toMatchObject(forbidden);
     await expect(t.data.schedules.removePost(one, theirs)).rejects.toMatchObject(forbidden);
     const take = { kind: "class" as const, name: "", classIds: [two.classIds[0]], blockId: null };

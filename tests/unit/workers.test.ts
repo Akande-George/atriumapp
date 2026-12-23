@@ -60,16 +60,36 @@ describe("worker profiles", () => {
     await expect(t.data.files.setWorkerPhoto(lagos, worker.id, null)).rejects.toMatchObject(notFound);
   });
 
-  it("belong to the campus, not to a class or block, so every coordinator sees them all", async () => {
+  it("open to a coordinator only for people who serve in their blocks, in a job with no block, or nowhere yet", async () => {
     const admin = t.actor("campus_admin");
-    const everyone = (await t.data.workers.list(admin)).map((item) => item.id);
-    for (const index of [0, 1]) {
-      const coordinator = t.actor("coordinator", "Ilorin", index);
-      expect((await t.data.workers.list(coordinator)).map((item) => item.id)).toEqual(everyone);
-      const id = await t.data.workers.create(coordinator, input());
-      everyone.splice(0, everyone.length, ...(await t.data.workers.list(admin)).map((item) => item.id));
-      expect(everyone).toContain(id);
-    }
+    const [one, two] = [t.actor("coordinator", "Ilorin", 0), t.actor("coordinator", "Ilorin", 1)];
+    const { worker_attendance, blocks } = await t.rows();
+    const blockIdsOf = (id: string) => new Set(worker_attendance.filter((item) => item.workerId === id).map((item) => item.blockId));
+    const everyone = await t.data.workers.list(admin);
+    const mine = new Set((await t.data.workers.list(one)).map((item) => item.id));
+    for (const { id } of everyone) expect(mine.has(id)).toBe(blockIdsOf(id).has(one.blockIds[0]) || blockIdsOf(id).has(null));
+    const theirs = everyone.find((item) => !mine.has(item.id))!;
+    expect(blocks.length).toBeGreaterThan(1);
+    await expect(t.data.workers.get(one, theirs.id)).rejects.toMatchObject(notFound);
+    await expect(t.data.workers.update(one, theirs.id, input())).rejects.toMatchObject(notFound);
+    await expect(t.data.files.setWorkerPhoto(one, theirs.id, null)).rejects.toMatchObject(notFound);
+
+    // Once someone serves in both blocks, each coordinator sees only their own part of the history.
+    const created = await t.data.workers.create(one, input());
+    await expect(t.data.workers.get(two, created)).resolves.toBeTruthy();
+    const serviceId = await openService();
+    await t.schedule(one, serviceId, { classId: one.classIds[0] }, [theirs.id]);
+    await t.data.services.close(admin, serviceId);
+    expect((await t.data.workers.get(one, theirs.id)).history.entries.map((entry) => entry.serviceId)).toEqual([serviceId]);
+    expect((await t.data.workers.get(admin, theirs.id)).history.entries.length).toBeGreaterThan(1);
+  });
+
+  it("are turned off only by an admin, and it is recorded", async () => {
+    const admin = t.actor("campus_admin");
+    const [worker] = await t.data.workers.list(t.actor("coordinator"));
+    await expect(t.data.workers.setStatus(t.actor("coordinator"), worker.id, "inactive")).rejects.toMatchObject(forbidden);
+    await t.data.workers.setStatus(admin, worker.id, "inactive");
+    expect((await t.rows()).audit_logs.at(-1)).toMatchObject({ action: "staff.updated", entityId: worker.id, detail: "Worker changed from active to inactive" });
   });
 
   it("let only admins link an account, once, from the same campus", async () => {

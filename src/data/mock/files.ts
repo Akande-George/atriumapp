@@ -13,7 +13,7 @@ import { canSeeLesson, findEditableLesson } from "./lessons";
 import { canSeeSeries, findEditableSeries } from "./series";
 import type { MockStore, Transaction } from "./store";
 import type { Rows } from "./tables";
-import { findWorker } from "./workers";
+import { findManagedWorker } from "./workers";
 
 /** Phones send photos of about 200 KB, because they are made smaller before upload. */
 export const MAX_PHOTO_BYTES = 900_000;
@@ -167,7 +167,7 @@ export function createFileRepository(store: MockStore, storage: FileStorage): Fi
 
     setWorkerPhoto: (actor, workerId, bytes) =>
       replace(actor, "worker_photo", bytes, (tx, photoFileId) => {
-        const worker = findWorker(tx.rows, actor, workerId);
+        const worker = findManagedWorker(tx.rows, actor, workerId);
         const oldFileId = worker.photoFileId;
         tx.update("workers", workerId, { photoFileId });
         return { campusId: worker.campusId, entityId: workerId, oldFileId };

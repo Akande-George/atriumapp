@@ -11,12 +11,13 @@ import { postSchema, type PostValues } from "@/features/schedules/schemas";
 import { useAction } from "@/hooks/use-action";
 import type { ServerAction } from "@/lib/action-result";
 import { POST_KIND_LABELS } from "@/lib/labels";
-import { POST_KINDS } from "@/types";
+import type { PostKind } from "@/types";
 
 type ScheduleRowFormProps = {
   serviceId: string;
   /** Left out for a new row. */
   row?: { postId: string; values: PostValues };
+  kinds: PostKind[];
   classes: SelectOption[];
   blocks: SelectOption[];
   save: ServerAction<{ serviceId: string; postId: string | null; post: PostValues }>;
@@ -24,7 +25,7 @@ type ScheduleRowFormProps = {
   onDone: () => void;
 };
 
-export function ScheduleRowForm({ serviceId, row, classes, blocks, save, remove, onDone }: ScheduleRowFormProps) {
+export function ScheduleRowForm({ serviceId, row, kinds, classes, blocks, save, remove, onDone }: ScheduleRowFormProps) {
   const saving = useAction(save, { onSuccess: onDone });
   const removing = useAction(remove, { success: "Row removed", onSuccess: onDone });
   const {
@@ -46,7 +47,7 @@ export function ScheduleRowForm({ serviceId, row, classes, blocks, save, remove,
       className="grid grid-cols-1 gap-4"
     >
       {row ? null : (
-        <SelectField label="Kind of row" options={POST_KINDS.map((value) => ({ value, label: POST_KIND_LABELS[value] }))} {...register("kind")} />
+        <SelectField label="Kind of row" options={kinds.map((value) => ({ value, label: POST_KIND_LABELS[value] }))} {...register("kind")} />
       )}
       {kind === "class" ? (
         <>
