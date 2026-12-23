@@ -7,3 +7,4 @@ Children's church app for Citizens of Light Church. It runs on made-up data for 
 - `docs/DATA-PROTECTION.md`: what to confirm before launch
 - `SUPABASE-PLAN.md`: how the real database will be connected
 - `memory.md`: decisions, assumptions and progress
+# atriumapp
