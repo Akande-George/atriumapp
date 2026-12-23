@@ -205,6 +205,18 @@ describe("signing in", () => {
     expect(await t.data.kiosk.openServices(kiosk)).toEqual([]);
   });
 
+  it("works for someone who may collect the children, with the family PIN, until they are taken off the list", async () => {
+    const admin = t.actor("campus_admin");
+    const [family] = await t.data.families.search(admin, login.phone);
+    const [person] = (await t.data.families.get(admin, family.id)).pickups;
+    const theirs = { phone: person.phone, pin: login.pin };
+    const byParent = await t.data.kiosk.findChildren(kiosk, serviceId, login);
+    expect(await t.data.kiosk.findChildren(kiosk, serviceId, theirs)).toEqual(byParent);
+    await expect(t.data.kiosk.findChildren(kiosk, serviceId, { ...theirs, pin: "9753" })).rejects.toMatchObject({ code: "invalid" });
+    await t.data.families.removePickup(admin, person.id);
+    await expect(t.data.kiosk.findChildren(kiosk, serviceId, theirs)).rejects.toMatchObject({ code: "invalid" });
+  });
+
   it("can be done by a worker, for their own campus only", async () => {
     const worker = t.actor("worker");
     const [family] = await t.data.families.search(worker, login.phone);

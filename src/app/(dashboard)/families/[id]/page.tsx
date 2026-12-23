@@ -17,6 +17,7 @@ import {
 } from "@/features/children/actions";
 import { loadOrStop, requirePage } from "@/features/session";
 import { can } from "@/lib/permissions";
+import { formatPhone } from "@/lib/phone";
 
 export const metadata: Metadata = { title: "Family" };
 
@@ -24,6 +25,7 @@ export default async function FamilyPage({ params }: PageProps<"/families/[id]">
   const actor = await requirePage("families.search");
   const { id } = await params;
   const family = await loadOrStop(data.families.get(actor, id));
+  const kioskPhones = [...new Set([...family.guardians, ...family.pickups].map((person) => formatPhone(person.phone, family.countryCode)))];
   const canManage = can(actor, "children.manage");
   const campuses = can(actor, "families.transfer") ? await data.campuses.list(actor) : [];
 
@@ -57,7 +59,7 @@ export default async function FamilyPage({ params }: PageProps<"/families/[id]">
       />
       <PageSection
         title="Family PIN"
-        description={family.hasPin ? "This family has a PIN for the kiosk." : "Ask the parent to choose 4 digits for the kiosk."}
+        description={`${family.hasPin ? "This family has a PIN for the kiosk." : "Ask the parent to choose 4 digits for the kiosk."} It works with these phone numbers: ${kioskPhones.join(", ")}.`}
       >
         {canManage || !family.hasPin ? (
           <FamilyPinForm familyId={id} hasPin={family.hasPin} setPin={setFamilyPinAction} />

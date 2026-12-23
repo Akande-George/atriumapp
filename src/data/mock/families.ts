@@ -139,8 +139,8 @@ export function createFamilyRepository(store: MockStore, removeFile: (id: Id) =>
         const family = findFamily(tx.rows, actor, familyId);
         if (family.pinHash && !can(actor, "children.manage")) throw forbiddenError();
         if (isEasyPin(pin)) throw new AppError("invalid", EASY_PIN_MESSAGE);
-        for (const guardian of tx.rows.guardians.filter((item) => item.familyId === familyId)) {
-          clearTries(tx, dailyLoginKey(family.campusId, guardian.phone));
+        for (const { phone } of [...tx.rows.guardians, ...tx.rows.authorised_pickups].filter((item) => item.familyId === familyId)) {
+          clearTries(tx, dailyLoginKey(family.campusId, phone));
         }
         tx.update("families", familyId, { pinHash: hashPin(pin), pinFailedCount: 0, pinLockedUntil: null });
         audit(tx, actor, "family.updated", { campusId: family.campusId, entityId: familyId, detail: "Family PIN set" });

@@ -116,9 +116,10 @@ function checkLogin(tx: Transaction, actor: Actor, campusId: Id, { phone: typed,
   const typedNumber = phone ?? typed.replace(/\D/g, "");
   const dayKey = dailyLoginKey(campusId, typedNumber);
   if (triesUsed(rows, dayKey, tx.now) >= PIN_TRIES_PER_DAY) return lockedForToday();
-  const families = rows.families.filter(
-    (family) => family.campusId === campusId && rows.guardians.some((item) => item.familyId === family.id && item.phone === phone),
-  );
+  // Someone who may collect the children may also bring them, with the same family PIN. A parent's own family comes first.
+  const familiesOf = (people: { familyId: Id; phone: string }[]) =>
+    rows.families.filter((family) => family.campusId === campusId && people.some((item) => item.familyId === family.id && item.phone === phone));
+  const families = [...new Set([...familiesOf(rows.guardians), ...familiesOf(rows.authorised_pickups)])];
   if (families.length === 0) {
     const key = `phone:${campusId}:${typedNumber}`;
     verifyPin(pin, NO_PIN);

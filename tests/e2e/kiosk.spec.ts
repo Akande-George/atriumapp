@@ -87,6 +87,29 @@ test("a family signs in, asks for pickup, and a teacher releases each child", as
   await expect(page.getByRole("heading", { name: "Everyone has been collected" })).toBeVisible();
 });
 
+test("someone who may collect signs the children in with a new family PIN", async ({ page }) => {
+  await signIn(page, "Ilorin", "Campus admin");
+  await openService(page);
+  await page.goto("/children");
+  await page.getByRole("main").getByRole("table").getByRole("link", { name: /Samplewood/ }).first().click();
+  await page.getByRole("link", { name: /family/i }).first().click();
+  await page.waitForURL(/\/families\//);
+  const numbers = (await page.getByText(/It works with these phone numbers/).textContent())!.match(/0800 000 \d{4}/g)!;
+  await page.getByLabel("New PIN").fill("4826");
+  await page.getByRole("button", { name: "Replace PIN" }).click();
+  await expect(page.getByText("PIN saved")).toBeVisible();
+
+  await change(page, "Kiosk");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByLabel("Your phone number").fill(numbers.at(-1)!);
+  await page.getByLabel("Your family PIN").fill("4826");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Hello" })).toBeVisible();
+  for (const box of await page.getByRole("checkbox").all()) await box.check();
+  await page.getByRole("button", { name: "Sign in" }).click();
+  expect(await readCode(page)).toMatch(/^\d{4}$/);
+});
+
 test("a worker signs in for a parent, and only a leader can release without the code", async ({ page }) => {
   await signIn(page, "Ilorin", "Campus admin");
   const service = await openService(page);

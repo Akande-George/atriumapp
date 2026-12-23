@@ -54,6 +54,7 @@
 - **Pickup** has one way out, `pickups.release`. Phase 5 adds codes to it.
 - **WhatsApp links** need the parent's number in the link, because that is how WhatsApp opens a chat. The ready-made message never holds a child's name.
 - **Kiosk data:** `KioskChild` in `src/data/contracts/kiosk.ts` is everything a kiosk may know: first name, class and sign-in state. A test checks the exact fields.
+- **Who can use the family PIN at the kiosk:** the parents, and the people who may collect, each with their own phone number. The family page lists the numbers that work.
 - **Wrong tries** are saved, not thrown, inside `kiosk.ts`, because a thrown error undoes the change and would lose the count. Unknown phone numbers lock in the same way as real ones, so the error never shows which numbers exist.
 - **Limits per device** use an extra table, `rate_limits`, with hashed keys. The device is the kiosk's own sign-in (`deviceId`). Limits are 60 phone and PIN checks (about 30 families) and 10 wrong codes in 5 minutes. Wrong codes are also counted for the campus (40), because a new kiosk session gets a new `deviceId`.
 - **Pickup codes** stay attached. Undoing a sign-in keeps the code open, so marking the child again cannot skip it, and only the HOD or an admin can undo one.
