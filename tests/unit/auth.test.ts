@@ -230,14 +230,13 @@ describe("a forgotten password", () => {
     log.mockRestore();
   });
 
-  it("stops after 3 links an hour for one address, known or not", async () => {
-    for (const email of [WORKER, "nobody@example.com"]) {
-      for (let index = 0; index < 3; index++) await ask(email);
-      await expect(ask(email)).rejects.toMatchObject({ code: "rate_limited" });
-    }
+  it("sends at most 3 links an hour to one address, and never says so", async () => {
+    for (let index = 0; index < 5; index++) await expect(ask(WORKER)).resolves.toBeUndefined();
+    for (let index = 0; index < 5; index++) await expect(ask("nobody@example.com")).resolves.toBeUndefined();
     expect(t.mail.sent).toHaveLength(3);
     t.clock.set(new Date("2027-03-10T11:01:00.000Z"));
-    await expect(ask(WORKER)).resolves.toBeUndefined();
+    await ask(WORKER);
+    expect(t.mail.sent).toHaveLength(4);
   });
 
   it("stops one device after 20, and made-up addresses never stop anyone else", async () => {
@@ -264,6 +263,11 @@ describe("a forgotten password", () => {
     for (let index = 0; index < 5; index++) await expect(ask("made-up@example.com", "203.0.113.10")).resolves.toBeUndefined();
     expect((await t.rows()).rate_limits).toHaveLength(before);
     for (let index = 0; index < 5; index++) await expect(ask(WORKER, "203.0.113.10")).resolves.toBeUndefined();
+    expect(t.mail.sent).toHaveLength(3);
+    // Once the flood is over, addresses counted during it still get the same answer as any other.
+    const flood = (await t.rows()).rate_limits.find((item) => item.count === 1000)!;
+    await t.store.write(null, (tx) => tx.remove("rate_limits", flood.id));
+    for (const email of [WORKER, "made-up@example.com"]) await expect(ask(email)).resolves.toBeUndefined();
     expect(t.mail.sent).toHaveLength(3);
   });
 

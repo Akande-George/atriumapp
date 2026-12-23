@@ -25,7 +25,7 @@ export function ForgotPasswordForm({ requestLink }: ForgotPasswordFormProps) {
       <TextField label="Email" type="email" autoComplete="username" error={errors.email?.message} {...register("email")} />
       <FormError message={error} />
       <p role="status" className={asked && !error ? "rounded-lg border p-4" : "sr-only"}>
-        {asked && !error ? "If that address has an account, a link is on its way. It works for 1 hour. Look in the spam folder too." : ""}
+        {asked && !error ? "If that address has an account, a link is on its way. It works for 1 hour. Look in the spam folder too. You can get up to 3 links an hour." : ""}
       </p>
       <Button type="submit" disabled={pending}>
         {pending ? "Sending" : asked ? "Send again" : "Email me a link"}

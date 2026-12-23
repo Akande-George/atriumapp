@@ -57,6 +57,12 @@ if (!RESEND_API_KEY && !EMAIL_FROM) {
   console.log("NOTE  Email is not set up, so you send password links yourself.");
 } else {
   say(RESEND_API_KEY && EMAIL_FROM && APP_URL, "The three email settings are filled in.", "Email needs RESEND_API_KEY, EMAIL_FROM and APP_URL.");
+  say(
+    /^([^<>]+<[^<>\s@]+@[^<>\s@]+\.[^<>\s@]+>|[^<>\s@]+@[^<>\s@]+\.[^<>\s@]+)$/.test(EMAIL_FROM ?? ""),
+    "The sender is written correctly.",
+    "EMAIL_FROM must look like this, with the < and >: Atrium <atrium@your-domain.org>",
+  );
+  console.log("NOTE  This cannot see whether your domain is verified. Look for \"Verified\" under Domains in Resend.");
   // Sends nothing. A key that may only send is refused here by name, which shows that it is real.
   const answer = await fetch("https://api.resend.com/domains", { headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "User-Agent": "atrium" } }).catch(() => null);
   const problem = answer && !answer.ok ? await answer.json().catch(() => ({})) : {};

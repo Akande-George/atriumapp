@@ -145,8 +145,8 @@ export function createAuth(store: DataStore, logins: Logins, mailer: Mailer): Au
           addTry(tx, place, 60);
           addTry(tx, requests, 60);
         }
-        // Counted for unknown addresses too, so the limit gives nothing away. In a flood they are not, so it is not shown.
-        if (triesUsed(tx.rows, own, tx.now) >= LINKS_PER_HOUR) return isFlood ? null : "limited";
+        // Never shown. In a flood only real addresses are counted, so showing it could tell which addresses exist.
+        if (triesUsed(tx.rows, own, tx.now) >= LINKS_PER_HOUR) return null;
         if (staff || !isFlood) addTry(tx, own, 60);
 
         // Kiosks have no inbox. The account itself is not changed, so a stranger cannot sign someone out this way.
