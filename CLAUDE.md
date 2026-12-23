@@ -29,4 +29,4 @@ All of these must pass before a phase ends. Never skip, delete or weaken a test 
 - Never put children's names, phone numbers or PINs in URLs, logs or analytics.
 - Made-up data only, in mocks and in tests.
 - Near-black text on orange. Touch targets at least 44px. Sentence case.
-- Do not install Supabase, push or deploy until asked.
+- Phase 11 has started, so Supabase may be used. The user runs SQL by hand. A new change to the database is a new file in `supabase/migrations`, never an edit to one that was run. Do not push or deploy until asked.

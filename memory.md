@@ -12,7 +12,7 @@
 - Phase 8, sermon series plan: done
 - Phase 9, dashboard, reports, campus and overall service reports: done
 - Phase 10, final check: done
-- Next: phase 11, connect Supabase. Do not start until asked. The plan is in `SUPABASE-PLAN.md`
+- Phase 11, connect Supabase: started on request. Tables and access rules are written and tested, and the user runs the SQL by hand in the SQL editor. The app still uses demo data. What is done and what is next is at the top of `SUPABASE-PLAN.md`. `npm run supabase:check` tests the connection
 
 - After phase 10, on request: duties per service, schedule with PDF, class reports with PDF, a new look, and new roles: done
 

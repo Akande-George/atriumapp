@@ -1,6 +1,12 @@
 # Plan for phase 11: connect Supabase
 
-Nothing here has been done. Phase 11 starts only when you ask. Supabase changes often, so read its [changelog](https://supabase.com/changelog) again on the day. This plan was checked against its documentation in December 2026.
+Phase 11 has started. **Done:** the tables and access rules (`supabase/migrations`), the first details (`supabase/setup/first-details.sql`) and a test of the access table (`tests/unit/supabase-access.test.ts`). **Not done:** the database functions, the repositories in `src/data/supabase`, sign-in and file storage. The app still uses demo data.
+
+The SQL is run by hand in Supabase's SQL editor. If the Supabase command line is used on that project later, mark the files as already run first, with `supabase migration repair`.
+
+Stricter than the table below: nobody changes attendance, check-ins, worker attendance, a service's status or a report's numbers directly, only through functions. Workers register children through a function too, because adding a pickup person directly would let them add themselves. PINs have their own table, `family_pins`, that nobody can read. The database writes the audit log for children, families, staff, campuses and classes.
+
+Supabase changes often, so read its [changelog](https://supabase.com/changelog) again on the day. This plan was checked against its documentation in December 2026.
 
 ## What stays the same
 
