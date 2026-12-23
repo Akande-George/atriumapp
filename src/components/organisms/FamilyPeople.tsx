@@ -43,7 +43,7 @@ const none = async () => ({ ok: false as const, message: "" });
 
 export function FamilyPeople({ familyId, kind, people, countryCode, actions }: FamilyPeopleProps) {
   const [editing, setEditing] = useState<Person | "new" | null>(null);
-  const removal = useAction(actions?.remove ?? none, { success: "Removed" });
+  const removal = useAction(actions?.remove ?? none, { success: "Removed. Set a new family PIN, because they may know it." });
   const person = editing === "new" || !editing ? undefined : editing;
   const text = TEXT[kind];
 

@@ -15,6 +15,9 @@ export function triesUsed(rows: Rows, key: string, now: Date): number {
 /** Wrong family PINs for one phone number in a day, whether or not the number is known. */
 export const dailyLoginKey = (campusId: Id, phone: string) => `login-day:${campusId}:${phone}`;
 
+/** The same limit for one family, because several phone numbers can reach it. */
+export const dailyFamilyKey = (familyId: Id) => `login-day-family:${familyId}`;
+
 export function clearTries(tx: Transaction, key: string): void {
   const row = tx.rows.rate_limits.find((item) => item.key === hashed(key));
   if (row) tx.remove("rate_limits", row.id);

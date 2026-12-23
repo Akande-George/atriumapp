@@ -86,6 +86,21 @@ describe("the family PIN", () => {
     await expect(familyChildren()).resolves.toHaveLength(2);
   });
 
+  it("counts wrong PINs for the family, whichever of its numbers is used", async () => {
+    const admin = t.actor("campus_admin");
+    const [family] = await t.data.families.search(admin, login.phone);
+    const [person] = (await t.data.families.get(admin, family.id)).pickups;
+    const guess = (phone: string, pin = "9999") => familyChildren({ phone, pin }).catch((error: Error) => error.message);
+    for (const [start, phone] of [[0, login.phone], [11, person.phone], [22, login.phone]] as const) {
+      inMinutes(start);
+      for (let index = 0; index < 5; index++) await guess(phone);
+    }
+    inMinutes(60);
+    for (const phone of [login.phone, person.phone]) expect(await guess(phone, login.pin)).toMatch(/Too many tries today/);
+    await t.data.families.setPin(admin, family.id, "4821");
+    await expect(familyChildren({ phone: person.phone, pin: "4821" })).resolves.toHaveLength(2);
+  });
+
   it("stops all guessing for the day after 15 wrong PINs, for known and unknown numbers alike, until staff set a new one", async () => {
     const guess = (phone: string, pin = "9999") => familyChildren({ phone, pin }).catch((error: Error) => error.message);
     for (const start of [0, 11, 22]) {

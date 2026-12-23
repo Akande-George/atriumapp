@@ -8,7 +8,7 @@ import { hashPin, verifyPin } from "@/lib/pin";
 import type { Actor, AttendanceSource, Child, Family, Id, Service } from "@/types";
 import { campusRow, canSeeChild, childName, findFamily, todayAt } from "./access";
 import { signIn } from "./attendance";
-import { addTry, dailyLoginKey, triesUsed } from "./limits";
+import { addTry, dailyFamilyKey, dailyLoginKey, triesUsed } from "./limits";
 import { findService } from "./services";
 import type { MockStore, Transaction } from "./store";
 import type { Rows } from "./tables";
@@ -119,7 +119,9 @@ function checkLogin(tx: Transaction, actor: Actor, campusId: Id, { phone: typed,
   // Someone who may collect the children may also bring them, with the same family PIN. A parent's own family comes first.
   const familiesOf = (people: { familyId: Id; phone: string }[]) =>
     rows.families.filter((family) => family.campusId === campusId && people.some((item) => item.familyId === family.id && item.phone === phone));
-  const families = [...new Set([...familiesOf(rows.guardians), ...familiesOf(rows.authorised_pickups)])];
+  const known = [...new Set([...familiesOf(rows.guardians), ...familiesOf(rows.authorised_pickups)])];
+  const families = known.filter((family) => triesUsed(rows, dailyFamilyKey(family.id), tx.now) < PIN_TRIES_PER_DAY);
+  if (known.length > 0 && families.length === 0) return lockedForToday();
   if (families.length === 0) {
     const key = `phone:${campusId}:${typedNumber}`;
     verifyPin(pin, NO_PIN);
@@ -137,6 +139,7 @@ function checkLogin(tx: Transaction, actor: Actor, campusId: Id, { phone: typed,
   if (unlocked.length > 0) addTry(tx, dayKey, DAY_MINUTES);
   let locked = families.length - unlocked.length;
   for (const family of unlocked) {
+    addTry(tx, dailyFamilyKey(family.id), DAY_MINUTES);
     const failed = family.pinFailedCount + 1;
     const lock = failed >= PIN_TRIES;
     if (lock) locked += 1;

@@ -59,7 +59,7 @@ export default async function FamilyPage({ params }: PageProps<"/families/[id]">
       />
       <PageSection
         title="Family PIN"
-        description={`${family.hasPin ? "This family has a PIN for the kiosk." : "Ask the parent to choose 4 digits for the kiosk."} It works with these phone numbers: ${kioskPhones.join(", ")}.`}
+        description={`${family.hasPin ? "This family has a PIN for the kiosk." : "Ask the parent to choose 4 digits for the kiosk."} It works with these phone numbers: ${kioskPhones.join(", ")}. Set a new PIN after you remove someone.`}
       >
         {canManage || !family.hasPin ? (
           <FamilyPinForm familyId={id} hasPin={family.hasPin} setPin={setFamilyPinAction} />

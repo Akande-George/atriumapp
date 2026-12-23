@@ -7,7 +7,7 @@ import { hashPin } from "@/lib/pin";
 import type { Actor, Id } from "@/types";
 import { campusRow, canSeeChild, childName, findFamily, primaryGuardian, toPhone } from "./access";
 import { audit } from "./audit";
-import { clearTries, dailyLoginKey } from "./limits";
+import { clearTries, dailyFamilyKey, dailyLoginKey } from "./limits";
 import type { MockStore, Transaction } from "./store";
 
 const MAX_RESULTS = 20;
@@ -142,6 +142,7 @@ export function createFamilyRepository(store: MockStore, removeFile: (id: Id) =>
         for (const { phone } of [...tx.rows.guardians, ...tx.rows.authorised_pickups].filter((item) => item.familyId === familyId)) {
           clearTries(tx, dailyLoginKey(family.campusId, phone));
         }
+        clearTries(tx, dailyFamilyKey(familyId));
         tx.update("families", familyId, { pinHash: hashPin(pin), pinFailedCount: 0, pinLockedUntil: null });
         audit(tx, actor, "family.updated", { campusId: family.campusId, entityId: familyId, detail: "Family PIN set" });
       });
