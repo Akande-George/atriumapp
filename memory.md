@@ -47,7 +47,7 @@
 - **A child who moved campus** is still counted in the old campus's registers and reports. The database gives the old campus only an id, a class and a gender for them.
 - **Audit log:** the server loads only the last 7 days, because it only checks who opened a pickup warning. All of it stays in the database.
 - **Sign-in:** Supabase checks the password, then the app keeps its own cookie. `SESSION_SECRET` is optional: without it, the cookie key comes from the Supabase secret key.
-- **Password links instead of email:** an admin sends the link themselves. The secret is after `#`, which browsers never send, so it stays out of logs. A link can never change the password of a login that belongs to another account.
+- **Password links instead of email:** an admin sends the link themselves. The secret is after `#`, which browsers never send, so it stays out of logs. A new link cancels earlier ones and signs that person out. A link can never change the password of a login that belongs to another account.
 - **Tests** run on a real Postgres in memory (PGlite) with the real SQL files. `tests/support/seed.ts` holds the made-up people. Browser tests talk to `tests/support/fake-supabase.ts`, which imitates only Supabase's web addresses, so they can never reach the real project.
 - **Choosing a campus** always goes to the home page, because the open page may show a record from the other campus.
 - **Uploaded files:** an extra table, `stored_files`, lets `/files/[id]` check permission on every request. The bytes sit behind the `FileStorage` interface, in one private Supabase bucket. Photos are made smaller in the browser first, which also removes hidden details such as location.

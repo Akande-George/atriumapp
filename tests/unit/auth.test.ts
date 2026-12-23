@@ -116,6 +116,18 @@ describe("a password link", () => {
     await expect(t.data.auth.setPassword("made up", "four unrelated words")).rejects.toMatchObject(oldLink);
   });
 
+  it("cancels every earlier link and ends that person's sessions", async () => {
+    const id = await idOf(WORKER);
+    await t.data.auth.signIn(WORKER, TEST_PASSWORD);
+    t.clock.set(new Date("2027-03-10T10:01:00.000Z"));
+    const first = await t.data.staff.passwordLink(admin, id);
+    expect(await t.data.auth.getActor()).toBeNull();
+    t.clock.set(new Date("2027-03-10T10:02:00.000Z"));
+    const second = await t.data.staff.passwordLink(admin, id);
+    await expect(t.data.auth.setPassword(first, "four unrelated words")).rejects.toMatchObject(oldLink);
+    await expect(t.data.auth.setPassword(second, "four unrelated words")).resolves.toMatchObject({ staffId: id });
+  });
+
   it("is only for accounts below your own, in your campus", async () => {
     await expect(t.data.staff.passwordLink(t.actor("hod"), admin.staffId)).rejects.toMatchObject(forbidden);
     await expect(t.data.staff.passwordLink(admin, admin.staffId)).rejects.toMatchObject(forbidden);

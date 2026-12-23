@@ -131,7 +131,7 @@ export function StaffList({ staff, roles, canInvite, invite, update, setStatus, 
         open={invitation !== null}
         onClose={() => setInvitation(null)}
         title={`Password link for ${invitation?.name ?? ""}`}
-        description="Send this to them only. They choose a password and are signed in. It works once, for 3 days."
+        description="Send this to them only. They choose a password and are signed in. It works once, for 3 days. Earlier links no longer work, and they are signed out until they use this one or their password."
       >
         <p className="rounded-lg border p-4 text-sm break-all">{invitation?.link}</p>
         <div className="flex flex-wrap gap-3">

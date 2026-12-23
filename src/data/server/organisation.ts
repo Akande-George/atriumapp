@@ -314,7 +314,8 @@ export function createStaffRepository(
         const found = assertCanEdit(tx, actor, staffId);
         if (found.status === "inactive") throw new AppError("conflict", "Turn the account on first.");
         audit(tx, actor, "staff.updated", { campusId: found.campusId, entityId: staffId, detail: "Password link made" });
-        return found;
+        // Links and sessions carry the time of the last change, so this ends all earlier ones.
+        return tx.update("staff_profiles", staffId, {});
       });
       return signLink(staff);
     },
