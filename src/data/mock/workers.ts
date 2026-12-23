@@ -1,5 +1,5 @@
 import type { WorkerAttendanceRepository, WorkerHistory, WorkerInput, WorkerRepository, WorkerRow, WorkerSummary } from "@/data/contracts";
-import { workerPercentage } from "@/lib/attendance";
+import { oneADay, workerPercentage } from "@/lib/attendance";
 import { clockIn } from "@/lib/dates";
 import { AppError, notFoundError } from "@/lib/errors";
 import { assertCan, can, campusOf } from "@/lib/permissions";
@@ -47,7 +47,7 @@ function historyOf(rows: Rows, workerId: Id): WorkerHistory {
       status: record.status,
       arrivalTime: record.arrivalTime,
     }));
-  return { percentage: workerPercentage(entries.map((entry) => entry.status)), entries };
+  return { percentage: workerPercentage(oneADay(entries)), entries };
 }
 
 function describe(rows: Rows, worker: Worker): WorkerSummary {

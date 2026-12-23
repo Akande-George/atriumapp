@@ -22,7 +22,7 @@ export function SettingsForm({ settings, save }: SettingsFormProps) {
   return (
     <form noValidate onSubmit={handleSubmit((values) => run(values))} className="grid max-w-md grid-cols-1 gap-4">
       <TextField
-        label="Follow up after this many absences in a row"
+        label="Follow up after this many service days missed in a row"
         type="number"
         min={1}
         max={20}

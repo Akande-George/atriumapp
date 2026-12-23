@@ -38,7 +38,7 @@ export function CampusForm({ campus, timezones, save, onSaved }: CampusFormProps
         {...register("timezone")}
       />
       <TextField label="Phone country code" inputMode="tel" error={errors.phoneCountryCode?.message} {...register("phoneCountryCode")} />
-      <TextField label="Logo text" description="Shown under the Atrium logo." error={errors.logoText?.message} {...register("logoText")} />
+      <TextField label="Logo text" description="Shown under the Atrium name." error={errors.logoText?.message} {...register("logoText")} />
       <FormError message={error} />
       <Button type="submit" disabled={pending}>
         {pending ? "Saving" : "Save campus"}

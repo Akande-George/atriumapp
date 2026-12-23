@@ -1,5 +1,5 @@
 import type { AttendanceReport, CampusTotals, Period, ReportFilter, ReportRepository, ReportView, WorkerCount } from "@/data/contracts";
-import { attendancePercentage, countAttendance, countWorkers, workerPercentage } from "@/lib/attendance";
+import { attendancePercentage, countAttendance, countWorkers, oneADay, workerPercentage } from "@/lib/attendance";
 import { assertCan, campusOf } from "@/lib/permissions";
 import type { Actor, Child, ChildAttendance, Id, Service, Worker, WorkerAttendance } from "@/types";
 import { canSeeChild, childName, coversClass, todayAt } from "./access";
@@ -20,8 +20,8 @@ const withGender = (rows: Rows, records: ChildAttendance[]) => {
 };
 export const countRecords = (rows: Rows, records: ChildAttendance[]) => countAttendance(withGender(rows, records));
 
-const workerCounts = (records: WorkerAttendance[]): WorkerCount => {
-  const { served, present, late, absent, excused } = countWorkers(records.map((item) => item.status));
+const workerCounts = (statuses: WorkerAttendance["status"][]): WorkerCount => {
+  const { served, present, late, absent, excused } = countWorkers(statuses);
   return { served, present, late, absent, excused };
 };
 
@@ -61,6 +61,10 @@ function build(rows: Rows, actor: Actor, campusId: Id, filter: ReportFilter): At
       (!filter.classId || inClass.has(item.workerId)),
   );
 
+  /** Totals for one person go by day, because nobody is expected at every service of a day. */
+  const daysOf = <Status extends WorkerAttendance["status"]>(own: { serviceId: Id; status: Status }[]): Status[] =>
+    oneADay(own.map(({ serviceId, status }) => ({ date: services[order.get(serviceId)!].date, status })));
+
   const recordsOf = groupBy(records, (item) => item.serviceId);
   const workerRecordsOf = groupBy(workerRecords, (item) => item.serviceId);
   const classNames = new Map(rows.classes.map((item) => [item.id, item.name]));
@@ -77,7 +81,7 @@ function build(rows: Rows, actor: Actor, campusId: Id, filter: ReportFilter): At
 
   return {
     totals: countRecords(rows, records),
-    workerTotals: workerCounts(workerRecords),
+    workerTotals: workerCounts(workerRecords.map((item) => item.status)),
     differentChildren: differentChildren(records),
     services: services.map(({ id, date, name, startTime }) => ({
       id,
@@ -85,12 +89,13 @@ function build(rows: Rows, actor: Actor, campusId: Id, filter: ReportFilter): At
       name,
       startTime,
       counts: countRecords(rows, recordsOf.get(id) ?? []),
-      workers: workerCounts(workerRecordsOf.get(id) ?? []),
+      workers: workerCounts((workerRecordsOf.get(id) ?? []).map((item) => item.status)),
       report: latestReport(rows, id)?.status ?? null,
     })),
     children: named.map(({ own, ...child }) => {
-      const { present, absent, excused } = countRecords(rows, own);
-      return { ...child, present, absent, excused, percentage: attendancePercentage(own.map((item) => item.status)) };
+      const days = daysOf(own);
+      const count = (status: ChildAttendance["status"]) => days.filter((item) => item === status).length;
+      return { ...child, present: count("present"), absent: count("absent"), excused: count("excused"), percentage: attendancePercentage(days) };
     }),
     workers: [...groupBy(workerRecords, (item) => item.workerId)]
       .map(([workerId, own]) => ({ worker: workers.get(workerId) as Worker, own }))
@@ -99,8 +104,8 @@ function build(rows: Rows, actor: Actor, campusId: Id, filter: ReportFilter): At
         workerId: worker.id,
         name: worker.fullName,
         roleTitle: worker.roleTitle,
-        ...workerCounts(own),
-        percentage: workerPercentage(own.map((item) => item.status)),
+        ...workerCounts(daysOf(own)),
+        percentage: workerPercentage(daysOf(own)),
       }))
       .sort((a, b) => a.name.localeCompare(b.name)),
     firstTimers: named
@@ -116,7 +121,7 @@ function build(rows: Rows, actor: Actor, campusId: Id, filter: ReportFilter): At
         const last = own.find((item) => item.status === "present");
         return {
           ...child,
-          absences: own.filter((item) => item.status === "absent").length,
+          absences: daysOf(own).filter((status) => status === "absent").length,
           lastPresent: last ? services[order.get(last.serviceId)!].date : null,
         };
       })
@@ -242,7 +247,7 @@ export function createReportRepository(store: MockStore): ReportRepository {
               services: closed.size,
               attendance: present,
               firstTimers,
-              workersServed: workerCounts(rows.worker_attendance.filter((item) => closed.has(item.serviceId))).served,
+              workersServed: workerCounts(rows.worker_attendance.filter((item) => closed.has(item.serviceId)).map((item) => item.status)).served,
               differentChildren: differentChildren(records),
               signedInNow: rows.check_ins.filter((item) => item.campusId === campus.id && !item.signedOutAt).length,
             };

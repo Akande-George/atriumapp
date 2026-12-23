@@ -13,12 +13,14 @@ const SHOWN = 12;
 
 export function AttendanceHistory({ percentage, entries }: AttendanceHistoryProps) {
   if (percentage === null && entries.length === 0) return <p className="text-muted-foreground">No closed services yet.</p>;
+  // The percentage goes by day, because a campus can hold several services in one day.
+  const days = new Set(entries.map((entry) => entry.date)).size;
   return (
     <div className="grid grid-cols-1 gap-4">
       <p>
         {percentage === null ? null : <span className="font-display text-4xl leading-none tabular-nums">{percentage}%</span>}{" "}
         <span className="text-sm text-muted-foreground">
-          of {entries.length === 1 ? "1 service" : `${entries.length} services`}. Excused services are left out of the percentage.
+          of {days === 1 ? "1 day" : `${days} days`} with a service. Coming to any service counts for that day. Excused days are left out.
         </span>
       </p>
       <ol className="divide-y rounded-xl border">

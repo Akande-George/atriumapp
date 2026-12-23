@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { absencesInARow, attendancePercentage, countAttendance } from "@/lib/attendance";
+import { absencesInARow, attendancePercentage, countAttendance, oneADay } from "@/lib/attendance";
 import type { Actor, Child, Id, Role } from "@/types";
 import { createTestData, forbidden, notFound, TODAY, type TestData } from "./helpers";
 
@@ -201,6 +201,50 @@ describe("closed services", () => {
     const service = await lastService();
     const [child] = await childrenFor(t.actor("coordinator", "Ilorin", 1));
     await expect(t.data.attendance.correct(t.actor("coordinator"), service.id, child.id, "excused", "Test")).rejects.toMatchObject(notFound);
+  });
+});
+
+describe("two services on one day", () => {
+  it("counts the best answer of the day, once", () => {
+    const on = (date: string, status: "present" | "absent" | "excused") => ({ date, status });
+    expect(oneADay([on("2027-03-07", "absent"), on("2027-03-07", "present"), on("2027-02-28", "excused"), on("2027-02-28", "absent")])).toEqual(["present", "excused"]);
+  });
+
+  it("does not hold a missed service against a child who came to the other one, and counts a missed day once", async () => {
+    const admin = t.actor("campus_admin");
+    await t.data.campuses.updateSettings(admin, { followUpAfterAbsences: 1 });
+    const last = await lastService();
+    const { child_attendance } = await t.rows();
+    const [came, missed] = child_attendance.filter((item) => item.serviceId === last.id && item.status === "present").map((item) => item.childId);
+    const before = (await t.data.attendance.history(admin, came)).percentage!;
+    const followUp = async (childId: Id) => (await t.data.attendance.followUps(admin)).children.find((item) => item.childId === childId)?.absences;
+
+    const first = await t.data.services.create(admin, { name: "First service", date: TODAY, startTime: "08:00" });
+    const second = await t.data.services.create(admin, { name: "Second service", date: TODAY, startTime: "10:00" });
+    await t.data.services.close(admin, first);
+    expect(await followUp(missed)).toBeUndefined();
+    await t.data.services.close(admin, second);
+    await t.data.attendance.correct(admin, first, came, "present", "Test");
+
+    expect(await followUp(came)).toBeUndefined();
+    expect(await followUp(missed)).toBe(1);
+    expect((await t.data.attendance.history(admin, came)).percentage).toBeGreaterThanOrEqual(before);
+    const report = await t.data.reports.attendance(admin, { from: TODAY, to: TODAY, blockId: null, classId: null });
+    expect(report.services).toHaveLength(2);
+    expect(report.children.find((item) => item.childId === came)).toMatchObject({ present: 1, absent: 0, percentage: 100 });
+    expect(report.absentees.find((item) => item.childId === came)).toBeUndefined();
+    expect(report.absentees.find((item) => item.childId === missed)).toMatchObject({ absences: 1 });
+  });
+
+  it("counts a worker who served at one of the services as serving that day", async () => {
+    const admin = t.actor("campus_admin");
+    const first = await t.data.services.create(admin, { name: "First service", date: TODAY, startTime: "08:00" });
+    const second = await t.data.services.create(admin, { name: "Second service", date: TODAY, startTime: "10:00" });
+    const { workerId } = (await t.data.workerAttendance.register(admin, first)).rows[0];
+    await t.data.workerAttendance.mark(admin, first, workerId, { status: "late" });
+    for (const id of [first, second]) await t.data.services.close(admin, id);
+    const report = await t.data.reports.attendance(admin, { from: TODAY, to: TODAY, blockId: null, classId: null });
+    expect(report.workers.find((item) => item.workerId === workerId)).toMatchObject({ served: 1, absent: 0, percentage: 100 });
   });
 });
 

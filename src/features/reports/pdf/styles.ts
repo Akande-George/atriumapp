@@ -18,7 +18,6 @@ export const styles = StyleSheet.create({
     borderBottomWidth: 2,
     borderBottomColor: COLOURS.orange,
   },
-  brand: { flexDirection: "row", alignItems: "center", gap: 8 },
   brandName: { fontFamily: DISPLAY_FONT, fontSize: 15, lineHeight: 1.2 },
   // Measured from the top of the A4 page. Measured from the bottom, it shows on the last page only.
   footer: { position: "absolute", top: 804, left: 40, right: 40, flexDirection: "row", justifyContent: "space-between", fontSize: 8, color: COLOURS.soft },

@@ -1,5 +1,5 @@
 import type { AttendanceRepository, FollowUp, RegisterRow } from "@/data/contracts";
-import { absencesInARow, attendancePercentage, type CountedChild } from "@/lib/attendance";
+import { absencesInARow, attendancePercentage, oneADay, type CountedChild } from "@/lib/attendance";
 import { addDays } from "@/lib/dates";
 import { AppError, notFoundError } from "@/lib/errors";
 import { assertCan, can, campusOf } from "@/lib/permissions";
@@ -246,7 +246,7 @@ export function createAttendanceRepository(store: MockStore): AttendanceReposito
             className: rows.classes.find((item) => item.id === record.classId)?.name ?? "",
             status: record.status,
           }));
-        return { percentage: attendancePercentage(entries.map((entry) => entry.status)), entries };
+        return { percentage: attendancePercentage(oneADay(entries)), entries };
       });
     },
 
@@ -257,13 +257,18 @@ export function createAttendanceRepository(store: MockStore): AttendanceReposito
         const afterAbsences = rows.campus_settings.find((item) => item.campusId === campusId)?.followUpAfterAbsences ?? 3;
         const closed = rows.services.filter((item) => item.campusId === campusId && item.status === "closed").sort((a, b) => byTime(b, a));
         const order = new Map(closed.map((service, index) => [service.id, index]));
+        // While another service is still open that day, a child missing from the first one may yet come.
+        const unfinished = new Set(rows.services.filter((item) => item.campusId === campusId && item.status === "open").map((item) => item.date));
         const children = rows.children
           .filter((child) => child.campusId === campusId && child.status === "active" && canSeeChild(actor, child))
           .flatMap((child): FollowUp[] => {
             const records = rows.child_attendance
               .filter((item) => item.childId === child.id && order.has(item.serviceId))
               .sort((a, b) => order.get(a.serviceId)! - order.get(b.serviceId)!);
-            const absences = absencesInARow(records.map((item) => item.status));
+            const days = records
+              .map(({ serviceId, status }) => ({ date: closed[order.get(serviceId)!].date, status }))
+              .filter(({ date, status }) => status !== "absent" || !unfinished.has(date));
+            const absences = absencesInARow(oneADay(days));
             if (absences < afterAbsences) return [];
             const last = records.find((item) => item.status === "present");
             const guardian = primaryGuardian(rows, child.familyId);

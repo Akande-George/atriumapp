@@ -1,4 +1,4 @@
-import type { ChildAttendanceStatus, Gender, Id, WorkerAttendanceStatus } from "@/types";
+import type { ChildAttendanceStatus, Gender, Id, IsoDate, WorkerAttendanceStatus } from "@/types";
 
 /** What counting needs to know. It holds nothing that says who a child is. */
 export type CountedChild = {
@@ -32,6 +32,21 @@ export function countAttendance(children: Pick<CountedChild, "status" | "gender"
     boys: present.filter((child) => child.gender === "male").length,
     girls: present.filter((child) => child.gender === "female").length,
   };
+}
+
+const BEST_FIRST: WorkerAttendanceStatus[] = ["present", "late", "excused", "absent"];
+
+/**
+ * One answer for each day, in the order the days came. A campus can hold several services in a day,
+ * and coming to any one of them means the person came that day.
+ */
+export function oneADay<Status extends WorkerAttendanceStatus>(entries: { date: IsoDate; status: Status }[]): Status[] {
+  const days = new Map<IsoDate, Status>();
+  for (const { date, status } of entries) {
+    const known = days.get(date);
+    if (!known || BEST_FIRST.indexOf(status) < BEST_FIRST.indexOf(known)) days.set(date, status);
+  }
+  return [...days.values()];
 }
 
 /** Excused services do not count for or against a child. Null when there is nothing to work from. */

@@ -56,6 +56,10 @@
 - **Family PIN guessing:** 5 wrong tries lock for 10 minutes. 15 in a day lock that phone number until the next day, or until a coordinator or admin sets a new PIN. PINs such as 0000 and 1234 are refused.
 - **Report downloads** use `download`, which writes to the audit log. Service names and lesson topics are checked for children's names when a report is submitted.
 - **Campus names** that would share one parents' page address are refused.
+- **No logo picture for now:** the orange arch was removed on request on 23 December 2026, from the app and the PDFs. The name "Atrium" stays. To add a logo later, change `Logo.tsx` and `PdfPage.tsx`.
+- **Light mode** is the starting look for everyone, on request, whatever the device is set to. Staff can still switch to dark with the button beside their name, and that browser remembers it.
+- **Login panel** is black with orange words, on request.
+- **Several services a day:** some campuses hold more than one service on a Sunday. Each service keeps its own register and report. Anything about one person (percentage, follow-ups, child, worker and absentee reports) goes by day with `oneADay` in `src/lib/attendance.ts`, so coming to one service counts for that day. An absence waits until every service of the day is closed. Never assume one service a day.
 - **Dialogs** all use `FormDialog`, which gives focus back to the button that opened it. Without that, keyboard users lost their place.
 - **Slow internet:** at 400 kbit/s with a 400 ms delay and nothing saved, the register's names show in 2.8 seconds and the whole page is 415 KB.
 - **Browser tests** need the computer awake. With the lid closed, tests time out for no real reason.
@@ -81,7 +85,8 @@
 - A family can move only to a campus that is set up, and not while a child is signed in.
 - An import takes up to 500 rows. Rows with the same phone number become one family. Rows with a problem are listed and left out.
 - A first-timer is a child who joined within 6 days of the service and has never been present before. An import without a "Date joined" counts as joining today.
-- Attendance percentage is present out of present plus absent. Excused services are left out, and do not break or add to a run of absences.
+- Attendance percentage is days present out of days present plus absent. Excused days are left out, and do not break or add to a run of absences.
+- The absent number for one service still includes people who came to the other service that day.
 - A teacher cannot undo a sign-in made by a parent or the desk. A coordinator or admin can, until pickup starts.
 - Closing a service covers the whole campus, including when a coordinator of one block does it. A closed service cannot be opened again, only corrected.
 - Someone looking at an old register sees totals for children who have since moved class or campus, but not their names.

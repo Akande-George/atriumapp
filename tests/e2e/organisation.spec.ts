@@ -129,6 +129,9 @@ test("a campus admin invites a teacher, and the change is still there after a re
 test("dark mode is readable for staff, and the kiosk stays light", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await signIn(page, "Ilorin", "Campus admin");
+  // The app starts light even when the device is dark. Dark is a choice.
+  await expect(page.locator("html")).toHaveClass(/light/);
+  await page.getByRole("button", { name: "Switch between light and dark" }).first().click();
   await expect(page.locator("html")).toHaveClass(/dark/);
   for (const path of ["/dashboard", "/staff", "/setup"]) {
     await page.goto(path);

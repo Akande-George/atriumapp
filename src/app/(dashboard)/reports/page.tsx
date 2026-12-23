@@ -170,7 +170,10 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           </Button>
         ))}
       </nav>
-      <PageSection title={VIEW_LABELS[view]}>
+      <PageSection
+        title={VIEW_LABELS[view]}
+        description={["children", "workers", "absentees"].includes(view) ? "Counted by day. Coming to any service counts for that day." : undefined}
+      >
         <ReportTable {...tableFor(view, report)} />
       </PageSection>
     </ListPageTemplate>

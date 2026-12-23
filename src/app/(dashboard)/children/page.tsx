@@ -61,7 +61,7 @@ export default async function ChildrenPage() {
           className="flex min-h-14 items-center justify-between gap-4 rounded-xl bg-warning-soft px-4 py-3 text-warning outline-none focus-visible:ring-3 focus-visible:ring-ring"
         >
           <span>
-            <strong>{followUps.length}</strong> {followUps.length === 1 ? "child has" : "children have"} missed several services in a row
+            <strong>{followUps.length}</strong> {followUps.length === 1 ? "child has" : "children have"} missed several service days in a row
           </span>
           <span className="font-medium underline underline-offset-4">Follow up</span>
         </Link>

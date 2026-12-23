@@ -20,6 +20,7 @@ All of these must pass before a phase ends. Never skip, delete or weaken a test 
 - A record in another campus is "not found", so its existence is not revealed.
 - Atomic imports only go downward: ui, atoms, molecules, organisms, templates, then route files in `src/app`.
 - One component per file, PascalCase, typed props. Look for an existing component first.
+- Never assume one service a day. Some campuses hold several on a Sunday.
 - Never assume two blocks, or the names "Atrium 1" and "Atrium 2".
 - Never put children's names, phone numbers or PINs in URLs, logs or analytics.
 - Made-up data only, in mocks and in tests.

@@ -55,7 +55,7 @@ test("a worker is added, marked late with a time, and shown as served", async ({
 test("a teacher sees only their own attendance", async ({ page }) => {
   await signIn(page, "Ilorin", /^Teacher/);
   await page.goto("/my-attendance");
-  await expect(page.getByText("of 12 services")).toBeVisible();
+  await expect(page.getByText("of 12 days")).toBeVisible();
   await page.goto("/workers");
   await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("Workers");
 });

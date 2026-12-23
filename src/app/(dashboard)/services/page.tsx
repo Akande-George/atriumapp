@@ -15,7 +15,11 @@ export const metadata: Metadata = { title: "Services" };
 export default async function ServicesPage() {
   const actor = await requireCampusPage("services.view");
   const [campus, services] = await Promise.all([data.campuses.get(actor, actor.campusId), data.services.list(actor)]);
-  const last = services[0];
+  const today = todayIn(campus.timezone);
+  // Suggests the first service of the last service day that has not been opened today yet.
+  const usedToday = services.filter((item) => item.date === today).map((item) => item.name);
+  const lastDay = services.find((item) => item.date < today)?.date;
+  const next = services.filter((item) => item.date === lastDay && !usedToday.includes(item.name)).at(-1);
 
   return (
     <ListPageTemplate
@@ -25,7 +29,7 @@ export default async function ServicesPage() {
           <ServiceControls
             mode="new"
             create={createServiceAction}
-            initial={{ name: last?.name ?? "Sunday service", date: todayIn(campus.timezone), startTime: last?.startTime ?? "09:00" }}
+            initial={{ name: next?.name ?? (usedToday.length > 0 ? "" : "Sunday service"), date: today, startTime: next?.startTime ?? "09:00" }}
           />
         ) : undefined
       }

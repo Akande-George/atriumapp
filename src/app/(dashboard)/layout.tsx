@@ -38,7 +38,7 @@ export default async function StaffLayout({ children }: LayoutProps<"/">) {
   );
 
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+    <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} disableTransitionOnChange>
       <DashboardTemplate
         sidebar={<AppSidebar items={items} logoText={logoText} campus={campus} account={account} />}
         topBar={

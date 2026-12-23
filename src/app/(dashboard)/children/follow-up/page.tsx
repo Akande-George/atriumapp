@@ -21,12 +21,12 @@ export default async function FollowUpPage() {
       title="Follow-up"
       summary={
         <p className="text-muted-foreground">
-          Children absent {afterAbsences} {afterAbsences === 1 ? "time" : "times or more in a row"}. Excused services are not counted.
+          Children absent for {afterAbsences} service {afterAbsences === 1 ? "day" : "days or more in a row"}. Coming to any service counts for that day. Excused days are not counted.
         </p>
       }
     >
       {children.length === 0 ? (
-        <EmptyState title="Nobody to follow up" description="Children appear here after they miss several services in a row." />
+        <EmptyState title="Nobody to follow up" description="Children appear here after they miss several service days in a row." />
       ) : (
         <ul className="divide-y rounded-xl border">
           {children.map((child) => (
@@ -36,7 +36,7 @@ export default async function FollowUpPage() {
                   {child.name}
                 </Link>
                 <p className="text-sm">
-                  {child.className}. Absent {child.absences} times in a row.
+                  {child.className}. Absent {child.absences} {child.absences === 1 ? "service day" : "service days in a row"}.
                 </p>
                 <p className="text-sm text-muted-foreground">
                   {child.lastPresent ? `Last here on ${formatDate(child.lastPresent)}` : "Not present yet"}. Parent: {child.guardianName}
