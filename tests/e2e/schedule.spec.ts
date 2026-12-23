@@ -51,7 +51,7 @@ test("an admin plans a service, joins two classes, and everyone can download it"
   await page.getByRole("button", { name: "Save details" }).click();
   await expect(page.getByText("Details saved")).toBeVisible();
 
-  await signIn(page, "Ilorin", /^Worker/);
+  await signIn(page, "Ilorin", "Worker");
   await expect(page.getByRole("region", { name: "Your duties" })).toContainText("Masterpiece 1 and 2");
   await page.getByRole("region", { name: "Your duties" }).getByRole("link").click();
   await expect(page.getByText("Team C")).toBeVisible();
@@ -104,7 +104,7 @@ test("someone serving at two services sees both duties, and today's are marked",
   await page.waitForURL(/\/services\/[0-9a-f-]{36}$/);
   await putOnDuty(page, page.url(), "Reception");
 
-  await signIn(page, "Ilorin", /^Worker.*Masterpiece 1.*Reception/);
+  await signIn(page, "Ilorin", "Worker");
   const duties = page.getByRole("region", { name: "Your duties" });
   await expect(duties).toContainText("Masterpiece 1");
   await expect(duties).toContainText("Reception");
@@ -118,7 +118,7 @@ test.describe("class reports", () => {
     await signIn(page, "Ilorin", "Campus admin");
     const service = await openService(page);
     await putOnDuty(page, service, "Masterpiece 1");
-    await signIn(page, "Ilorin", /^Worker/);
+    await signIn(page, "Ilorin", "Worker");
     await page.goto(service);
     await page.getByRole("listitem").filter({ hasText: "Masterpiece 1" }).getByRole("button", { name: /^Mark .* present$/ }).first().click();
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
@@ -137,7 +137,7 @@ test.describe("class reports", () => {
     const pdf = await page.request.get(file);
     expect(pdf.headers()).toMatchObject({ "content-type": "application/pdf", "cache-control": "private, no-store" });
 
-    await signIn(page, "Lagos (Maryland)", /^Worker/);
+    await signIn(page, "Lagos (Maryland)", "Worker");
     await page.goto(report);
     await expect(page.getByRole("heading", { name: "We could not find that" })).toBeVisible();
     expect((await page.request.get(file)).status()).toBe(404);

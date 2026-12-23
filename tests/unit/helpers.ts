@@ -1,25 +1,46 @@
-import { createMockData } from "@/data/mock";
-import { resolveActor } from "@/data/mock/identity";
-import { buildSeed } from "@/data/mock/seed";
-import { createMemoryStorage } from "@/data/mock/storage";
-import { MockStore } from "@/data/mock/store";
-import type { Rows } from "@/data/mock/tables";
+import { readFile } from "node:fs/promises";
+import { PGlite } from "@electric-sql/pglite";
+import type { FileStorage } from "@/data/contracts";
+import { createData } from "@/data/server";
+import { resolveActor } from "@/data/server/identity";
+import { DataStore } from "@/data/server/store";
+import { TABLE_NAMES, type Rows } from "@/data/server/tables";
+import { notFoundError } from "@/lib/errors";
 import type { Actor, Campus, Id, PostKind, Role } from "@/types";
+import { databaseFor, loginsFor, restore } from "../support/postgres";
+import { NOW, PREPARED } from "../support/prepared";
 
-/** A Wednesday, so "last Sunday" and "last week" are easy to reason about. */
-export const NOW = new Date("2027-03-10T10:00:00.000Z");
+export { NOW };
 export const TODAY = "2027-03-10";
 
-const seeded = buildSeed(NOW);
+/** One small Postgres for each test file, opened from the copy that `prepare.ts` made. */
+let postgres: Promise<PGlite> | undefined;
+const open = async () => PGlite.create({ loadDataDir: new Blob([new Uint8Array(await readFile(PREPARED))]) });
+
+function createMemoryStorage(): FileStorage & { size: () => number } {
+  const files = new Map<Id, Uint8Array>();
+  return {
+    put: async (id, bytes) => void files.set(id, bytes),
+    async get(id) {
+      const bytes = files.get(id);
+      if (!bytes) throw notFoundError();
+      return bytes;
+    },
+    remove: async (id) => void files.delete(id),
+    size: () => files.size,
+  };
+}
 
 export type TestData = Awaited<ReturnType<typeof createTestData>>;
 
-/** Fresh made-up data for each test, kept in memory only. */
+/** Fresh made-up data for each test, in a real Postgres with the real SQL files. */
 export async function createTestData() {
   let now = NOW;
-  const store = new MockStore(null, () => structuredClone(seeded), () => now);
+  const db = await (postgres ??= open());
+  await restore(db);
+  const store = new DataStore(databaseFor(db), () => now);
   const storage = createMemoryStorage();
-  const rows = (): Promise<Rows> => store.read((current) => current);
+  const rows = (): Promise<Rows> => store.read((current) => Object.fromEntries(TABLE_NAMES.map((name) => [name, current[name]])) as unknown as Rows);
   const initial = await rows();
 
   const campus = (name: string): Campus => {
@@ -47,7 +68,7 @@ export async function createTestData() {
     return { id, classIds: initial.campus_class_blocks.filter((item) => item.blockId === id).map((item) => item.classId) };
   };
 
-  const data = createMockData(store, storage);
+  const data = createData(store, storage, loginsFor(db));
 
   /** Puts people in the row of a class, or in the first row of another kind, and returns their worker ids. */
   const schedule = async (admin: Actor, serviceId: Id, place: { classId: Id } | { kind: PostKind }, workerIds: Id[]): Promise<Id> => {
@@ -58,7 +79,7 @@ export async function createTestData() {
     return post.postId;
   };
 
-  return { data, store, storage, rows, campus, actor, classId, block, schedule, clock: { set: (time: Date) => void (now = time) } };
+  return { db, data, store, storage, rows, campus, actor, classId, block, schedule, clock: { set: (time: Date) => void (now = time) } };
 }
 
 /** Everyone who runs a campus. They may do the same things, except to accounts at or above their own level. */

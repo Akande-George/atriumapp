@@ -32,7 +32,7 @@ export type * from "./services";
 export type * from "./visits";
 export type * from "./workers";
 
-/** Everything the app can ask for. The mock and Supabase versions both provide this. */
+/** Everything the app can ask for. */
 export type DataLayer = {
   auth: AuthProvider;
   campuses: CampusRepository;

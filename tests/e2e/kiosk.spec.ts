@@ -1,13 +1,13 @@
 import type { Browser, Page } from "@playwright/test";
 import jsQR from "jsqr";
-import { expect, expectAccessible, expectNoOverflow, openService, signIn, test } from "./helpers";
+import { expect, expectAccessible, expectNoOverflow, openService, signIn, test, type RoleName } from "./helpers";
 
 const KIOSK_SIZES = [
   { width: 360, height: 740 },
   { width: 768, height: 1024 },
   { width: 1280, height: 800 },
 ];
-const change = async (page: Page, role: string | RegExp) => {
+const change = async (page: Page, role: RoleName) => {
   await page.context().clearCookies();
   await signIn(page, "Ilorin", role);
 };
@@ -114,7 +114,7 @@ test("someone who may collect signs the children in with a new family PIN", asyn
 test("a worker signs in for a parent, and only a leader can release without the code", async ({ page }) => {
   await signIn(page, "Ilorin", "Campus admin");
   const service = await openService(page);
-  await change(page, /^Worker/);
+  await change(page, "Worker");
   await page.goto("/sign-in");
   await page.getByLabel("Find a family").fill("0800 000 0001");
   await page.getByRole("button", { name: "Search" }).click();
@@ -127,7 +127,7 @@ test("a worker signs in for a parent, and only a leader can release without the 
   await expect(page.getByText("Waiting for the pickup code")).toHaveCount(2);
   await expect(page.getByRole("button", { name: /without a code$/ })).toHaveCount(0);
 
-  await change(page, /^HOD of Atrium/);
+  await change(page, "HOD");
   await page.goto(`${service}/pickup`);
   await expect(page.getByText("Waiting for the pickup code")).toHaveCount(2);
   await expect(page.getByRole("button", { name: /^Record pickup for/ })).toHaveCount(0);

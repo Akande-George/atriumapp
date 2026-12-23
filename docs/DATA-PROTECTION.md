@@ -70,4 +70,4 @@ Start with the regulator's guide on [children's information](https://ico.org.uk/
 - [ ] Agreements with Supabase, the hosting company and the email service are in place
 - [ ] Everyone with an account has been told the rules on phones, printing and exports
 - [ ] A plan for breaches names who does what
-- [ ] Phase 11 is finished and checked. The demo version must never hold real records
+- [ ] Phase 11 is finished and checked. What is left is at the top of `SUPABASE-PLAN.md`

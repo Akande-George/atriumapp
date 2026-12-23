@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { resolveActor } from "@/data/mock/identity";
+import { resolveActor } from "@/data/server/identity";
 import { can, PERMISSIONS, type Permission } from "@/lib/permissions";
 import { ROLES, type Role } from "@/types";
 import { createTestData, forbidden, notFound, type TestData } from "./helpers";

@@ -48,7 +48,7 @@ for (const width of [360, 768, 1280]) {
 }
 
 test("a campus writes, submits, downloads and corrects its report", async ({ page }) => {
-  await signIn(page, "Manchester", /^HOD of Atrium/);
+  await signIn(page, "Manchester", "HOD");
   await page.goto("/reports");
   await page.getByRole("link", { name: /^Report for/ }).first().click();
   await expect(page.getByText("Do not write children's names")).toBeVisible();
@@ -60,7 +60,7 @@ test("a campus writes, submits, downloads and corrects its report", async ({ pag
   await expect(page.getByText("Draft saved")).toBeVisible();
   const url = page.url();
 
-  await signIn(page, "Manchester", /^Worker/);
+  await signIn(page, "Manchester", "Worker");
   await page.goto(url);
   await expect(page.getByRole("heading", { name: "This report is not ready yet" })).toBeVisible();
   await expect(page.getByLabel("Highlights")).toHaveCount(0);

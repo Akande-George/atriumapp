@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { CareNotes, ChildDetailsInput, DataLayer } from "@/data/contracts";
-import type { TableName } from "@/data/mock/tables";
+import type { TableName } from "@/data/server/tables";
 import type { Actor, Id, Role } from "@/types";
 import { createTestData, TODAY, type TestData } from "./helpers";
 
@@ -161,7 +161,6 @@ beforeEach(async () => {
       list: { nothingForeign: (a) => data.campuses.list(a) },
       get: { refused: (a) => data.campuses.get(a, campusId) },
       // Campus names are public. The login page and the parents' page show them.
-      listPublic: { nothingForeign: async () => (await data.campuses.listPublic()).filter((item) => Object.keys(item).sort().join() !== "id,name") },
       create: { refused: (a) => data.campuses.create(a, campusInput) },
       update: { refused: (a) => data.campuses.update(a, campusId, campusInput) },
       setActive: { refused: (a) => data.campuses.setActive(a, campusId, false) },
@@ -184,6 +183,7 @@ beforeEach(async () => {
     staff: {
       list: { nothingForeign: (a) => data.staff.list(a) },
       invite: { nothingForeign: (a) => data.staff.invite(a, { fullName: "New", email: "new@example.com", role: "kiosk" }) },
+      passwordLink: { refused: (a) => data.staff.passwordLink(a, staffId) },
       updateRole: { refused: (a) => data.staff.updateRole(a, staffId, "kiosk") },
       setStatus: { refused: (a) => data.staff.setStatus(a, staffId, "inactive") },
     },

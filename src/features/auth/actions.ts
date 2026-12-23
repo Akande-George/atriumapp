@@ -6,19 +6,33 @@ import { data } from "@/data";
 import { getActor } from "@/features/session";
 import type { ActionResult } from "@/lib/action-result";
 import { AppError } from "@/lib/errors";
+import type { Actor } from "@/types";
+import { setPasswordSchema, signInSchema } from "./schemas";
 
-export async function signInAction(input: { staffId: string }): Promise<ActionResult> {
-  const parsed = z.object({ staffId: z.uuid() }).safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Choose an account." };
+/** Opens the right first page, or says why not. */
+async function enter(signIn: () => Promise<Actor>): Promise<ActionResult> {
   let home = "/dashboard";
   try {
-    const actor = await data.auth.signIn(parsed.data.staffId);
-    if (actor.role === "kiosk") home = "/kiosk";
+    if ((await signIn()).role === "kiosk") home = "/kiosk";
   } catch (error) {
     if (error instanceof AppError) return { ok: false, message: error.message };
-    throw error;
+    // Only the kind of error is logged, because messages could hold personal details.
+    console.error("Sign-in failed:", error instanceof Error ? error.name : "unknown error");
+    return { ok: false, message: "Sign-in is not working right now. Try again in a few minutes." };
   }
   redirect(home);
+}
+
+export async function signInAction(input: z.input<typeof signInSchema>): Promise<ActionResult> {
+  const parsed = signInSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Enter your email address and password." };
+  return enter(() => data.auth.signIn(parsed.data.email, parsed.data.password));
+}
+
+export async function setPasswordAction(input: z.input<typeof setPasswordSchema>): Promise<ActionResult> {
+  const parsed = setPasswordSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Use 10 to 72 characters." };
+  return enter(() => data.auth.setPassword(parsed.data.link, parsed.data.password));
 }
 
 export async function signOutAction(): Promise<void> {

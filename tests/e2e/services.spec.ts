@@ -42,7 +42,7 @@ test("a worker marks children, undoes one, and records a pickup", async ({ page 
   await signIn(page, "Ilorin", "Campus admin");
   const service = await openService(page);
   await putOnDuty(page, service, "Masterpiece 1");
-  await signIn(page, "Ilorin", /^Worker/);
+  await signIn(page, "Ilorin", "Worker");
   await page.goto(service);
   await expect(page.getByRole("button", { name: "Close service" })).toHaveCount(0);
 

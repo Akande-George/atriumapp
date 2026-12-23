@@ -31,7 +31,7 @@ for (const width of [360, 768, 1280]) {
 }
 
 test("a worker registers a first-timer and is warned about a duplicate", async ({ page }) => {
-  await signIn(page, "Ilorin", /^Worker/);
+  await signIn(page, "Ilorin", "Worker");
   await page.goto("/children/register");
   await page.getByRole("button", { name: "Register child" }).click();
   for (const message of ["Enter a first name.", "Enter the parent's name.", "Enter a phone number.", "A parent must agree"]) {
@@ -178,7 +178,7 @@ test.describe("records that belong to someone else", () => {
   });
 
   test("a worker sees every class and cannot edit", async ({ page }) => {
-    await signIn(page, "Ilorin", /^Worker/);
+    await signIn(page, "Ilorin", "Worker");
     await page.goto("/children");
     await expect(page.getByLabel("Class").getByRole("option", { name: "Masterpiece 1" })).toBeAttached();
     await expect(page.getByRole("button", { name: "Export CSV" })).toHaveCount(0);

@@ -16,6 +16,7 @@ import {
   layoutSchema,
   renameBlockSchema,
   settingsSchema,
+  staffIdSchema,
   staffInviteSchema,
   staffStatusSchema,
   staffUpdateSchema,
@@ -144,5 +145,15 @@ export async function setStaffStatusAction(input: z.input<typeof staffStatusSche
     schema: staffStatusSchema,
     input,
     run: (actor, { staffId, status }) => data.staff.setStatus(actor, staffId, status),
+  });
+}
+
+export async function passwordLinkAction(input: z.input<typeof staffIdSchema>): Promise<ActionResult<string>> {
+  return runAction({
+    permission: "staff.manage",
+    schema: staffIdSchema,
+    input,
+    changesPage: false,
+    run: (actor, { staffId }) => data.staff.passwordLink(actor, staffId),
   });
 }

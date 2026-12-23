@@ -8,6 +8,7 @@ import { FormError } from "@/components/molecules/FormError";
 import { Pager } from "@/components/molecules/Pager";
 import { SearchField } from "@/components/molecules/SearchField";
 import type { SelectOption } from "@/components/molecules/SelectField";
+import { ShareText } from "@/components/molecules/ShareText";
 import { StaffForm } from "@/components/organisms/StaffForm";
 import { Button } from "@/components/ui/button";
 import type { StaffInviteValues } from "@/features/organisation/schemas";
@@ -18,7 +19,6 @@ import { ROLE_LABELS, STAFF_STATUS_LABELS } from "@/lib/labels";
 import type { StaffStatus } from "@/types";
 
 const TONES: Record<StaffStatus, StatusTone> = { invited: "info", active: "success", inactive: "neutral" };
-const NEXT_STEP: Record<StaffStatus, string> = { invited: "Accept invitation", active: "Turn off", inactive: "Turn on" };
 
 export type StaffListItem = StaffInviteValues & {
   id: string;
@@ -34,12 +34,21 @@ type StaffListProps = {
   invite: ServerAction<StaffInviteValues>;
   update: ServerAction<Pick<StaffInviteValues, "role"> & { staffId: string }>;
   setStatus: ServerAction<{ staffId: string; status: "active" | "inactive" }>;
+  /** Gives the secret part of the link. */
+  passwordLink: ServerAction<{ staffId: string }, string>;
 };
 
-export function StaffList({ staff, roles, canInvite, invite, update, setStatus }: StaffListProps) {
+export function StaffList({ staff, roles, canInvite, invite, update, setStatus, passwordLink }: StaffListProps) {
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<StaffListItem | "new" | null>(null);
+  const [invitation, setInvitation] = useState<{ name: string; link: string } | null>(null);
   const status = useAction(setStatus);
+  const link = useAction(async ({ id, fullName }: StaffListItem) => {
+    const result = await passwordLink({ staffId: id });
+    // The secret sits after "#", which browsers never send to a server, so it stays out of logs.
+    if (result.ok) setInvitation({ name: fullName, link: `${window.location.origin}/welcome#${result.data}` });
+    return result;
+  });
   const member = editing === "new" || !editing ? undefined : editing;
   const term = search.trim().toLowerCase();
   const found = staff.filter((item) => `${item.fullName} ${item.email}`.toLowerCase().includes(term));
@@ -58,7 +67,7 @@ export function StaffList({ staff, roles, canInvite, invite, update, setStatus }
           </Button>
         ) : null}
       </div>
-      <FormError message={status.error} />
+      <FormError message={status.error ?? link.error} />
       {shown.length === 0 ? (
         <p className="py-8 text-center text-muted-foreground">No staff match that search.</p>
       ) : (
@@ -78,13 +87,18 @@ export function StaffList({ staff, roles, canInvite, invite, update, setStatus }
                       Change access
                     </Button>
                   ) : null}
+                  {item.status === "inactive" ? null : (
+                    <Button variant="outline" disabled={link.pending} onClick={() => link.run(item)} aria-label={`Password link for ${item.fullName}`}>
+                      Password link
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     disabled={status.pending}
-                    onClick={() => status.run({ staffId: item.id, status: item.status === "active" ? "inactive" : "active" })}
-                    aria-label={`${NEXT_STEP[item.status]}: ${item.fullName}`}
+                    onClick={() => status.run({ staffId: item.id, status: item.status === "inactive" ? "active" : "inactive" })}
+                    aria-label={`${item.status === "inactive" ? "Turn on" : "Turn off"}: ${item.fullName}`}
                   >
-                    {NEXT_STEP[item.status]}
+                    {item.status === "inactive" ? "Turn on" : "Turn off"}
                   </Button>
                 </div>
               ) : null}
@@ -98,7 +112,7 @@ export function StaffList({ staff, roles, canInvite, invite, update, setStatus }
         onClose={() => setEditing(null)}
         title={member ? `Change access for ${member.fullName}` : "Invite staff"}
         description={
-          member ? "Changes apply straight away." : "This demo does not send email. Use Accept invitation in the list to turn the account on."
+          member ? "Changes apply straight away." : "Atrium does not send email. After adding someone, choose Password link beside their name and send it to them."
         }
       >
           <StaffForm
@@ -112,6 +126,17 @@ export function StaffList({ staff, roles, canInvite, invite, update, setStatus }
             }
             onSaved={() => setEditing(null)}
           />
+      </FormDialog>
+      <FormDialog
+        open={invitation !== null}
+        onClose={() => setInvitation(null)}
+        title={`Password link for ${invitation?.name ?? ""}`}
+        description="Send this to them only. They choose a password and are signed in. It works once, for 3 days."
+      >
+        <p className="rounded-lg border p-4 text-sm break-all">{invitation?.link}</p>
+        <div className="flex flex-wrap gap-3">
+          <ShareText text={`Choose your password for Atrium: ${invitation?.link ?? ""}`} label="the password link" />
+        </div>
       </FormDialog>
     </div>
   );

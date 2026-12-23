@@ -54,4 +54,5 @@ export const staffInviteSchema = z.object({
 });
 export type StaffInviteValues = z.infer<typeof staffInviteSchema>;
 export const staffUpdateSchema = staffInviteSchema.pick({ role: true }).extend({ staffId: z.uuid() });
+export const staffIdSchema = z.object({ staffId: z.uuid() });
 export const staffStatusSchema = z.object({ staffId: z.uuid(), status: z.enum(["active", "inactive"]) });

@@ -4,7 +4,7 @@ import nextTs from "eslint-config-next/typescript";
 
 // Atomic design: imports only go downward, and components never touch data directly.
 const noData = {
-  group: ["@/data", "@/data/index", "@/data/mock/*", "@/data/mock"],
+  group: ["@/data", "@/data/index", "@/data/server/*", "@/data/server"],
   message: "Components receive data through props. Only pages and server actions use repositories.",
 };
 const noServerFeatures = {
@@ -38,11 +38,11 @@ const eslintConfig = defineConfig([
     rules: {
       "no-restricted-imports": [
         "error",
-        { patterns: [{ group: ["@/data/mock/*", "@/data/mock"], message: "Import from @/data, never from the mock." }] },
+        { patterns: [{ group: ["@/data/server/*", "@/data/server"], message: "Import from @/data, never from the files behind it." }] },
       ],
     },
   },
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", ".data/**", ".data-e2e/**", "test-results/**", "playwright-report/**"]),
+  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "test-results/**", "playwright-report/**"]),
 ]);
 
 export default eslintConfig;

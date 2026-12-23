@@ -1,17 +1,15 @@
 import { LogOutIcon } from "lucide-react";
-import { DemoLabel } from "@/components/atoms/DemoLabel";
 import { ThemeToggle } from "@/components/molecules/ThemeToggle";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { initialsOf } from "@/lib/initials";
 
-type AccountPanelProps = { name: string; roleLabel: string; isDemo: boolean; signOut: () => Promise<void> };
+type AccountPanelProps = { name: string; roleLabel: string; signOut: () => Promise<void> };
 
-export function AccountPanel({ name, roleLabel, isDemo, signOut }: AccountPanelProps) {
+export function AccountPanel({ name, roleLabel, signOut }: AccountPanelProps) {
   return (
     <div className="grid gap-2">
-      <div className="flex min-h-11 items-center justify-between gap-2">
-        {isDemo ? <DemoLabel /> : <span />}
+      <div className="flex min-h-11 items-center justify-end">
         <ThemeToggle />
       </div>
       <div className="flex items-center gap-3">

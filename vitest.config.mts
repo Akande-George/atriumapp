@@ -11,6 +11,8 @@ export default defineConfig({
   plugins: [react()],
   resolve: { alias: { "@": src, "server-only": serverOnlyStub } },
   test: {
+    // Each rule test file has its own small Postgres, which needs memory.
+    maxWorkers: 4,
     // Two projects, so rules run in plain Node and only component tests pay for jsdom.
     projects: [
       {
@@ -19,6 +21,7 @@ export default defineConfig({
           name: "rules",
           environment: "node",
           include: ["tests/unit/**/*.test.ts"],
+          globalSetup: ["tests/support/prepare.ts"],
         },
       },
       {

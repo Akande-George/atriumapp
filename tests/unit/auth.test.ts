@@ -1,0 +1,140 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Actor } from "@/types";
+import { TEST_PASSWORD } from "../support/postgres";
+import { createTestData, forbidden, notFound, type TestData } from "./helpers";
+
+const { jar } = vi.hoisted(() => ({ jar: new Map<string, string>() }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name) } : undefined),
+    set: (name: string, value: string) => jar.set(name, value),
+    delete: (name: string) => jar.delete(name),
+  }),
+}));
+
+let t: TestData;
+let admin: Actor;
+const WORKER = "worker-1.ilorin@example.com";
+const wrong = { code: "invalid", message: "That email or password is not right." };
+const oldLink = { code: "invalid", message: "This link no longer works. Ask for a new one." };
+
+beforeEach(async () => {
+  jar.clear();
+  for (const name of ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY"]) vi.stubEnv(name, "not-used-in-this-test");
+  vi.stubEnv("SESSION_SECRET", "");
+  t = await createTestData();
+  admin = t.actor("campus_admin");
+});
+const idOf = async (email: string) => (await t.rows()).staff_profiles.find((item) => item.email === email)!.id;
+
+describe("signing in", () => {
+  it("works with the right email, in any letter case, and password", async () => {
+    expect(await t.data.auth.signIn(` ${WORKER.toUpperCase()} `, TEST_PASSWORD)).toMatchObject({ role: "worker", campusId: admin.campusId });
+    expect(await t.data.auth.getActor()).toMatchObject({ staffId: await idOf(WORKER) });
+    await t.data.auth.signOut();
+    expect(await t.data.auth.getActor()).toBeNull();
+  });
+
+  it("gives one answer for a wrong password, an unknown email, a closed account and a login nobody in the app has", async () => {
+    await t.db.query("insert into auth.users (email, password) values ('stranger@example.com', $1)", [TEST_PASSWORD]);
+    await expect(t.data.auth.signIn(WORKER, "not the password")).rejects.toMatchObject(wrong);
+    await expect(t.data.auth.signIn("nobody@example.com", TEST_PASSWORD)).rejects.toMatchObject(wrong);
+    await expect(t.data.auth.signIn("stranger@example.com", TEST_PASSWORD)).rejects.toMatchObject(wrong);
+    await t.data.staff.setStatus(admin, await idOf(WORKER), "inactive");
+    await expect(t.data.auth.signIn(WORKER, TEST_PASSWORD)).rejects.toMatchObject(wrong);
+    expect(jar.size).toBe(0);
+  });
+
+  it("stops after 10 wrong tries for that address only, even with the right password, for 15 minutes", async () => {
+    // At the same moment, so none slip past the count.
+    const tries = await Promise.allSettled(Array.from({ length: 14 }, () => t.data.auth.signIn(WORKER, "guess")));
+    const codes = tries.map((item) => (item.status === "rejected" ? item.reason.code : "in"));
+    expect(codes.filter((code) => code === "invalid")).toHaveLength(10);
+    expect(codes.filter((code) => code === "rate_limited")).toHaveLength(4);
+    await expect(t.data.auth.signIn(WORKER, TEST_PASSWORD)).rejects.toMatchObject({ code: "rate_limited" });
+    await expect(t.data.auth.signIn("worker-2.ilorin@example.com", TEST_PASSWORD)).resolves.toBeTruthy();
+    t.clock.set(new Date("2027-03-10T10:16:00.000Z"));
+    await expect(t.data.auth.signIn(WORKER, TEST_PASSWORD)).resolves.toBeTruthy();
+    expect(JSON.stringify((await t.rows()).rate_limits)).not.toContain("worker");
+  });
+
+  it("ends when the account is turned off or gets a new role, and does not come back", async () => {
+    await t.data.auth.signIn(WORKER, TEST_PASSWORD);
+    const id = await idOf(WORKER);
+    t.clock.set(new Date("2027-03-10T10:01:00.000Z"));
+    await t.data.staff.setStatus(admin, id, "inactive");
+    expect(await t.data.auth.getActor()).toBeNull();
+    t.clock.set(new Date("2027-03-10T10:02:00.000Z"));
+    await t.data.staff.setStatus(admin, id, "active");
+    expect(await t.data.auth.getActor()).toBeNull();
+  });
+
+  it("lets only a head admin choose a campus", async () => {
+    const head = await t.data.auth.signIn("admin.church@example.com", TEST_PASSWORD);
+    expect(head.campusId).toBeNull();
+    await t.data.auth.selectCampus(head, admin.campusId);
+    expect(await t.data.auth.getActor()).toMatchObject({ role: "church_admin", campusId: admin.campusId });
+    await expect(t.data.auth.selectCampus(admin, t.campus("Lagos").id)).rejects.toMatchObject(forbidden);
+  });
+});
+
+describe("a password link", () => {
+  const invite = () => t.data.staff.invite(admin, { fullName: "New Person", email: "New.Person@example.com", role: "worker" });
+
+  it("lets someone invited choose a password once, signs them in, and is logged without the link", async () => {
+    const id = await invite();
+    const link = await t.data.staff.passwordLink(admin, id);
+    t.clock.set(new Date("2027-03-10T10:01:00.000Z"));
+    expect(await t.data.auth.setPassword(link, "four unrelated words")).toMatchObject({ staffId: id, role: "worker", campusId: admin.campusId });
+    expect(await t.data.auth.getActor()).toMatchObject({ staffId: id });
+    await expect(t.data.auth.setPassword(link, "someone else's words")).rejects.toMatchObject(oldLink);
+    await expect(t.data.auth.signIn("new.person@example.com", "four unrelated words")).resolves.toMatchObject({ staffId: id });
+    const logs = (await t.rows()).audit_logs.filter((item) => item.entityId === id);
+    expect(logs.map((item) => item.detail)).toContain("Password link made");
+    expect(JSON.stringify(logs)).not.toContain(link);
+  });
+
+  it("replaces a forgotten password, and the old one stops working", async () => {
+    const link = await t.data.staff.passwordLink(admin, await idOf(WORKER));
+    t.clock.set(new Date("2027-03-10T10:05:00.000Z"));
+    await t.data.auth.setPassword(link, "a brand new password");
+    await expect(t.data.auth.signIn(WORKER, TEST_PASSWORD)).rejects.toMatchObject(wrong);
+    await expect(t.data.auth.signIn(WORKER, "a brand new password")).resolves.toBeTruthy();
+  });
+
+  it("stops working when the account changes, and never works as a session, nor a session as a link", async () => {
+    const id = await idOf(WORKER);
+    const link = await t.data.staff.passwordLink(admin, id);
+    jar.set("atrium_session", link);
+    expect(await t.data.auth.getActor()).toBeNull();
+    await t.data.auth.signIn(WORKER, TEST_PASSWORD);
+    await expect(t.data.auth.setPassword(jar.get("atrium_session")!, "four unrelated words")).rejects.toMatchObject(oldLink);
+    t.clock.set(new Date("2027-03-10T10:01:00.000Z"));
+    await t.data.staff.setStatus(admin, id, "inactive");
+    await expect(t.data.auth.setPassword(link, "four unrelated words")).rejects.toMatchObject(oldLink);
+    await expect(t.data.staff.passwordLink(admin, id)).rejects.toMatchObject({ code: "conflict" });
+    await expect(t.data.auth.setPassword("made up", "four unrelated words")).rejects.toMatchObject(oldLink);
+  });
+
+  it("is only for accounts below your own, in your campus", async () => {
+    await expect(t.data.staff.passwordLink(t.actor("hod"), admin.staffId)).rejects.toMatchObject(forbidden);
+    await expect(t.data.staff.passwordLink(admin, admin.staffId)).rejects.toMatchObject(forbidden);
+    await expect(t.data.staff.passwordLink(t.actor("worker"), await idOf(WORKER))).rejects.toMatchObject(forbidden);
+    await expect(t.data.staff.passwordLink(t.actor("campus_admin", "Lagos"), await idOf(WORKER))).rejects.toMatchObject(notFound);
+  });
+
+  it("can never set the password of another account's login", async () => {
+    // The head admin's login was given a new address in Supabase, and someone is then invited with that address.
+    await t.db.query("update auth.users set email = 'new.person@example.com' where email = 'admin.church@example.com'");
+    const link = await t.data.staff.passwordLink(admin, await invite());
+    await expect(t.data.auth.setPassword(link, "four unrelated words")).rejects.toMatchObject(oldLink);
+    await expect(t.data.auth.signIn("new.person@example.com", TEST_PASSWORD)).resolves.toMatchObject({ role: "church_admin" });
+  });
+
+  it("says the same for an email used in another campus as for one used here", async () => {
+    const message = "That email address cannot be invited. Check it and try again.";
+    for (const email of [WORKER, "worker-1.lagos@example.com"]) {
+      await expect(t.data.staff.invite(admin, { fullName: "Someone", email, role: "worker" })).rejects.toMatchObject({ code: "conflict", message });
+    }
+  });
+});

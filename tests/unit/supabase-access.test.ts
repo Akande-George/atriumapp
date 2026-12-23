@@ -1,14 +1,13 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
+import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createPostgres } from "../support/postgres";
 
-/** Runs the real SQL files in a small Postgres, with stand-ins for the parts Supabase provides. */
-const folder = "supabase/migrations";
-const migrations = readdirSync(folder)
-  .sort()
-  .map((name) => readFileSync(`${folder}/${name}`, "utf8"));
+/** Runs the real SQL files in a small Postgres. The first details are filled in here, whatever is typed in the file. */
 const firstDetails = readFileSync("supabase/setup/first-details.sql", "utf8");
-const filledIn = firstDetails.replace("CHANGE-email@example.com", "Head@example.com").replace("CHANGE Full Name", "Sample Head");
+const fillIn = (email: string) =>
+  firstDetails.replace(/lower\('[^']*'\)/, `lower('${email}')`).replace(/(head_name text := )'[^']*'/, "$1'Sample Head'");
+const filledIn = fillIn("Head@example.com");
 
 const id = (number: number) => `00000000-0000-4000-8000-${String(number).padStart(12, "0")}`;
 const PEOPLE = {
@@ -43,16 +42,7 @@ const refused = (person: Person | "stranger", sql: string) =>
 const changesNothing = async (person: Person, sql: string) => expect(await as(person, `${sql} returning id`), `${person}: ${sql}`).toEqual([]);
 
 beforeAll(async () => {
-  db = new PGlite();
-  // Supabase can open new tables to these roles by default, so the file must close them itself.
-  await db.exec(`
-    create role anon; create role authenticated; create role service_role bypassrls;
-    create schema auth; grant usage on schema auth, public to anon, authenticated, service_role;
-    create table auth.users (id uuid primary key, email text);
-    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.uid', true), '')::uuid $$;
-    alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-  `);
-  for (const sql of migrations) await db.exec(sql);
+  db = await createPostgres();
   await db.exec(`insert into auth.users values ('${id(1)}', 'Head@example.com')`);
   await db.exec(filledIn);
   const { rows } = await db.query<{ id: string; name: string }>("select id, name from public.campuses");
@@ -99,7 +89,7 @@ describe("the SQL files", () => {
   });
 
   it("say what to do when the login is missing", async () => {
-    await expect(db.exec(firstDetails)).rejects.toThrow(/No login has that email yet/);
+    await expect(db.exec(fillIn("nobody@example.com"))).rejects.toThrow(/No login has that email yet/);
   });
 });
 

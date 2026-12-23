@@ -1,6 +1,6 @@
 import type { Actor, Id } from "@/types";
 
-/** Where uploaded bytes live. A local folder now, Supabase Storage in phase 11. Never the public folder. */
+/** Where uploaded bytes live. Never the public folder. */
 export interface FileStorage {
   put(id: Id, bytes: Uint8Array): Promise<void>;
   get(id: Id): Promise<Uint8Array>;

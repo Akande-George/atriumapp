@@ -1,6 +1,15 @@
 # Plan for phase 11: connect Supabase
 
-Phase 11 has started. **Done:** the tables and access rules (`supabase/migrations`), the first details (`supabase/setup/first-details.sql`) and a test of the access table (`tests/unit/supabase-access.test.ts`). **Not done:** the database functions, the repositories in `src/data/supabase`, sign-in and file storage. The app still uses demo data.
+Phase 11 has started. **Done:** tables and access rules, the functions the app's server uses, the repositories, staff sign-in, password links, kiosk accounts and file storage. The demo data and demo sign-in are gone. **Not done:** two-step sign-in for leaders, Supabase's own security and speed advisors, practising a backup, real campus details, and the answers in `docs/DATA-PROTECTION.md`.
+
+## How the app uses the database
+
+This differs from the first plan below, which wanted one database function for each job.
+
+- The repositories in `src/data/server` still hold every rule and permission check, tested as before. Under them, `store.ts` loads a campus's records, keeps them in memory, and asks only for what changed before every answer.
+- The server calls three functions: `atrium_load`, `atrium_save` and `atrium_login_id`. Only the secret key may call them. The first two check again that the person's account is on and that the campus is theirs. `atrium_save` saves all of a change or none, and refuses when someone else changed the same tables in the meantime. The app then works it out again.
+- **The trade-off:** the secret key is used for all reads and changes, not only for invitations. The server enforces who may do what, and the database enforces the campus a second time. The row rules below protect against any other way in, because the app never gives a browser a Supabase key or token.
+- **Growth:** a new server process loads a campus's whole attendance history once. That is small now. After some years of records, measure it, and load older years only when a report asks.
 
 The SQL is run by hand in Supabase's SQL editor. If the Supabase command line is used on that project later, mark the files as already run first, with `supabase migration repair`.
 
@@ -10,23 +19,19 @@ Run the files in `supabase/migrations` in the order of their names. The second o
 
 Supabase changes often, so read its [changelog](https://supabase.com/changelog) again on the day. This plan was checked against its documentation in December 2026.
 
-## What stays the same
-
-Pages, components and server actions do not change. They call the repositories in `src/data/contracts`. Phase 11 adds a second version of each in `src/data/supabase`, and `src/data/index.ts` chooses it. The unit tests, including `tests/unit/campus-isolation.test.ts`, then run against both versions.
-
 ## What you need to prepare
 
 1. **A Supabase account and two projects:** one for testing, one for real use. The real one should be on a paid plan, because the free plan has no automatic daily backups. Check the price first.
 2. **A region.** One project holds all campuses, so Manchester's and Nigeria's records sit in one place. London (`eu-west-2`) is a sensible first choice. Get advice first, using `docs/DATA-PROTECTION.md`.
 3. **A hosting account** for the Next.js app, and the web address you want.
-4. **An email sending service** (SMTP) for staff invitations and password resets.
+4. **An email sending service** (SMTP), only if you want Atrium to email invitations. For now an admin sends each person a link.
 5. **The first head admin's** name and email address.
 6. **Real campus details:** addresses, blocks and which class sits in which block.
 7. **Answers to the questions** in `docs/DATA-PROTECTION.md`. Do this before any real child is entered.
 
 ## Tables
 
-Names and columns follow `src/types/index.ts`. Unique and link rules follow `src/data/mock/tables.ts`. Every table has `id` (uuid), `created_at`, `updated_at` and `created_by`.
+Names and columns follow `src/types/index.ts`. Every table has `id` (uuid), `created_at`, `updated_at` and `created_by`.
 
 | Group | Tables | Campus |
 | --- | --- | --- |
@@ -55,7 +60,7 @@ Details to get right:
 
 The stored roles are `church_admin` (shown as "Head admin"), `campus_admin`, `hod`, `worker` and `kiosk`. A duty on the schedule gives no extra access.
 
-Turn on row level security for every table. The rules below repeat what `src/lib/permissions.ts` and `src/data/mock/access.ts` do now. The server code keeps its own checks as well.
+Turn on row level security for every table. The rules below repeat what `src/lib/permissions.ts` and `src/data/server/access.ts` do now. The server code keeps its own checks as well.
 
 | Table | Head admin | Campus admin and HOD | Worker | Kiosk |
 | --- | --- | --- | --- | --- |
@@ -94,36 +99,21 @@ How to write the rules:
 - Views need `security_invoker = true`, or they skip these rules.
 - `audit_logs` allows no update or delete for anyone, enforced by a trigger as well.
 
-## Database functions
-
-Each of these changes several tables, so it must fully work or fully fail. The mock store does this now with one queued change. Each function checks the caller itself, and only the roles that need it may run it.
-
-- Signing in a family, asking for pickup, releasing a child, manual release
-- Checking a family PIN and pickup code, with the same limits as `src/data/mock/kiosk.ts`
-- Worker birthdays, with only the fields each role may see
-- Marking and correcting attendance, closing a service
-- Reading care notes and the "do not release to" note, which writes to the audit log in the same step
-- Registering and importing children, moving classes, permanent delete, moving a family to another campus
-- Moving and copying lessons, sharing a series
-- Submitting a service report, finishing an overall report
-
-A wrong PIN must be returned as an answer, not raised as an error. An error would undo the count of wrong tries.
-
 ## Sign-in
 
-- Staff use email and password through Supabase Auth. Turn public sign-up off. Accounts come only from an invitation.
-- A `proxy.ts` file refreshes the session, as Supabase's guide for Next.js describes. Send its cache headers too, so a shared cache can never hold someone's session.
-- The head admin's chosen campus stays in its own signed, http-only cookie. The server checks it on each request.
-- Each kiosk gets its own account with the `kiosk` role.
-- Parents who scan the QR code get no Supabase account. `src/data/mock/visits.ts` moves over as it is, with its own server-only secret, and every change still goes through our server.
-- Turn on two-step sign-in for head admins, campus admins and HODs.
-- Remove the demo login. Its code must not run when Supabase is on.
+- Supabase checks the email and password. The app then keeps its own signed, http-only cookie for 12 hours, and closes the Supabase session at once. No Supabase token reaches a browser.
+- The cookie belongs to the account as it is. A new role, a new password or turning the account off ends it on the next request.
+- 10 wrong tries for one email stop sign-in for that address for 15 minutes.
+- Turn public sign-up off. Accounts come only from "Staff" in the app. A password link works once, for 3 days, and only someone above that account can make one.
+- The head admin's chosen campus is in the same cookie. The server checks it on each request.
+- Each kiosk has its own account with the `kiosk` role. Parents who scan the QR code get no account (`src/data/server/visits.ts`).
+- Still to do: two-step sign-in for head admins, campus admins and HODs.
 
 ## Keys
 
 - Use the new `sb_publishable_` and `sb_secret_` keys. The older `anon` and `service_role` keys are being retired in early 2027.
 - This app talks to Supabase from the server only, so no key needs a `NEXT_PUBLIC_` name.
-- The secret key skips all access rules. Use it only for sending invitations, and nowhere else.
+- The secret key skips all access rules. It is read in one file, `src/data/server/supabase.ts`, and used to sign the app's own cookies. A new secret key signs everyone out.
 
 ## Files
 
@@ -131,19 +121,13 @@ A wrong PIN must be returned as an answer, not raised as an error. An error woul
 - Keep the checks on type and size in the app, and set the same limits on the bucket.
 - Database backups do not include stored files. Plan a separate copy.
 
-## Steps
+## Steps left
 
-1. You ask for phase 11 and share the prepared items. Keys go in `.env.local`, never in chat or in git.
-2. Check the installed versions and read the current Supabase guides for Next.js.
-3. Write the tables, rules and functions as migration files, and run them on a local copy.
-4. Write a test for every row of the access table above, signing in as each role in two campuses.
-5. Build the repositories in `src/data/supabase`, one at a time, running the existing unit tests against each.
-6. Add Supabase sign-in, invitations and password reset behind the `AuthProvider` interface.
-7. Move files to storage behind the `FileStorage` interface.
-8. Run Supabase's security and speed advisors, and fix what they find.
-9. Run all tests with the test project, then try each role by hand.
-10. Practise restoring a backup, for both the database and the files.
-11. Set up the real project with the campuses, class list and first head admin only. No demo data goes in.
-12. Try one campus for two or three Sundays, with a paper register beside it, before adding the others.
+1. Run Supabase's security and speed advisors, and fix what they find.
+2. Try each role by hand in the test project.
+3. Add two-step sign-in for leaders.
+4. Practise restoring a backup, for both the database and the files.
+5. Set up the real project with the campuses, class list and first head admin only.
+6. Try one campus for two or three Sundays, with a paper register beside it, before adding the others.
 
 Steps that cost money, deploy the app or touch real records wait for your clear yes.

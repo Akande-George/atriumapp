@@ -40,8 +40,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# local demo data, uploads and test output
-/.data/
-/.data-e2e/
+# test output
 /test-results/
 /playwright-report/

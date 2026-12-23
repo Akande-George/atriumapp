@@ -1,4 +1,4 @@
-import { expect, expectAccessible, expectNoOverflow, openService, putOnDuty, signIn, test } from "./helpers";
+import { expect, expectAccessible, expectNoOverflow, fillSignIn, openService, putOnDuty, signIn, test } from "./helpers";
 
 const ADMIN_PAGES = ["/dashboard", "/staff", "/setup", "/settings", "/campuses", "/classes", "/choose-campus"];
 
@@ -36,7 +36,7 @@ test("each role lands in the right place and sees only its own menu", async ({ p
   await signIn(page, "Ilorin", "Campus admin");
   const menu = page.getByRole("navigation", { name: "Main" });
   await expect(menu.getByRole("link")).toHaveText(LEADER_MENU);
-  await expect(page.getByText("Demo data").filter({ visible: true })).toBeVisible();
+  await expect(page.getByText(/demo|made up/i)).toHaveCount(0);
   // A long menu scrolls by itself, so signing out is always in reach.
   await page.setViewportSize({ width: 1280, height: 600 });
   await expect(page.getByRole("button", { name: "Sign out" })).toBeInViewport({ ratio: 1 });
@@ -44,9 +44,9 @@ test("each role lands in the right place and sees only its own menu", async ({ p
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login$/);
 
-  await signIn(page, "Ilorin", /^HOD of Atrium/);
+  await signIn(page, "Ilorin", "HOD");
   await expect(menu.getByRole("link")).toHaveText(LEADER_MENU);
-  await signIn(page, "Ilorin", /^Worker/);
+  await signIn(page, "Ilorin", "Worker");
   await expect(menu.getByRole("link")).toHaveText(WORKER_MENU);
 
   await page.context().clearCookies();
@@ -60,7 +60,7 @@ test("a worker sees the campus but finds nothing to plan, open, close or add", a
   await signIn(page, "Ilorin", "Campus admin");
   const service = await openService(page);
   await putOnDuty(page, service, "Masterpiece 1");
-  await signIn(page, "Ilorin", /^Worker/);
+  await signIn(page, "Ilorin", "Worker");
   const buttons = page.getByRole("main").getByRole("button");
   const links = page.getByRole("main").getByRole("link");
   const visits: [string, RegExp][] = [
@@ -90,7 +90,7 @@ test.describe("pages a role may not open", () => {
   test.use({ expectedErrors: [/403/] });
 
   test("typing the address shows the no-access page", async ({ page }) => {
-    await signIn(page, "Ilorin", /^Worker/);
+    await signIn(page, "Ilorin", "Worker");
     for (const path of ["/staff", "/setup", "/settings", "/campuses", "/classes", "/announcements", "/workers/new", "/series/new"]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { name: "You do not have access to this page" })).toBeVisible();
@@ -154,8 +154,34 @@ test("a campus admin invites a worker, and the change is still there after a rel
   await page.reload();
   const row = page.getByRole("listitem").filter({ hasText: "Testina Sample" });
   await expect(row).toContainText("Invited");
-  await row.getByRole("button", { name: /Accept invitation/ }).click();
-  await expect(row).toContainText("Active");
+  await row.getByRole("button", { name: "Password link for Testina Sample" }).click();
+  const link = await page.getByRole("dialog").getByText(/\/welcome#/).innerText();
+  await expectAccessible(page);
+
+  // Testina opens it on their own phone.
+  await page.context().clearCookies();
+  await page.goto(link);
+  await page.getByLabel("New password").fill("short");
+  await page.getByRole("button", { name: "Save and sign in" }).click();
+  await expect(page.getByText("Use at least 10 characters.")).toBeVisible();
+  await expectAccessible(page);
+  await page.getByLabel("New password").fill("four unrelated words");
+  await page.getByRole("button", { name: "Save and sign in" }).click();
+  await page.waitForURL(/\/dashboard$/);
+
+  // The link works once. The password works again.
+  await page.context().clearCookies();
+  await page.goto("/login");
+  await page.goto(link);
+  await page.getByLabel("New password").fill("another four words");
+  await page.getByRole("button", { name: "Save and sign in" }).click();
+  await expect(page.getByText("This link no longer works. Ask for a new one.")).toBeVisible();
+  await page.goto("/login");
+  await fillSignIn(page, "testina@example.com", "not the password");
+  await expect(page.getByText("That email or password is not right.")).toBeVisible();
+  await expectAccessible(page);
+  await fillSignIn(page, "testina@example.com", "four unrelated words");
+  await page.waitForURL(/\/dashboard$/);
 });
 
 test("dark mode is readable for staff, and the kiosk stays light", async ({ page }) => {

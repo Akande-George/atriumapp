@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { StaffList } from "@/components/organisms/StaffList";
 import { ListPageTemplate } from "@/components/templates/ListPageTemplate";
 import { data } from "@/data";
-import { inviteStaffAction, setStaffStatusAction, updateStaffAction } from "@/features/organisation/actions";
+import { inviteStaffAction, passwordLinkAction, setStaffStatusAction, updateStaffAction } from "@/features/organisation/actions";
 import { requirePage } from "@/features/session";
 import { ROLE_LABELS } from "@/lib/labels";
 import { outranks } from "@/lib/permissions";
@@ -29,6 +29,7 @@ export default async function StaffPage() {
         invite={inviteStaffAction}
         update={updateStaffAction}
         setStatus={setStaffStatusAction}
+        passwordLink={passwordLinkAction}
       />
     </ListPageTemplate>
   );

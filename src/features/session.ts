@@ -8,7 +8,7 @@ import { can, type Permission } from "@/lib/permissions";
 import type { Actor, Id } from "@/types";
 
 export const getActor = cache(async () => {
-  // Without this, a build with demo mode off would save "not signed in" into every page.
+  // Without this, a build without the Supabase settings would save "not signed in" into every page.
   await connection();
   return data.auth.getActor();
 });

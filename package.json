@@ -13,8 +13,7 @@
     "test:components": "vitest run --project components",
     "test:e2e": "playwright test",
     "format": "prettier --write src tests",
-    "supabase:check": "node --env-file=.env.local scripts/supabase-check.mjs",
-    "mock:reset": "tsx --conditions=react-server scripts/mock-reset.ts"
+    "supabase:check": "node --env-file=.env.local scripts/supabase-check.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.26",

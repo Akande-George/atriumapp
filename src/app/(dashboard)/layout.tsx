@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { ThemeProvider } from "next-themes";
-import { DemoLabel } from "@/components/atoms/DemoLabel";
 import { Logo } from "@/components/atoms/Logo";
 import { AccountPanel } from "@/components/molecules/AccountPanel";
 import { CampusSwitcher } from "@/components/molecules/CampusSwitcher";
@@ -34,19 +33,14 @@ export default async function StaffLayout({ children }: LayoutProps<"/">) {
       <p className="font-medium">{current?.name}</p>
     );
   const account = (
-    <AccountPanel name={actor.name} roleLabel={ROLE_LABELS[actor.role]} isDemo signOut={signOutAction} />
+    <AccountPanel name={actor.name} roleLabel={ROLE_LABELS[actor.role]} signOut={signOutAction} />
   );
 
   return (
     <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} disableTransitionOnChange>
       <DashboardTemplate
         sidebar={<AppSidebar items={items} logoText={logoText} campus={campus} account={account} />}
-        topBar={
-          <>
-            <Logo campusText={logoText} />
-            <DemoLabel />
-          </>
-        }
+        topBar={<Logo campusText={logoText} />}
         bottomBar={<AppBottomBar items={items} campus={campus} account={account} />}
       >
         {children}

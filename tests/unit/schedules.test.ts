@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { demoAccounts, resolveActor } from "@/data/mock/identity";
-import { upgradeSaved } from "@/data/mock/upgrade";
-import type { Rows } from "@/data/mock/tables";
+import { resolveActor } from "@/data/server/identity";
 import { joinClassNames } from "@/lib/class-names";
 import type { Actor, Id, Role } from "@/types";
 import { createTestData, forbidden, notFound, TODAY, type TestData } from "./helpers";
@@ -54,16 +52,6 @@ describe("a duty", () => {
     expect(await mine()).toEqual([{ id: serviceId, isToday: false }, { id: tomorrow, isToday: true }]);
     await t.data.workers.setStatus(admin, me.workerId, "inactive");
     expect(await mine()).toEqual([]);
-  });
-
-  it("is shown beside the person's name on the demo sign-in page", async () => {
-    const accounts = async () => demoAccounts(await t.rows(), t.store.now()).filter((item) => item.campusId === admin.campusId);
-    const scope = async () => (await accounts()).find((item) => item.staffId === me.staffId)!.scope;
-    const { name } = await worker();
-    expect(await scope()).toBe(name);
-    await t.schedule(admin, serviceId, { classId: classes[0].id }, [me.workerId]);
-    expect(await scope()).toBe(`${name}, ${classes[0].name} (Service at 17:00)`);
-    expect((await accounts()).map((item) => item.role)).toEqual(["campus_admin", "hod", "worker", "worker", "worker", "kiosk"]);
   });
 });
 
@@ -229,25 +217,5 @@ describe("names of joined classes", () => {
     expect(joinClassNames(["Sparkling Stars 3", "Masterpiece 1", "Masterpiece 2"])).toBe("Sparkling Stars 3, Masterpiece 1 and 2");
     expect(joinClassNames(["Garden", "Garden"])).toBe("Garden, Garden");
     expect(joinClassNames([])).toBe("");
-  });
-});
-
-describe("demo data saved by an older version", () => {
-  it("still opens, with coordinators as HODs, and teachers and the desk as workers", async () => {
-    const old = structuredClone(await t.rows()) as Partial<Rows>;
-    delete old.service_posts;
-    delete old.service_duties;
-    delete old.service_schedules;
-    delete old.class_reports;
-    Object.assign(old, { staff_assignments: [{ id: "old", staffId: me.staffId, blockId: t.block().id }] });
-    const hodId = t.actor("hod").staffId;
-    Object.assign(old.staff_profiles!.find((item) => item.id === me.staffId)!, { role: "teacher" });
-    Object.assign(old.staff_profiles!.find((item) => item.id === hodId)!, { role: "coordinator", fullName: "Ilorin Coordinator 2" });
-    const rows = upgradeSaved(old);
-    expect(rows).toMatchObject({ service_posts: [], service_duties: [], service_schedules: [], class_reports: [] });
-    expect(rows).not.toHaveProperty("staff_assignments");
-    expect(rows.children).toHaveLength(old.children!.length);
-    expect(resolveActor(rows, me.staffId)).toMatchObject({ role: "worker" });
-    expect(resolveActor(rows, hodId)).toMatchObject({ role: "hod", name: "Ilorin HOD 2" });
   });
 });

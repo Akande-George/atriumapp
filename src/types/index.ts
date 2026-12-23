@@ -55,6 +55,8 @@ export type CampusClassBlock = RecordBase & { campusId: Id; classId: Id; blockId
 
 export type StaffStatus = "invited" | "active" | "inactive";
 export type StaffProfile = RecordBase & {
+  /** The Supabase login. Null until the person has chosen a password. */
+  userId: Id | null;
   /** Null only for head admins. */
   campusId: Id | null;
   fullName: string;

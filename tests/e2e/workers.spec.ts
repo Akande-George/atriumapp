@@ -54,7 +54,7 @@ test("a worker is added, marked late with a time, and shown as served", async ({
 });
 
 test("a worker sees their own attendance, and everyone who serves", async ({ page }) => {
-  await signIn(page, "Ilorin", /^Worker/);
+  await signIn(page, "Ilorin", "Worker");
   await page.goto("/my-attendance");
   await expect(page.getByText("of 12 days")).toBeVisible();
   await page.goto("/workers");

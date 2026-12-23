@@ -7,8 +7,6 @@ export interface CampusRepository {
   /** Head admins see every campus. Everyone else sees only their own. */
   list(actor: Actor): Promise<Campus[]>;
   get(actor: Actor, id: Id): Promise<Campus>;
-  /** For the login screen and public pages. Names only. */
-  listPublic(): Promise<Pick<Campus, "id" | "name">[]>;
   create(actor: Actor, input: CampusInput): Promise<Campus>;
   update(actor: Actor, id: Id, input: CampusInput): Promise<Campus>;
   setActive(actor: Actor, id: Id, active: boolean): Promise<Campus>;
@@ -50,6 +48,8 @@ export type StaffInvite = Pick<StaffProfile, "fullName" | "email" | "role">;
 export interface StaffRepository {
   list(actor: Actor): Promise<StaffMember[]>;
   invite(actor: Actor, input: StaffInvite): Promise<Id>;
+  /** The secret part of a link with which this person chooses a password. Works once, for 3 days. */
+  passwordLink(actor: Actor, staffId: Id): Promise<string>;
   updateRole(actor: Actor, staffId: Id, role: Role): Promise<void>;
   setStatus(actor: Actor, staffId: Id, status: Exclude<StaffStatus, "invited">): Promise<void>;
 }

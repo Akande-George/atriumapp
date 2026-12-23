@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { buildSeed } from "@/data/mock/seed";
-import type { Rows } from "@/data/mock/tables";
+import { buildSeed } from "../support/seed";
+import type { Rows } from "@/data/server/tables";
 import { addDays, ageOn } from "@/lib/dates";
 import { createTestData, TODAY } from "./helpers";
 

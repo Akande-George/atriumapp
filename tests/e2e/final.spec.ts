@@ -22,7 +22,7 @@ test("pages and files are sent with security headers", async ({ page }) => {
 });
 
 test("a changed session cookie signs nobody in", async ({ page }) => {
-  await signIn(page, "Ilorin", /^Worker/);
+  await signIn(page, "Ilorin", "Worker");
   const [cookie] = await page.context().cookies();
   const [head, , signature] = cookie.value.split(".");
   const payload = Buffer.from(JSON.stringify({ campusId: null, sub: "00000000-0000-4000-8000-000000000000", exp: 4102444800 })).toString("base64url");

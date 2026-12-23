@@ -1,4 +1,3 @@
-import { copyFile, rename } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base, type Page } from "@playwright/test";
 
@@ -6,9 +5,8 @@ import { expect, test as base, type Page } from "@playwright/test";
 export const test = base.extend<{ expectedErrors: RegExp[]; watchErrors: void }>({
   expectedErrors: [[], { option: true }],
   baseURL: async ({}, run, info) => {
-    const folder = `.data-e2e/${info.parallelIndex}`;
-    await copyFile(`${folder}/start.json`, `${folder}/next.json`);
-    await rename(`${folder}/next.json`, `${folder}/db.json`);
+    const reset = await fetch(`http://localhost:${3200 + info.parallelIndex}/reset`, { method: "POST" });
+    expect(reset.ok).toBe(true);
     await run(`http://localhost:${3100 + info.parallelIndex}`);
   },
   watchErrors: [
@@ -23,12 +21,22 @@ export const test = base.extend<{ expectedErrors: RegExp[]; watchErrors: void }>
   ],
 });
 
-export async function signIn(page: Page, campus: string, role: string | RegExp) {
+export type RoleName = "Head admin" | "Campus admin" | "HOD" | "Worker" | "Kiosk";
+const ACCOUNTS: Record<RoleName, string> = { "Head admin": "admin", "Campus admin": "campus-admin", HOD: "hod", Worker: "worker-1", Kiosk: "kiosk" };
+
+export async function fillSignIn(page: Page, email: string, password: string) {
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+}
+
+/** Signs in as a role in a campus, or as the head admin of "All campuses". */
+export async function signIn(page: Page, campus: string, role: RoleName) {
   // Someone already signed in is sent away from the login page.
   await page.context().clearCookies();
   await page.goto("/login");
-  await page.getByLabel("Campus").selectOption({ label: campus });
-  await page.getByRole("button", { name: role }).first().click();
+  const place = role === "Head admin" ? "church" : campus.split(" ")[0].toLowerCase();
+  await fillSignIn(page, `${ACCOUNTS[role]}.${place}@example.com`, "sample password");
   await page.waitForURL(/\/(dashboard|kiosk)$/);
 }
 

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Actor, Id } from "@/types";
+import { TEST_PASSWORD } from "../support/postgres";
 import { createTestData, forbidden, TODAY, type TestData } from "./helpers";
 
 const { jar } = vi.hoisted(() => ({ jar: new Map<string, string>() }));
@@ -19,6 +20,7 @@ const inMinutes = (minutes: number) => t.clock.set(new Date(Date.parse("2027-03-
 
 beforeEach(async () => {
   jar.clear();
+  for (const name of ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY"]) vi.stubEnv(name, "not-used-in-this-test");
   vi.stubEnv("SESSION_SECRET", "unit-test-only-secret-unit-test-only");
   t = await createTestData();
   kiosk = t.actor("kiosk");
@@ -78,7 +80,7 @@ describe("scanning the kiosk's code", () => {
     expect(await t.data.visits.getVisitor()).toBeNull();
     expect(await t.data.visits.getPass()).toBeNull();
     jar.clear();
-    await t.data.auth.signIn(kiosk.staffId);
+    await t.data.auth.signIn("kiosk.ilorin@example.com", TEST_PASSWORD);
     expect(await t.data.auth.getActor()).not.toBeNull();
     jar.set("atrium_visit", jar.get("atrium_session")!);
     expect(await t.data.visits.getVisitor()).toBeNull();

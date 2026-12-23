@@ -1,12 +1,13 @@
 import { defineConfig } from "@playwright/test";
 
 const FIRST_PORT = 3100;
-/** Each worker has its own app server and data folder, so tests can run side by side. */
+const FIRST_SUPABASE_PORT = 3200;
+/** Each worker has its own app server and stand-in for Supabase, so tests can run side by side. */
 const WORKERS = 3;
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  outputDir: "./test-results",
+  outputDir: "./test-results/browser",
   workers: WORKERS,
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
@@ -16,18 +17,22 @@ export default defineConfig({
     channel: "chrome",
     trace: "retain-on-failure",
   },
-  webServer: Array.from({ length: WORKERS }, (_, index) => {
-    const folder = `.data-e2e/${index}`;
-    return {
-      // The starting data is kept in start.json and put back before every test.
-      command: `npm run mock:reset && cp ${folder}/db.json ${folder}/start.json && npm run start -- -p ${FIRST_PORT + index}`,
+  webServer: [
+    {
+      command: `tsx --conditions=react-server tests/support/fake-supabase.ts ${FIRST_SUPABASE_PORT} ${WORKERS}`,
+      url: `http://localhost:${FIRST_SUPABASE_PORT}/ready`,
+      reuseExistingServer: false,
+    },
+    ...Array.from({ length: WORKERS }, (_, index) => ({
+      command: `npm run start -- -p ${FIRST_PORT + index}`,
       url: `http://localhost:${FIRST_PORT + index}/login`,
       reuseExistingServer: false,
+      // These come before .env.local, so the tests can never reach the real project.
       env: {
-        ALLOW_DEMO_MODE: "true",
-        ATRIUM_DATA_DIR: folder,
-        SESSION_SECRET: "e2e-only-secret-e2e-only-secret-e2e",
+        SUPABASE_URL: `http://localhost:${FIRST_SUPABASE_PORT + index}`,
+        SUPABASE_PUBLISHABLE_KEY: "test-publishable-key",
+        SUPABASE_SECRET_KEY: "test-secret-key",
       },
-    };
-  }),
+    })),
+  ],
 });

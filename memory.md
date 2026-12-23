@@ -12,7 +12,7 @@
 - Phase 8, sermon series plan: done
 - Phase 9, dashboard, reports, campus and overall service reports: done
 - Phase 10, final check: done
-- Phase 11, connect Supabase: started on request. Tables and access rules are written and tested, and the user runs the SQL by hand in the SQL editor. The app still uses demo data. What is done and what is next is at the top of `SUPABASE-PLAN.md`. `npm run supabase:check` tests the connection
+- Phase 11, connect Supabase: in progress. The app now runs on Supabase only, and all demo data and the demo sign-in were removed on request on 23 December 2026. The user runs the SQL by hand. What is left is at the top of `SUPABASE-PLAN.md`
 
 - After phase 10, on request: duties per service, schedule with PDF, class reports with PDF, a new look, and new roles: done
 
@@ -31,7 +31,6 @@
 - **One schedule for several services:** "Use for other services" on the change schedule page copies the rows, people, team, dress code and note to any open services, all or none (`schedules.copyTo`). Afterwards each schedule is its own. It replaces what was there. The resumption time goes only to services with the same start time. Someone already marked present cannot be dropped this way.
 - **Class reports** follow the church's paper form, one for each class at each service. Children's names come from the register each time and are never saved in the report. Each PDF download is written to the audit log. Campus and overall reports still hold numbers only.
 - **PDFs that can change** (schedule, class report) are sent with `no-store`, so nobody opens an old one.
-- **Demo data saved by an older version** still opens (`upgrade.ts`). Coordinators become HODs, so a campus with two of them has two HODs. Past services from before schedules have no duties. `npm run mock:reset` gives a full history.
 - **Look:** taken from a picture the church sent on 23 December 2026: grey frame, white rounded panel, line under the title, pill filters, status chips and tables with "View" and "Download". The orange and the fonts stayed. Use `RecordTable` for a list of records, `FilterSelect` for a filter, and `TextField`'s `action` for a button beside a box.
 
 - **Versions:** Next.js 16.5, React 19, Tailwind 4, shadcn/ui with Radix (`radix-nova` style), Vitest 5. TypeScript stays on 5.x because the lint tools do not support 7 yet.
@@ -39,13 +38,19 @@
 - **Control sizes:** shadcn's defaults are 32px high. They were raised to 44px or more in `src/components/ui`, with an extra `kiosk` button size.
 - **Colours:** text pairs were calculated at 5.3:1 or better in light mode and 6.1:1 in dark mode.
 - **Import rules:** ESLint blocks upward atomic imports and any data import inside components.
-- **Browser tests:** Playwright uses the installed Google Chrome. Three workers each have their own server (ports 3100 to 3102) and folder in `.data-e2e`, and fresh data is put back before every test. Import `test` from `tests/e2e/helpers.ts`.
-- **Session check:** `getActor` in `src/features/session.ts` waits for a real request first. Without that, a build with demo mode off saved "not signed in" into every staff page.
+- **Browser tests:** Playwright uses the installed Google Chrome. Three workers each have their own app server (ports 3100 to 3102) and stand-in for Supabase (3200 to 3202), and fresh data is put back before every test. Import `test` from `tests/e2e/helpers.ts`.
+- **Session check:** `getActor` in `src/features/session.ts` waits for a real request first. Without that, a build without the Supabase settings saved "not signed in" into every staff page.
 - **Data layer:** every repository method takes the signed-in person and checks role and campus itself. Pages and actions check again.
-- **Mock store:** changes are queued, undone if any part fails, and written by swapping the file. It reloads when the file changes, so `npm run mock:reset` works while the app runs.
-- **Starting data by phase:** announcements, series and reports get their starting data in phases 7, 8 and 9, when their tables are added.
+- **Store (`src/data/server/store.ts`):** the repositories still work on plain lists of records. The store keeps those lists for each campus, asks the database for changes before every answer, and saves a change in one step. If someone else changed the same tables first, the change is worked out again, up to 12 times. So a `store.write` callback must do nothing outside its transaction.
+- **Three database functions, not one for each job.** The rules stay in one tested place, in TypeScript. The cost is that the server uses the secret key for everything. The database checks the person and campus again. See `SUPABASE-PLAN.md`.
+- **Every record has `change_no` and `entry_no`** in the database, set by a trigger. They say what changed since the last look, and the order records were added.
+- **A child who moved campus** is still counted in the old campus's registers and reports. The database gives the old campus only an id, a class and a gender for them.
+- **Audit log:** the server loads only the last 7 days, because it only checks who opened a pickup warning. All of it stays in the database.
+- **Sign-in:** Supabase checks the password, then the app keeps its own cookie. `SESSION_SECRET` is optional: without it, the cookie key comes from the Supabase secret key.
+- **Password links instead of email:** an admin sends the link themselves. The secret is after `#`, which browsers never send, so it stays out of logs. A link can never change the password of a login that belongs to another account.
+- **Tests** run on a real Postgres in memory (PGlite) with the real SQL files. `tests/support/seed.ts` holds the made-up people. Browser tests talk to `tests/support/fake-supabase.ts`, which imitates only Supabase's web addresses, so they can never reach the real project.
 - **Choosing a campus** always goes to the home page, because the open page may show a record from the other campus.
-- **Uploaded files:** an extra table, `stored_files`, lets `/files/[id]` check permission on every request. The bytes sit behind the `FileStorage` interface, in `.data/uploads` for now. Photos are made smaller in the browser first, which also removes hidden details such as location.
+- **Uploaded files:** an extra table, `stored_files`, lets `/files/[id]` check permission on every request. The bytes sit behind the `FileStorage` interface, in one private Supabase bucket. Photos are made smaller in the browser first, which also removes hidden details such as location.
 - **Searching children** happens in the browser, so names and phone numbers never go in an address. Export sends the ids shown, and the server checks each one again.
 - **`runAction`** reloads the page data after a change. Pass `changesPage: false` for lookups.
 - **Page titles** never contain a child's name, because titles are kept in browser history.
@@ -90,7 +95,6 @@
 
 ## Assumptions
 
-- The mock store runs in one server process. That is fine for a demo, not for real use.
 - "See everything else" was read as reading, plus the jobs of the day. So a worker can also mark children, sign families in, register first-timers, set a family's first PIN, confirm a pickup and write class reports.
 - A worker cannot edit or delete saved children, import or export, correct a closed register, release a child without the code, change lessons, change worker records or mark worker attendance, write service reports, or open staff accounts and settings. The church did not name these. They were kept with leaders as the safer choice.
 - A worker sees a service report after it is submitted, not the draft.
@@ -102,7 +106,8 @@
 - Weeks run Monday to Sunday in the campus timezone.
 - The class list editor changes names and ages. It cannot add or remove classes, because all history points to these 10.
 - Head admin accounts cannot be made in the app.
-- An invitation sends no email in the demo. "Accept invitation" in the staff list stands in for the person accepting it.
+- An invitation sends no email. The admin copies the password link or sends it on WhatsApp.
+- A head admin's own password is changed in Supabase, because nobody in the app is above them.
 - Removed blocks are archived, so past records can still name them.
 - The "do not release to" note is kept with each child's care notes.
 - The audit log is written but has no viewing screen, because none was listed.
@@ -125,7 +130,7 @@
 - A kiosk signs children in only for a service open today. If several are open, the parent chooses.
 - Kiosk entry screens clear themselves after 60 seconds without a touch.
 - A manual release can be to someone who is not on the list. The name is saved with the sign-in, and only the reason goes in the audit log.
-- "Close kiosk" signs the kiosk out. In the demo that leads back to the demo login.
+- "Close kiosk" signs the kiosk out, which leads to the sign-in page.
 - The HOD and admins mark worker attendance and link sign-in accounts.
 - A worker with rows in two blocks at one service is counted once, in the block of their class.
 - Closing a service marks unmarked workers absent, as it does for children. Late counts as served in totals and percentages.
@@ -151,20 +156,22 @@
 
 ## How to test by hand
 
+Use a test project, never the real one. There are no ready-made records, so first follow `SETUP.md`: sign in as head admin, set up Ilorin and Lagos, invite one person for each role, and add a few made-up families and workers.
+
 1. Run `npm run dev` and open http://localhost:3000/dev/components
 2. Try the page at 360px, 768px and 1280px wide
 3. Tap "Present", then "Undo". Tap "Try again" on the failed row
-4. Run `npm run dev`, open http://localhost:3000 and sign in as head admin
+4. Run `npm run dev`, open http://localhost:3000 and sign in with your email as head admin
 5. Pick Uyo in the campus menu, open "Blocks", choose "Two blocks" and finish setup
 6. Sign in as an Ilorin worker and type `/staff` in the address bar. You should see the no-access page
-7. Sign in as Ilorin campus admin, open "Children" and search for `0800 000 0001`. Two children appear
+7. Sign in as Ilorin campus admin, open "Children" and search for the phone number of a family you made. Their children appear
 8. Choose "Register first-timer" and use that phone number. You should be offered the existing family
 9. Open "Review" on the blue banner, choose "Select all" and move the children up
 10. Open a child, choose "Show care notes", then "Edit details"
 11. Open "Services", choose "Open a service" and mark a few children present. Then turn off your Wi-Fi, mark one more, and turn it back on. The failed mark is sent by itself
 12. Choose "Close service". It refuses until each pickup is recorded under "Pickup"
 13. On the closed service, choose "Correct" beside a child and give a reason
-14. Open a service, sign out, and sign in as Kiosk. Use a phone and PIN from `SETUP.md`, sign in both children and note the code
+14. Open a service, sign out, and sign in as Kiosk. Use a phone and PIN of a family you made, sign in the children and note the code
 15. Choose "Collect children" and enter the code. Sign in as campus admin and open the service. A banner says who is waiting
 16. As a worker, open "Sign-in" to sign in a family without the kiosk
 17. Open "Workers" and add one. Put them on the schedule of an open service. Then choose "Worker attendance", mark someone late and change the arrival time
@@ -181,14 +188,16 @@
 27. At the kiosk, enter a wrong PIN 5 times. It locks for 10 minutes
 28. Open a register and mark a child using only the Tab and Enter keys
 
-29. As campus admin, open a service, choose "Schedule", then "Change schedule". Put "Ilorin Worker 1" in Masterpiece 1 and "Ilorin Worker 2" at reception. Fill in the team and dress code, then "Download PDF"
-30. Sign in as Worker 1. "Your duties" shows Masterpiece 1. Mark children, open "Class reports", write one and download it
-31. Sign in as Worker 3, who has no duty. They see every child, worker, report and register too. There is no "Open a service", "Close service", "Change schedule", "Add worker", "Announcements" or "Staff"
+29. As campus admin, open a service, choose "Schedule", then "Change schedule". Put one worker in Masterpiece 1 and another at reception. Fill in the team and dress code, then "Download PDF"
+30. Sign in as the first worker. "Your duties" shows Masterpiece 1. Mark children, open "Class reports", write one and download it
+31. Sign in as a worker who has no duty. They see every child, worker, report and register too. There is no "Open a service", "Close service", "Change schedule", "Add worker", "Announcements" or "Staff"
 32. Sign in as HOD of Atrium. The menu matches the campus admin's. Under "Staff", only workers and the kiosk can be changed
 
 33. Add two more services for coming days. On the first one's "Change schedule" page, choose "Use for other services", tick both and copy
+34. Under "Staff", make a "Password link" and open it in a private window. Choose a password. Open the link again: it no longer works
+35. Turn that account off while it is signed in. Its next page is the sign-in page
 
-To try the QR code: open a service for today, sign in as Kiosk on the computer, and scan the code with a phone on the same Wi-Fi. Sign in with a phone number and PIN from `SETUP.md`. Scan again and choose "Collect my children". As a worker, open "Pickup" and see "Family is here".
+To try the QR code: open a service for today, sign in as Kiosk on the computer, and scan the code with a phone on the same Wi-Fi. Sign in with that family's phone number and PIN. Scan again and choose "Collect my children". As a worker, open "Pickup" and see "Family is here".
 
 ## Open points
 
