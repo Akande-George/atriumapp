@@ -54,7 +54,9 @@ Where the app is hosted, add the same names to the hosting account's settings, t
 4. They open it, choose a password and are signed in.
 5. For a kiosk, invite an account with the role "Kiosk" and open its link on the tablet. Kiosks are not emailed.
 
-Someone who forgets their password asks for a new link. A head admin's password is changed in Supabase, under "Authentication", then "Users".
+Someone who forgets their password chooses "Forgot your password?" on the sign-in page and gets a link by email, which works for 1 hour. This is also how a head admin changes theirs. It shows only once email is set up. Kiosks need a new link from "Staff".
+
+Supabase's own "Invite user" and "Send password recovery" emails do not work with Atrium, because it has no page for them.
 
 If many people sign in from the church in the same few minutes and some are refused, raise the sign-in limit under "Authentication", then "Rate Limits". Supabase sees all of them as one address, the app's server.
 

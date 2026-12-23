@@ -3,7 +3,8 @@ import "server-only";
 const NAMES = ["RESEND_API_KEY", "EMAIL_FROM", "APP_URL"] as const;
 const TIMEOUT_MS = 10_000;
 
-export type PasswordEmail = { to: string; name: string; from: string; token: string };
+/** `from` is the admin who sent it, or null when the person asked for it themselves. */
+export type PasswordEmail = { to: string; name: string; from: string | null; token: string };
 export type Mailer = {
   /** False until the email settings are in place. People can still be sent a link by hand. */
   isConfigured(): boolean;
@@ -17,9 +18,11 @@ export function writePasswordEmail({ name, from, token }: Omit<PasswordEmail, "t
   const link = `${new URL("/welcome", appUrl).href}#${token}`;
   const lines = [
     `Hello ${name},`,
-    `${from} sent you this link so you can choose your password for Atrium, the children's church app of Citizens of Light Church.`,
+    from
+      ? `${from} sent you this link so you can choose your password for Atrium, the children's church app of Citizens of Light Church.`
+      : "You asked to choose a new password for Atrium, the children's church app of Citizens of Light Church.",
   ];
-  const end = "The link works once, for 3 days. Do not pass it on. If you did not expect this email, you can ignore it.";
+  const end = `The link works once, for ${from ? "3 days" : "1 hour"}. Do not pass it on. If you did not expect this email, you can ignore it.`;
   return {
     subject: "Choose your password for Atrium",
     text: [...lines, link, end].join("\n\n"),

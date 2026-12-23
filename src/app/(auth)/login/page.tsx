@@ -22,7 +22,7 @@ export default async function LoginPage() {
   if (actor) redirect(actor.role === "kiosk" ? "/kiosk" : "/dashboard");
   return (
     <AuthTemplate title="Sign in" description="For people who serve in the children's church.">
-      <LoginForm signIn={signInAction} />
+      <LoginForm signIn={signInAction} canReset={data.auth.canEmailLinks()} />
     </AuthTemplate>
   );
 }

@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import type { AuthProvider } from "@/data/contracts";
 import { AppError, forbiddenError, notFoundError } from "@/lib/errors";
 import type { Actor, Id, StaffProfile } from "@/types";
+import type { Mailer } from "./email";
 import { resolveActor } from "./identity";
 import { addTry, clearTries, triesUsed } from "./limits";
 import type { DataStore } from "./store";
@@ -13,6 +14,10 @@ import { isConfigured, type Logins } from "./supabase";
 const COOKIE = "atrium_session";
 const SESSION_SECONDS = 60 * 60 * 12;
 const LINK_SECONDS = 60 * 60 * 24 * 3;
+const OWN_LINK_SECONDS = 60 * 60;
+/** For one address, and for all addresses together, so nobody can use us to flood inboxes. */
+const LINKS_PER_HOUR = 3;
+const ALL_LINKS_PER_HOUR = 60;
 const PASSWORD_TRIES = 10;
 const PASSWORD_MINUTES = 15;
 
@@ -30,15 +35,15 @@ export function sessionKey(): Uint8Array {
 const linkKey = () => createHmac("sha256", sessionKey()).update("atrium-password-link").digest();
 
 /** For someone else's account: they open the link and choose a password. It stops working once used, or when the account changes. */
-export function signPasswordLink({ id, updatedAt }: Pick<StaffProfile, "id" | "updatedAt">): Promise<string> {
+export function signPasswordLink({ id, updatedAt }: Pick<StaffProfile, "id" | "updatedAt">, seconds = LINK_SECONDS): Promise<string> {
   return new SignJWT({ v: updatedAt })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(id)
-    .setExpirationTime(`${LINK_SECONDS}s`)
+    .setExpirationTime(`${seconds}s`)
     .sign(linkKey());
 }
 
-export function createAuth(store: DataStore, logins: Logins): AuthProvider {
+export function createAuth(store: DataStore, logins: Logins, mailer: Mailer): AuthProvider {
   const staffRow = (id: Id) => store.read((rows) => rows.staff_profiles.find((item) => item.id === id) ?? null);
 
   /** The session belongs to the account as it is now. Turning it off, or a new role or password, ends it. */
@@ -118,6 +123,33 @@ export function createAuth(store: DataStore, logins: Logins): AuthProvider {
       const actor = await enter(staff.id);
       if (!actor) throw oldLink();
       return actor;
+    },
+
+    canEmailLinks: () => isConfigured() && mailer.isConfigured(),
+
+    async requestPasswordLink(email, later) {
+      const address = email.trim().toLowerCase();
+      const isAllowed = await store.write(null, (tx) => {
+        const own = `password-link:${address}`;
+        const all = "password-link:all";
+        // Counted for unknown addresses too, so the limit gives nothing away.
+        if (triesUsed(tx.rows, own, tx.now) >= LINKS_PER_HOUR || triesUsed(tx.rows, all, tx.now) >= ALL_LINKS_PER_HOUR) return false;
+        addTry(tx, own, 60);
+        addTry(tx, all, 60);
+        return true;
+      });
+      if (!isAllowed) throw new AppError("rate_limited", "Too many links were asked for. Wait an hour, or ask your campus admin.");
+      const staff = await store.read((rows) => rows.staff_profiles.find((item) => item.email === address) ?? null);
+      // Kiosks have no inbox. The account itself is not changed, so a stranger cannot sign someone out this way.
+      if (!staff || staff.status === "inactive" || staff.role === "kiosk") return;
+      later(async () => {
+        try {
+          const token = await signPasswordLink(staff, OWN_LINK_SECONDS);
+          await mailer.sendPasswordLink({ to: staff.email, name: staff.fullName, from: null, token });
+        } catch (error) {
+          console.error("Password email failed:", error instanceof Error ? error.message : "unknown error");
+        }
+      });
     },
 
     async signOut() {

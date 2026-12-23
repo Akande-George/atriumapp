@@ -204,3 +204,28 @@ test("dark mode is readable for staff, and the kiosk stays light", async ({ page
   await expect(page.locator("html")).not.toHaveClass(/dark/);
   await expectAccessible(page);
 });
+
+test("someone who forgot their password gets a link by email, and a stranger learns nothing", async ({ page, request }, info) => {
+  const emails = async () => (await request.get(`http://localhost:${3200 + info.parallelIndex}/emails`)).json();
+  const answer = page.getByText("If that address has an account, a link is on its way.");
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/login");
+  await page.getByRole("link", { name: "Forgot your password?" }).click();
+  // Both pages have an "Email" box.
+  await expect(page.getByRole("heading", { name: "Forgot your password?" })).toBeVisible();
+  await page.getByLabel("Email").fill("nobody@example.com");
+  await page.getByRole("button", { name: "Email me a link" }).click();
+  await expect(answer).toBeVisible();
+  await expectNoOverflow(page);
+  await expectAccessible(page);
+
+  await page.getByLabel("Email").fill("admin.church@example.com");
+  await page.getByRole("button", { name: "Send again" }).click();
+  await expect.poll(async () => (await emails()).length).toBe(1);
+  const [email] = await emails();
+  expect(email.to).toEqual(["admin.church@example.com"]);
+  await page.goto(email.text.match(/http\S+/)[0]);
+  await page.getByLabel("New password").fill("four unrelated words");
+  await page.getByRole("button", { name: "Save and sign in" }).click();
+  await page.waitForURL(/\/dashboard$/);
+});

@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { FormError } from "@/components/molecules/FormError";
 import { TextField } from "@/components/molecules/TextField";
@@ -9,9 +10,13 @@ import { signInSchema, type SignInValues } from "@/features/auth/schemas";
 import { useAction } from "@/hooks/use-action";
 import type { ServerAction } from "@/lib/action-result";
 
-type LoginFormProps = { signIn: ServerAction<SignInValues> };
+type LoginFormProps = {
+  signIn: ServerAction<SignInValues>;
+  /** False when email is not set up. */
+  canReset: boolean;
+};
 
-export function LoginForm({ signIn }: LoginFormProps) {
+export function LoginForm({ signIn, canReset }: LoginFormProps) {
   const { run, pending, error } = useAction(signIn);
   const {
     register,
@@ -27,7 +32,13 @@ export function LoginForm({ signIn }: LoginFormProps) {
       <Button type="submit" disabled={pending}>
         {pending ? "Signing in" : "Sign in"}
       </Button>
-      <p className="text-sm text-muted-foreground">Forgot your password? Ask your campus admin or HOD for a new password link.</p>
+      {canReset ? (
+        <Button asChild variant="ghost">
+          <Link href="/forgot-password">Forgot your password?</Link>
+        </Button>
+      ) : (
+        <p className="text-sm text-muted-foreground">Forgot your password? Ask your campus admin or HOD for a new password link.</p>
+      )}
     </form>
   );
 }

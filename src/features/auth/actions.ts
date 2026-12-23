@@ -1,13 +1,14 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import { data } from "@/data";
 import { getActor } from "@/features/session";
 import type { ActionResult } from "@/lib/action-result";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/types";
-import { setPasswordSchema, signInSchema } from "./schemas";
+import { emailSchema, setPasswordSchema, signInSchema } from "./schemas";
 
 /** Opens the right first page, or says why not. */
 async function enter(signIn: () => Promise<Actor>): Promise<ActionResult> {
@@ -33,6 +34,20 @@ export async function setPasswordAction(input: z.input<typeof setPasswordSchema>
   const parsed = setPasswordSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: "Use 10 to 72 characters." };
   return enter(() => data.auth.setPassword(parsed.data.link, parsed.data.password));
+}
+
+/** Gives the same answer whether or not the address has an account. */
+export async function requestPasswordLinkAction(input: z.input<typeof emailSchema>): Promise<ActionResult> {
+  const parsed = emailSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Enter your email address." };
+  try {
+    if (data.auth.canEmailLinks()) await data.auth.requestPasswordLink(parsed.data.email, after);
+    return { ok: true, data: undefined };
+  } catch (error) {
+    if (error instanceof AppError) return { ok: false, message: error.message };
+    console.error("Password link failed:", error instanceof Error ? error.name : "unknown error");
+    return { ok: false, message: "Something went wrong. Try again in a few minutes." };
+  }
 }
 
 export async function signOutAction(): Promise<void> {

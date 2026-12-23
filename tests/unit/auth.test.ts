@@ -190,3 +190,60 @@ describe("emailing the link", () => {
     expect(html).not.toContain("<b>");
   });
 });
+
+describe("a forgotten password", () => {
+  /** Asks, and then runs what was left for after the answer. */
+  async function ask(email: string) {
+    const tasks: (() => Promise<void>)[] = [];
+    await t.data.auth.requestPasswordLink(email, (task) => void tasks.push(task));
+    for (const task of tasks) await task();
+  }
+
+  it("is replaced with an emailed link, also for the head admin, once and within the hour", async () => {
+    await ask(" Admin.Church@example.com ");
+    expect(t.mail.sent).toMatchObject([{ to: "admin.church@example.com", from: null }]);
+    const [{ token }] = t.mail.sent;
+    t.clock.set(new Date("2027-03-10T10:01:00.000Z"));
+    await expect(t.data.auth.setPassword(token, "four unrelated words")).resolves.toMatchObject({ role: "church_admin" });
+    await expect(t.data.auth.setPassword(token, "another four words")).rejects.toMatchObject(oldLink);
+    const { iat, exp } = { iat: Math.floor(Date.now() / 1000), exp: JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()).exp };
+    expect(exp - iat).toBeLessThanOrEqual(3600);
+  });
+
+  it("gives the same answer and sends nothing for an unknown address, a closed account or a kiosk", async () => {
+    await t.data.staff.setStatus(admin, await idOf(WORKER), "inactive");
+    for (const email of ["nobody@example.com", WORKER, "kiosk.ilorin@example.com"]) await expect(ask(email)).resolves.toBeUndefined();
+    expect(t.mail.sent).toEqual([]);
+  });
+
+  it("never signs the person out, or says anything when the email fails", async () => {
+    await t.data.auth.signIn(WORKER, TEST_PASSWORD);
+    t.clock.set(new Date("2027-03-10T10:01:00.000Z"));
+    await ask(WORKER);
+    expect(await t.data.auth.getActor()).not.toBeNull();
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    t.mail.state = "failing";
+    await expect(ask(WORKER)).resolves.toBeUndefined();
+    expect(JSON.stringify(log.mock.calls)).not.toContain("example.com");
+    log.mockRestore();
+  });
+
+  it("stops after 3 links an hour for one address, known or not, and 60 for everyone", async () => {
+    for (const email of [WORKER, "nobody@example.com"]) {
+      for (let index = 0; index < 3; index++) await ask(email);
+      await expect(ask(email)).rejects.toMatchObject({ code: "rate_limited" });
+    }
+    expect(t.mail.sent).toHaveLength(3);
+    for (let index = 0; index < 54; index++) await ask(`person-${index}@example.com`);
+    await expect(ask("worker-2.ilorin@example.com")).rejects.toMatchObject({ code: "rate_limited" });
+    t.clock.set(new Date("2027-03-10T11:01:00.000Z"));
+    await expect(ask("worker-2.ilorin@example.com")).resolves.toBeUndefined();
+  });
+
+  it("is cancelled by a newer link from an admin", async () => {
+    await ask(WORKER);
+    t.clock.set(new Date("2027-03-10T10:01:00.000Z"));
+    await t.data.staff.passwordLink(admin, await idOf(WORKER));
+    await expect(t.data.auth.setPassword(t.mail.sent[0].token, "four unrelated words")).rejects.toMatchObject(oldLink);
+  });
+});

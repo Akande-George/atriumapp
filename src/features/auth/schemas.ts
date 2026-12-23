@@ -6,6 +6,9 @@ export const signInSchema = z.object({
 });
 export type SignInValues = z.infer<typeof signInSchema>;
 
+export const emailSchema = signInSchema.pick({ email: true });
+export type EmailValues = z.infer<typeof emailSchema>;
+
 export const passwordSchema = z.object({
   // Supabase reads no more than 72 characters.
   password: z.string().min(10, "Use at least 10 characters.").max(72, "Use at most 72 characters."),

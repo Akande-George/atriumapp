@@ -35,7 +35,7 @@ test("an admin plans a service, joins two classes, and everyone can download it"
   await putOnDuty(page, service, "Masterpiece 1");
   await expect(page.getByText("Nobody is on the schedule yet")).toHaveCount(0);
   await putOnDuty(page, service, "Masterpiece 1", "Ilorin Worker 2");
-  await page.getByRole("link", { name: "Schedule", exact: true }).last().click();
+  await page.getByRole("main").getByRole("link", { name: "Schedule", exact: true }).click();
   await page.getByRole("link", { name: "Change schedule" }).click();
   await page.getByRole("button", { name: "Make Ilorin Worker 2 the lead of Masterpiece 1" }).click();
   await expect(page.getByRole("button", { name: `Make ${WORKER} the lead of Masterpiece 1` })).toBeVisible();

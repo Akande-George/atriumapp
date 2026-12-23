@@ -42,7 +42,7 @@ export function createData(
   mailer: Mailer = resendMailer,
 ): DataLayer {
   const repositories: DataLayer = {
-    auth: createAuth(store, logins),
+    auth: createAuth(store, logins, mailer),
     campuses: createCampusRepository(store),
     setup: createSetupRepository(store),
     classes: createClassRepository(store),
