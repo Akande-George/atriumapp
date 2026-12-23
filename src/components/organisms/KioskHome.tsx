@@ -1,0 +1,71 @@
+"use client";
+
+import { LogInIcon, LogOutIcon } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { CheckInPanel, type CheckInActions } from "@/components/organisms/CheckInPanel";
+import { CollectPanel } from "@/components/organisms/CollectPanel";
+import { Button } from "@/components/ui/button";
+import type { ServerAction } from "@/lib/action-result";
+
+type KioskService = { id: string; name: string; startTime: string; canSignIn: boolean };
+type KioskHomeProps = CheckInActions & {
+  services: KioskService[];
+  requestPickup: ServerAction<{ code: string }, { firstNames: string[] }>;
+  /** Shown under the buttons on the first screen only. */
+  children?: ReactNode;
+};
+
+export function KioskHome({ services, findChildren, signIn, requestPickup, children }: KioskHomeProps) {
+  const [screen, setScreen] = useState<{ name: "start" | "choose" | "collect" } | { name: "signIn"; serviceId: string }>({ name: "start" });
+  const start = () => setScreen({ name: "start" });
+  const today = services.filter((service) => service.canSignIn);
+
+  if (screen.name === "signIn") {
+    return <CheckInPanel serviceId={screen.serviceId} findChildren={findChildren} signIn={signIn} onDone={start} />;
+  }
+  if (screen.name === "collect") return <CollectPanel requestPickup={requestPickup} onDone={start} />;
+  if (screen.name === "choose") {
+    return (
+      <div className="grid gap-4">
+        <h1 className="font-display text-5xl leading-none">Which service?</h1>
+        {today.map((service) => (
+          <Button key={service.id} size="kiosk" onClick={() => setScreen({ name: "signIn", serviceId: service.id })}>
+            {service.name}, {service.startTime}
+          </Button>
+        ))}
+        <Button size="kiosk" variant="outline" onClick={start}>
+          Cancel
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <div className="grid gap-8">
+      <div>
+        <h1 className="font-display text-6xl leading-none">Welcome</h1>
+        <p className="mt-4 text-xl text-muted-foreground">
+          {services.length === 0 ? "Sign-in is not open right now. Please speak to someone at the desk." : "What would you like to do?"}
+        </p>
+      </div>
+      {services.length > 0 ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {today.length > 0 ? (
+            <Button
+              size="kiosk"
+              className="h-28"
+              onClick={() => setScreen(today.length === 1 ? { name: "signIn", serviceId: today[0].id } : { name: "choose" })}
+            >
+              <LogInIcon aria-hidden />
+              Sign in
+            </Button>
+          ) : null}
+          <Button size="kiosk" variant="outline" className="h-28" onClick={() => setScreen({ name: "collect" })}>
+            <LogOutIcon aria-hidden />
+            Collect children
+          </Button>
+        </div>
+      ) : null}
+      {children}
+    </div>
+  );
+}

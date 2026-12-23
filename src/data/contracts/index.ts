@@ -4,12 +4,14 @@ import type { FileRepository } from "./files";
 import type { AuthProvider } from "./identity";
 import type { PickupRepository } from "./pickups";
 import type { AttendanceRepository, ServiceRepository } from "./services";
+import type { KioskRepository, SignInRepository } from "./kiosk";
 import type { CampusRepository, ClassRepository, SetupRepository, StaffRepository } from "./organisation";
 
 export type * from "./children";
 export type * from "./families";
 export type * from "./files";
 export type * from "./identity";
+export type * from "./kiosk";
 export type * from "./organisation";
 export type * from "./pickups";
 export type * from "./services";
@@ -27,4 +29,6 @@ export type DataLayer = {
   services: ServiceRepository;
   attendance: AttendanceRepository;
   pickups: PickupRepository;
+  kiosk: KioskRepository;
+  signIns: SignInRepository;
 };

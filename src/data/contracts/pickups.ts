@@ -22,6 +22,13 @@ export type SignedInChild = {
   collectors: Collector[];
 };
 
+export type ManualReleaseInput = {
+  /** Null for someone who is not on the list. */
+  collectorId: Id | null;
+  otherName: string;
+  reason: string;
+};
+
 export interface PickupRepository {
   /** Children still signed in, in the classes this person covers. Pickup requests come first. */
   listSignedIn(actor: Actor, serviceId: Id): Promise<SignedInChild[]>;
@@ -29,4 +36,6 @@ export interface PickupRepository {
   viewWarning(actor: Actor, checkInId: Id): Promise<string | null>;
   /** The only way a child is signed out. The collector must be a parent or on the pickup list. */
   release(actor: Actor, checkInId: Id, collectorId: Id): Promise<void>;
+  /** For a lost code, after checking who the person is. The reason goes in the audit log. */
+  releaseManually(actor: Actor, checkInId: Id, input: ManualReleaseInput): Promise<void>;
 }

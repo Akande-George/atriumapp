@@ -6,6 +6,7 @@ import { createDemoAuth } from "./auth";
 import { createChildRepository } from "./children";
 import { createFamilyRepository } from "./families";
 import { createFileRepository } from "./files";
+import { createKioskRepository, createSignInRepository } from "./kiosk";
 import {
   createCampusRepository,
   createClassRepository,
@@ -46,5 +47,7 @@ export function createMockData(
     services: createServiceRepository(store),
     attendance: createAttendanceRepository(store),
     pickups: createPickupRepository(store),
+    kiosk: createKioskRepository(store),
+    signIns: createSignInRepository(store),
   };
 }

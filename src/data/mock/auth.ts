@@ -1,5 +1,5 @@
 import "server-only";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { jwtVerify, SignJWT } from "jose";
@@ -40,6 +40,7 @@ export function createDemoAuth(store: MockStore, dataFolder: string): AuthProvid
     const token = await new SignJWT({ campusId })
       .setProtectedHeader({ alg: "HS256" })
       .setSubject(staffId)
+      .setJti(randomUUID())
       .setIssuedAt()
       .setExpirationTime(`${MAX_AGE_SECONDS}s`)
       .sign(sessionKey(dataFolder));
@@ -68,7 +69,7 @@ export function createDemoAuth(store: MockStore, dataFolder: string): AuthProvid
       const staffId = verified?.payload.sub;
       if (!staffId) return null;
       const campusId = typeof verified.payload.campusId === "string" ? verified.payload.campusId : null;
-      return store.read((rows) => resolveActor(rows, staffId, campusId));
+      return store.read((rows) => resolveActor(rows, staffId, campusId, verified.payload.jti));
     },
 
     async signIn(staffId) {

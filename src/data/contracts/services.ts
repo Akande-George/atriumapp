@@ -40,6 +40,8 @@ export type Register = {
   rows: RegisterRow[];
   /** Counted, but not named: children who have since moved to a class or campus this person cannot see. */
   others: CountedChild[];
+  /** Children this person covers whose family has asked to collect them. */
+  waiting: number;
   /** The classes and blocks this person covers, in order. */
   classes: { id: Id; name: string; group: ClassGroup; blockId: Id }[];
   blocks: { id: Id; name: string }[];

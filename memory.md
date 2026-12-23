@@ -6,7 +6,8 @@
 - Phase 2, mock data, demo login, roles and campus setup: done
 - Phase 3, children and families: done
 - Phase 4, services and child attendance: done
-- Next: phase 5, sign in and sign out
+- Phase 5, sign in and sign out: done
+- Next: phase 6, workers
 
 ## Decisions
 
@@ -29,6 +30,11 @@
 - **Marking present** also signs the child in (`check_ins`), so every present child needs a recorded pickup. Undo removes both.
 - **Pickup** has one way out, `pickups.release`. Phase 5 adds codes to it.
 - **WhatsApp links** need the parent's number in the link, because that is how WhatsApp opens a chat. The ready-made message never holds a child's name.
+- **Kiosk data:** `KioskChild` in `src/data/contracts/kiosk.ts` is everything a kiosk may know: first name, class and sign-in state. A test checks the exact fields.
+- **Wrong tries** are saved, not thrown, inside `kiosk.ts`, because a thrown error undoes the change and would lose the count. Unknown phone numbers lock in the same way as real ones, so the error never shows which numbers exist.
+- **Limits per device** use an extra table, `rate_limits`, with hashed keys. The device is the kiosk's own sign-in (`deviceId`). Limits are 30 phone lookups and 10 wrong codes in 5 minutes.
+- **Pickup codes** stay attached. Undoing a sign-in keeps the code open, so marking the child again cannot skip it, and only a coordinator or admin can undo one.
+- **"Do not release to" notes:** the server refuses a release until that worker has opened the current note. It checks this in the audit log.
 
 ## Assumptions
 
@@ -55,7 +61,13 @@
 - A teacher cannot undo a sign-in made by a parent or the desk. A coordinator or admin can, until pickup starts.
 - Closing a service covers the whole campus, including when a coordinator of one block does it. A closed service cannot be opened again, only corrected.
 - Someone looking at an old register sees totals for children who have since moved class or campus, but not their names.
-- Desk staff do not see the register. Their sign-in screen comes in phase 5.
+- Desk staff do not see the register. They use the "Sign-in" screen.
+- One code covers the whole family for a service. A brother or sister who arrives later uses the same code.
+- A code can be shown again only within 2 minutes, in case the reply was lost. After that it counts as a lost code.
+- A kiosk signs children in only for a service open today. If several are open, the parent chooses.
+- Kiosk entry screens clear themselves after 60 seconds without a touch.
+- A manual release can be to someone who is not on the list. The name is saved with the sign-in, and only the reason goes in the audit log.
+- "Close kiosk" signs the kiosk out. In the demo that leads back to the demo login.
 - PDFs are built with a PDF library on the server, so the text is selectable.
 
 ## How to test by hand
@@ -73,6 +85,9 @@
 11. Open "Services", choose "Open a service" and mark a few children present. Then turn off your Wi-Fi, mark one more, and turn it back on. The failed mark is sent by itself
 12. Choose "Close service". It refuses until each pickup is recorded under "Pickup"
 13. On the closed service, choose "Correct" beside a child and give a reason
+14. Open a service, sign out, and sign in as Kiosk. Use a phone and PIN from `SETUP.md`, sign in both children and note the code
+15. Choose "Collect children" and enter the code. Sign in as campus admin and open the service. A banner says who is waiting
+16. As Desk, open "Sign-in" to sign in a family without the kiosk
 
 ## Open points
 

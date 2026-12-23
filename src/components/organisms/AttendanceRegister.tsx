@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { StatusDot, type StatusTone } from "@/components/atoms/StatusDot";
 import { AttendanceMenu } from "@/components/molecules/AttendanceMenu";
@@ -34,6 +35,7 @@ export type RegisterEntry = CountedChild & {
 export type RegisterData = {
   rows: RegisterEntry[];
   others: CountedChild[];
+  waiting: number;
   classes: { id: string; name: string; group: ClassGroup; blockId: string }[];
   blocks: { id: string; name: string }[];
 };
@@ -69,6 +71,17 @@ export function AttendanceRegister({ serviceId, isOpen, register: initial, mark,
 
   return (
     <div className="grid grid-cols-1 gap-8">
+      {register.waiting > 0 ? (
+        <Link
+          href={`/services/${serviceId}/pickup`}
+          className="flex min-h-14 items-center justify-between gap-4 rounded-xl border-2 border-primary bg-accent px-4 py-3 outline-none focus-visible:ring-3 focus-visible:ring-ring"
+        >
+          <span role="status" className="font-medium">
+            {register.waiting === 1 ? "1 child is" : `${register.waiting} children are`} waiting to be collected
+          </span>
+          <span className="font-medium underline underline-offset-4">Open pickup</span>
+        </Link>
+      ) : null}
       <AttendanceCounts attendance={counted} classes={classes} blocks={blocks} part="totals" />
 
       <PageSection title="Register" description={isOpen ? "Each tap is saved straight away." : undefined}>

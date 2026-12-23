@@ -7,6 +7,7 @@ import {
   HouseIcon,
   LayoutGridIcon,
   ListOrderedIcon,
+  LogInIcon,
   Settings2Icon,
   UsersIcon,
   type LucideIcon,
@@ -19,6 +20,7 @@ import { cn } from "@/lib/utils";
 const ICONS: Record<NavIcon, LucideIcon> = {
   home: HouseIcon,
   services: CalendarCheckIcon,
+  signIn: LogInIcon,
   children: BabyIcon,
   staff: UsersIcon,
   blocks: LayoutGridIcon,

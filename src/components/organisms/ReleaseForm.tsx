@@ -1,9 +1,8 @@
 "use client";
 
-import { OctagonAlertIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { FormError } from "@/components/molecules/FormError";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { PickupWarning, type ViewWarning } from "@/components/organisms/PickupWarning";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useAction } from "@/hooks/use-action";
@@ -17,7 +16,7 @@ type ReleaseFormProps = {
   countryCode: string;
   collectors: CollectorOption[];
   hasWarning: boolean;
-  viewWarning: ServerAction<{ checkInId: string }, string | null>;
+  viewWarning: ViewWarning;
   release: ServerAction<{ checkInId: string; collectorId: string }>;
   onReleased: () => void;
 };
@@ -25,16 +24,8 @@ type ReleaseFormProps = {
 /** Nobody is chosen at first, and a warning must be on screen before the child can be released. */
 export function ReleaseForm({ checkInId, childName, countryCode, collectors, hasWarning, viewWarning, release, onReleased }: ReleaseFormProps) {
   const [collectorId, setCollectorId] = useState("");
-  const [warning, setWarning] = useState<string | null>(null);
-  const { run: loadWarning, error: warningError } = useAction(viewWarning, { onSuccess: setWarning });
+  const [ready, setReady] = useState(!hasWarning);
   const { run, pending, error } = useAction(release, { success: `${childName} has been signed out`, onSuccess: onReleased });
-  const asked = useRef(false);
-
-  useEffect(() => {
-    if (!hasWarning || asked.current) return;
-    asked.current = true;
-    loadWarning({ checkInId });
-  });
 
   return (
     <form
@@ -44,21 +35,7 @@ export function ReleaseForm({ checkInId, childName, countryCode, collectors, has
         run({ checkInId, collectorId });
       }}
     >
-      {hasWarning ? (
-        <Alert variant="destructive">
-          <OctagonAlertIcon aria-hidden />
-          <AlertTitle>Do not release to</AlertTitle>
-          <AlertDescription className="whitespace-pre-line">{warning ?? "Loading the warning"}</AlertDescription>
-        </Alert>
-      ) : null}
-      {warningError ? (
-        <>
-          <FormError message={warningError} />
-          <Button type="button" variant="outline" onClick={() => loadWarning({ checkInId })}>
-            Load the warning again
-          </Button>
-        </>
-      ) : null}
+      {hasWarning ? <PickupWarning checkInId={checkInId} viewWarning={viewWarning} onShown={() => setReady(true)} /> : null}
       <fieldset>
         <legend className="mb-2 font-medium">Who is collecting?</legend>
         <div className="divide-y rounded-xl border">
@@ -88,7 +65,7 @@ export function ReleaseForm({ checkInId, childName, countryCode, collectors, has
       </fieldset>
       <p className="text-sm text-muted-foreground">If the person is not listed, do not release the child. Ask a coordinator.</p>
       <FormError message={error} />
-      <Button type="submit" size="lg" disabled={!collectorId || pending || (hasWarning && warning === null)}>
+      <Button type="submit" size="lg" disabled={!collectorId || pending || !ready}>
         {pending ? "Waiting for confirmation" : "Confirm pickup"}
       </Button>
     </form>

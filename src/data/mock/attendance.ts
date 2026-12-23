@@ -147,6 +147,10 @@ export function createAttendanceRepository(store: MockStore): AttendanceReposito
           service: summarise(rows, actor, service),
           rows: list.sort((a, b) => a.name.localeCompare(b.name)),
           others,
+          waiting: rows.check_ins.filter(
+            (item) =>
+              item.serviceId === serviceId && item.pickupRequestedAt && !item.signedOutAt && list.some((row) => row.childId === item.childId),
+          ).length,
           classes: rows.classes
             .filter((item) => usedClassIds.has(item.id))
             .sort((a, b) => a.position - b.position)
@@ -189,11 +193,14 @@ export function createAttendanceRepository(store: MockStore): AttendanceReposito
         if (checkIn) {
           if (checkIn.signedOutAt) throw new AppError("conflict", "This child has already been collected.");
           if (checkIn.pickupRequestedAt) throw new AppError("conflict", "The family is collecting this child now.");
-          if (record?.source !== "register" && !can(actor, "attendance.correct")) {
-            throw new AppError("conflict", "A parent or the desk signed this child in. Ask a coordinator to change it.");
+          if ((record?.source !== "register" || checkIn.pickupCodeId) && !can(actor, "attendance.correct")) {
+            throw new AppError("conflict", "This family has a pickup code for this child. Ask a coordinator to change it.");
           }
           tx.remove("check_ins", checkIn.id);
-          endCodeIfDone(tx, checkIn.pickupCodeId);
+          // The code stays open, so marking the child present again cannot be used to skip it.
+          if (checkIn.pickupCodeId) {
+            audit(tx, actor, "attendance.corrected", { campusId: service.campusId, entityId: childId, detail: "Sign-in with a pickup code undone" });
+          }
         }
         if (status) save(tx, service, child, status, "register");
         else if (record) tx.remove("child_attendance", record.id);

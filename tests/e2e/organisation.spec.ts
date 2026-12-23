@@ -29,19 +29,25 @@ for (const width of [360, 768, 1280]) {
   });
 }
 
+const MENUS: Record<string, string[]> = {
+  Coordinator: ["Home", "Services", "Sign-in", "Children"],
+  Teacher: ["Home", "Services", "Children"],
+  Desk: ["Home", "Sign-in", "Children"],
+};
+
 test("each role lands in the right place and sees only its own menu", async ({ page }) => {
   await signIn(page, "Ilorin", "Campus admin");
   const menu = page.getByRole("navigation", { name: "Main" });
-  await expect(menu.getByRole("link")).toHaveText(["Home", "Services", "Children", "Staff", "Blocks", "Settings"]);
+  await expect(menu.getByRole("link")).toHaveText(["Home", "Services", "Sign-in", "Children", "Staff", "Blocks", "Settings"]);
   await expect(page.getByText("Demo data").filter({ visible: true })).toBeVisible();
   await expect(page.getByLabel("Campus")).toHaveCount(0);
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login$/);
 
-  for (const role of ["Coordinator", "Teacher", "Desk"]) {
+  for (const role of Object.keys(MENUS)) {
     await page.context().clearCookies();
     await signIn(page, "Ilorin", new RegExp(`^${role}`));
-    await expect(menu.getByRole("link")).toHaveText(role === "Desk" ? ["Home", "Children"] : ["Home", "Services", "Children"]);
+    await expect(menu.getByRole("link")).toHaveText(MENUS[role]);
   }
 
   await page.context().clearCookies();

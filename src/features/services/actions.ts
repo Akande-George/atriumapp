@@ -9,6 +9,7 @@ import type { Id } from "@/types";
 import {
   checkInIdSchema,
   correctionSchema,
+  manualReleaseSchema,
   markSchema,
   releaseSchema,
   serviceIdSchema,
@@ -90,5 +91,17 @@ export async function releaseChildAction(input: z.input<typeof releaseSchema>): 
     schema: releaseSchema,
     input,
     run: (actor, { checkInId, collectorId }) => data.pickups.release(actor, checkInId, collectorId),
+  });
+}
+
+type ManualReleaseValues = Omit<z.input<typeof manualReleaseSchema>, "identityChecked"> & { identityChecked: boolean };
+
+export async function releaseManuallyAction(input: ManualReleaseValues): Promise<ActionResult> {
+  return runAction({
+    permission: "release.manual",
+    schema: manualReleaseSchema,
+    input,
+    run: (actor, { checkInId, collectorId, otherName, reason }) =>
+      data.pickups.releaseManually(actor, checkInId, { collectorId, otherName, reason }),
   });
 }

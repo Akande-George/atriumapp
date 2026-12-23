@@ -14,6 +14,7 @@ import type {
   Family,
   Guardian,
   PickupCode,
+  RateLimit,
   SchoolClass,
   Service,
   StaffAssignment,
@@ -48,6 +49,7 @@ export type Tables = {
   worker_class_assignments: WorkerClassAssignment;
   worker_attendance: WorkerAttendance;
   audit_logs: AuditLog;
+  rate_limits: RateLimit;
 };
 
 export type TableName = keyof Tables;
@@ -105,6 +107,7 @@ export const RULES: { [Name in TableName]: Rule<Name> } = {
     links: { ...campus, serviceId: "services", workerId: "workers", blockId: "blocks" },
   },
   audit_logs: { links: campus },
+  rate_limits: { unique: [["key"]] },
 };
 
 export const TABLE_NAMES = Object.keys(RULES) as TableName[];

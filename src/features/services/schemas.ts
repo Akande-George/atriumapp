@@ -22,3 +22,12 @@ export const correctionSchema = z.object({
 
 export const checkInIdSchema = z.object({ checkInId: z.uuid() });
 export const releaseSchema = z.object({ checkInId: z.uuid(), collectorId: z.uuid("Choose who is collecting.") });
+export const manualReleaseSchema = z
+  .object({
+    checkInId: z.uuid(),
+    collectorId: z.uuid("Choose who is collecting.").nullable(),
+    otherName: z.string().trim().max(80),
+    identityChecked: z.literal(true, "Check who this person is first."),
+    reason: z.string().trim().min(1, "Give a reason.").max(200, "Keep this under 200 characters."),
+  })
+  .refine((value) => value.collectorId || value.otherName, { path: ["otherName"], message: "Say who is collecting." });

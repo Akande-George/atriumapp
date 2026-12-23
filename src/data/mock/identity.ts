@@ -3,13 +3,13 @@ import type { Actor, Id } from "@/types";
 import type { Rows } from "./tables";
 
 /** Builds the signed-in person from stored records, so a changed role or closed account applies at once. */
-export function resolveActor(rows: Rows, staffId: Id, chosenCampusId: Id | null): Actor | null {
+export function resolveActor(rows: Rows, staffId: Id, chosenCampusId: Id | null, deviceId: string = staffId): Actor | null {
   const staff = rows.staff_profiles.find((item) => item.id === staffId);
   if (!staff || staff.status !== "active") return null;
 
   if (staff.role === "church_admin") {
     const chosen = rows.campuses.find((campus) => campus.id === chosenCampusId);
-    return { staffId, name: staff.fullName, role: staff.role, campusId: chosen?.id ?? null, blockIds: [], classIds: [] };
+    return { staffId, name: staff.fullName, role: staff.role, campusId: chosen?.id ?? null, blockIds: [], classIds: [], deviceId };
   }
 
   // The session's chosen campus is ignored for everyone else.
@@ -23,7 +23,7 @@ export function resolveActor(rows: Rows, staffId: Id, chosenCampusId: Id | null)
           .filter((item) => item.campusId === campus.id && blockIds.includes(item.blockId))
           .map((item) => item.classId)
       : assignments.flatMap((item) => item.classId ?? []);
-  return { staffId, name: staff.fullName, role: staff.role, campusId: campus.id, blockIds, classIds };
+  return { staffId, name: staff.fullName, role: staff.role, campusId: campus.id, blockIds, classIds, deviceId };
 }
 
 export function demoAccounts(rows: Rows): DemoAccount[] {

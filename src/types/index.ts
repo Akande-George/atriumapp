@@ -265,6 +265,14 @@ export type AuditLog = RecordBase & {
   detail: string;
 };
 
+/** Counts tries, to slow down guessing. */
+export type RateLimit = RecordBase & {
+  /** A hash, so it never holds a phone number. */
+  key: string;
+  count: number;
+  endsAt: IsoDateTime;
+};
+
 /** The signed-in person, resolved on the server for every request. */
 export type Actor = {
   staffId: Id;
@@ -274,4 +282,6 @@ export type Actor = {
   campusId: Id | null;
   blockIds: Id[];
   classIds: Id[];
+  /** This sign-in on this device. Used to limit guessing at a kiosk. */
+  deviceId: string;
 };

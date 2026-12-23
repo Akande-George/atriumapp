@@ -23,6 +23,7 @@ const row = (childId: string, name: string): RegisterEntry => ({
 const register: RegisterData = {
   rows: [row("1", "Testname Sample"), row("2", "Otherone Sample")],
   others: [],
+  waiting: 0,
   classes: [{ id: "class-1", name: "Masterpiece 1", group: "masterpiece", blockId: "block-1" }],
   blocks: [{ id: "block-1", name: "Only block" }],
 };

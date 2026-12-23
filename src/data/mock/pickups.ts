@@ -28,7 +28,20 @@ export function findCheckIn(rows: Rows, actor: Actor, id: Id): CheckIn {
   return checkIn;
 }
 
+const WARNING_OPENED = "Pickup warning opened";
 const warningFor = (rows: Rows, childId: Id) => rows.child_care_notes.find((item) => item.childId === childId)?.doNotReleaseTo ?? null;
+
+/** The screen shows the warning first, but the server checks that this person really opened the current one. */
+function assertWarningSeen(rows: Rows, actor: Actor, checkIn: CheckIn): void {
+  const note = rows.child_care_notes.find((item) => item.childId === checkIn.childId);
+  if (!note?.doNotReleaseTo) return;
+  const since = [note.updatedAt, checkIn.signedInAt].sort().at(-1)!;
+  const seen = rows.audit_logs.some(
+    (item) =>
+      item.detail === WARNING_OPENED && item.entityId === checkIn.childId && item.createdBy === actor.staffId && item.createdAt >= since,
+  );
+  if (!seen) throw new AppError("conflict", "Read the pickup warning for this child first. Close this window and open it again.");
+}
 
 export function createPickupRepository(store: MockStore): PickupRepository {
   return {
@@ -69,7 +82,7 @@ export function createPickupRepository(store: MockStore): PickupRepository {
       assertCan(actor, "pickup.confirm");
       return store.write(actor.staffId, (tx) => {
         const { childId, campusId } = findCheckIn(tx.rows, actor, checkInId);
-        audit(tx, actor, "care_notes.viewed", { campusId, entityId: childId, detail: "Pickup warning opened" });
+        audit(tx, actor, "care_notes.viewed", { campusId, entityId: childId, detail: WARNING_OPENED });
         return warningFor(tx.rows, childId);
       });
     },
@@ -88,6 +101,7 @@ export function createPickupRepository(store: MockStore): PickupRepository {
         if (checkIn.pickupCodeId && !checkIn.pickupRequestedAt) {
           throw new AppError("conflict", "Ask the family to enter their pickup code at the kiosk first.");
         }
+        assertWarningSeen(tx.rows, actor, checkIn);
         tx.update("check_ins", checkInId, {
           signedOutAt: tx.now.toISOString(),
           collectedByName: collector.fullName,
@@ -97,6 +111,33 @@ export function createPickupRepository(store: MockStore): PickupRepository {
           releaseMethod: checkIn.pickupCodeId ? "code" : "register",
         });
         endCodeIfDone(tx, checkIn.pickupCodeId);
+      });
+    },
+
+    async releaseManually(actor, checkInId, { collectorId, otherName, reason }) {
+      assertCan(actor, "release.manual");
+      await store.write(actor.staffId, (tx) => {
+        const checkIn = findCheckIn(tx.rows, actor, checkInId);
+        if (checkIn.signedOutAt) throw new AppError("conflict", "This child has already been collected.");
+        const listed = collectorsFor(tx.rows, checkIn.familyId).find((item) => item.id === collectorId);
+        if ((collectorId && !listed) || (!listed && !otherName.trim())) throw new AppError("invalid", "Say who is collecting.");
+        if (!reason.trim()) throw new AppError("invalid", "Give a reason.");
+        assertWarningSeen(tx.rows, actor, checkIn);
+        tx.update("check_ins", checkInId, {
+          signedOutAt: tx.now.toISOString(),
+          collectedByName: listed?.fullName ?? otherName.trim(),
+          collectedByRelationship: listed?.relationship ?? "Not on the list",
+          releasedByStaffId: actor.staffId,
+          releasedByName: actor.name,
+          releaseMethod: "manual",
+          releaseReason: reason.trim(),
+        });
+        endCodeIfDone(tx, checkIn.pickupCodeId);
+        audit(tx, actor, "release.manual", {
+          campusId: checkIn.campusId,
+          entityId: checkInId,
+          detail: `${listed ? "Someone on the list" : "Someone not on the list"}. Reason: ${reason.trim()}`,
+        });
       });
     },
   };

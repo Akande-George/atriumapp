@@ -16,7 +16,8 @@ export type TestData = Awaited<ReturnType<typeof createTestData>>;
 
 /** Fresh made-up data for each test, kept in memory only. */
 export async function createTestData() {
-  const store = new MockStore(null, () => structuredClone(seeded), () => NOW);
+  let now = NOW;
+  const store = new MockStore(null, () => structuredClone(seeded), () => now);
   const storage = createMemoryStorage();
   const rows = (): Promise<Rows> => store.read((current) => current);
   const initial = await rows();
@@ -38,7 +39,7 @@ export async function createTestData() {
     return found;
   };
 
-  return { data: createMockData(store, storage), store, storage, rows, campus, actor };
+  return { data: createMockData(store, storage), store, storage, rows, campus, actor, clock: { set: (time: Date) => void (now = time) } };
 }
 
 export const forbidden = { code: "forbidden" };

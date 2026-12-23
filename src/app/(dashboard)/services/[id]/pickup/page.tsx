@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
+import { AutoRefresh } from "@/components/molecules/AutoRefresh";
 import { EmptyState } from "@/components/molecules/EmptyState";
 import { PickupList } from "@/components/organisms/PickupList";
 import { DetailPageTemplate } from "@/components/templates/DetailPageTemplate";
 import { data } from "@/data";
-import { releaseChildAction, viewPickupWarningAction } from "@/features/services/actions";
+import { releaseChildAction, releaseManuallyAction, viewPickupWarningAction } from "@/features/services/actions";
 import { loadOrStop, requireCampusPage } from "@/features/session";
 import { formatDate } from "@/lib/dates";
+import { can } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Pickup" };
 
@@ -28,6 +30,7 @@ export default async function PickupPage({ params }: PageProps<"/services/[id]/p
         </p>
       }
     >
+      <AutoRefresh seconds={10} />
       {children.length === 0 ? (
         <EmptyState title="Everyone has been collected" description="Children appear here once they are signed in." />
       ) : (
@@ -36,6 +39,7 @@ export default async function PickupPage({ params }: PageProps<"/services/[id]/p
           countryCode={campus.phoneCountryCode}
           viewWarning={viewPickupWarningAction}
           release={releaseChildAction}
+          releaseManually={can(actor, "release.manual") ? releaseManuallyAction : undefined}
         />
       )}
     </DetailPageTemplate>

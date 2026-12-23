@@ -1,0 +1,26 @@
+import type { Actor, ClockTime, Id } from "@/types";
+
+/** Everything the kiosk may know about a child. Do not add to it without a reason a parent would accept. */
+export type KioskChild = { id: Id; firstName: string; className: string; state: "ready" | "signed_in" | "collected" };
+export type KioskService = { id: Id; name: string; startTime: ClockTime; canSignIn: boolean };
+export type FamilyLogin = { phone: string; pin: string };
+
+export interface KioskRepository {
+  /** Open services at this kiosk's campus. Signing in is only for today's. */
+  openServices(actor: Actor): Promise<KioskService[]>;
+  /** Wrong phone and wrong PIN give the same error, and both lock after 5 tries. */
+  findChildren(actor: Actor, serviceId: Id, login: FamilyLogin): Promise<KioskChild[]>;
+  /** Checks the PIN again, then returns the family's pickup code. Safe to send twice. */
+  signIn(actor: Actor, serviceId: Id, login: FamilyLogin, childIds: Id[]): Promise<{ code: string }>;
+  /** Asks a worker to bring the children. It never signs a child out. */
+  requestPickup(actor: Actor, code: string): Promise<{ firstNames: string[] }>;
+}
+
+export type SignInOption = { id: Id; name: string; className: string; state: KioskChild["state"] };
+
+/** For staff signing children in on a parent's behalf. */
+export interface SignInRepository {
+  openServices(actor: Actor): Promise<KioskService[]>;
+  options(actor: Actor, serviceId: Id, familyId: Id): Promise<{ hasPin: boolean; children: SignInOption[] }>;
+  signIn(actor: Actor, serviceId: Id, familyId: Id, childIds: Id[]): Promise<{ code: string }>;
+}
