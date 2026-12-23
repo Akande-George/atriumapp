@@ -6,8 +6,8 @@ import { AttendanceMenu } from "@/components/molecules/AttendanceMenu";
 import { AttendanceToggle } from "@/components/molecules/AttendanceToggle";
 import { FormDialog } from "@/components/molecules/FormDialog";
 import { PageSection } from "@/components/molecules/PageSection";
+import { FilterSelect } from "@/components/molecules/FilterSelect";
 import { SearchField } from "@/components/molecules/SearchField";
-import { SelectField } from "@/components/molecules/SelectField";
 import { StatCard } from "@/components/molecules/StatCard";
 import { CorrectionForm } from "@/components/organisms/CorrectionForm";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -28,14 +28,13 @@ type Row = {
   initials: string;
   photoFileId: string | null;
   roleTitle: string;
-  classNames: string[];
+  place: string | null;
   blockId: string | null;
   status: WorkerAttendanceStatus | null;
   arrivalTime: string | null;
 };
 type RegisterData = {
   rows: Row[];
-  others: Pick<Row, "status" | "blockId">[];
   blocks: { id: string; name: string }[];
 };
 type WorkerRegisterProps = {
@@ -66,7 +65,7 @@ export function WorkerRegister({ serviceId, isOpen, register: initial, mark, loa
   const [search, setSearch] = useState("");
   const [show, setShow] = useState("");
   const [correcting, setCorrecting] = useState<Row | null>(null);
-  const { blocks, others } = register;
+  const { blocks } = register;
 
   const term = search.trim().toLowerCase();
   const shown = rows.filter(
@@ -74,8 +73,7 @@ export function WorkerRegister({ serviceId, isOpen, register: initial, mark, loa
       (!term || row.name.toLowerCase().includes(term)) &&
       (!show || (show === "unmarked" ? row.status === null : show === "served" ? served(row.status) : row.status === show)),
   );
-  const counted = [...rows, ...others];
-  const total = countWorkers(counted.map((row) => row.status));
+  const total = countWorkers(rows.map((row) => row.status));
   const statuses = Object.entries(WORKER_ATTENDANCE_LABELS).map(([value, label]) => ({ value, label }));
 
   return (
@@ -94,16 +92,18 @@ export function WorkerRegister({ serviceId, isOpen, register: initial, mark, loa
             <AlertDescription>Keep this page open. Tap &quot;Try again&quot; on each one, or wait for the connection to come back.</AlertDescription>
           </Alert>
         ) : null}
+        <div className="flex flex-wrap gap-3">
         <SearchField label="Search workers" placeholder="Search by name" value={search} onValueChange={setSearch} />
-        <SelectField
+        <FilterSelect
           label="Show"
           placeholder="Everyone"
           options={[{ value: "served", label: "Served" }, ...(isOpen ? [{ value: "unmarked", label: "Not marked" }] : []), ...statuses]}
           value={show}
           onChange={(event) => setShow(event.target.value)}
         />
+        </div>
         {shown.length === 0 ? (
-          <p className="py-10 text-center text-muted-foreground">{rows.length === 0 ? "No workers are on this list." : "No workers match."}</p>
+          <p className="py-10 text-center text-muted-foreground">{rows.length === 0 ? "Nobody is on the schedule for this service yet." : "No workers match."}</p>
         ) : (
           <ul className="divide-y rounded-xl border px-3 sm:px-4">
             {shown.map((row) => {
@@ -118,7 +118,7 @@ export function WorkerRegister({ serviceId, isOpen, register: initial, mark, loa
                   </Avatar>
                   <div className="min-w-0 flex-1">
                     <p className="leading-snug font-medium break-words">{row.name}</p>
-                    <p className="text-sm text-muted-foreground">{[row.roleTitle, ...row.classNames].join(", ")}</p>
+                    <p className="text-sm text-muted-foreground">{[row.roleTitle, row.place].filter(Boolean).join(", ")}</p>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       {row.status && !(isOpen && row.status === "present") ? (
                         <StatusDot tone={ATTENDANCE_TONES[row.status]} label={WORKER_ATTENDANCE_LABELS[row.status]} className="text-xs" />
@@ -170,11 +170,6 @@ export function WorkerRegister({ serviceId, isOpen, register: initial, mark, loa
             })}
           </ul>
         )}
-        {others.length > 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {others.length === 1 ? "1 worker has" : `${others.length} workers have`} since moved to another block. They are counted but not listed.
-          </p>
-        ) : null}
       </PageSection>
 
       {blocks.length > 1 ? (
@@ -191,8 +186,8 @@ export function WorkerRegister({ serviceId, isOpen, register: initial, mark, loa
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {[...blocks, ...(counted.some((row) => row.blockId === null) ? [{ id: null, name: "No class" }] : [])].map((block) => {
-                  const count = countWorkers(counted.filter((row) => row.blockId === block.id).map((row) => row.status));
+                {[...blocks, ...(rows.some((row) => row.blockId === null) ? [{ id: null, name: "No block" }] : [])].map((block) => {
+                  const count = countWorkers(rows.filter((row) => row.blockId === block.id).map((row) => row.status));
                   return (
                     <TableRow key={block.id ?? "none"}>
                       <TableCell>{block.name}</TableCell>

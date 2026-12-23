@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { CheckboxGroupField } from "@/components/molecules/CheckboxGroupField";
 import { FormError } from "@/components/molecules/FormError";
 import { SelectField, type SelectOption } from "@/components/molecules/SelectField";
 import { TextField } from "@/components/molecules/TextField";
@@ -14,13 +13,12 @@ import { MONTH_NAMES } from "@/lib/dates";
 
 type WorkerFormProps = {
   initial: WorkerValues;
-  classes: SelectOption[];
   /** Left out for people who may not manage accounts. */
   accounts?: SelectOption[];
   save: ServerAction<WorkerValues>;
 };
 
-export function WorkerForm({ initial, classes, accounts, save }: WorkerFormProps) {
+export function WorkerForm({ initial, accounts, save }: WorkerFormProps) {
   const { run, pending, error } = useAction(save);
   const {
     register,
@@ -50,7 +48,6 @@ export function WorkerForm({ initial, classes, accounts, save }: WorkerFormProps
           <TextField label="Year" inputMode="numeric" maxLength={4} error={errors.birthYear?.message} {...register("birthYear")} />
         </div>
       </fieldset>
-      <CheckboxGroupField legend="Classes" options={classes} error={errors.classIds?.message} {...register("classIds")} />
       <TextField label="Date joined" type="date" error={errors.dateJoined?.message} {...register("dateJoined")} />
       {accounts ? (
         <SelectField

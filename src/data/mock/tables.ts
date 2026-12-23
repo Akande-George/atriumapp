@@ -13,6 +13,7 @@ import type {
   ChildAttendance,
   ChildCareNote,
   ChildClassHistory,
+  ClassReport,
   Consent,
   Family,
   Guardian,
@@ -25,13 +26,15 @@ import type {
   Series,
   SeriesClass,
   Service,
+  ServiceDuty,
+  ServicePost,
   ServiceReport,
+  ServiceSchedule,
   StaffAssignment,
   StaffProfile,
   StoredFile,
   Worker,
   WorkerAttendance,
-  WorkerClassAssignment,
 } from "@/types";
 
 export type Tables = {
@@ -55,7 +58,10 @@ export type Tables = {
   check_ins: CheckIn;
   pickup_codes: PickupCode;
   workers: Worker;
-  worker_class_assignments: WorkerClassAssignment;
+  service_posts: ServicePost;
+  service_duties: ServiceDuty;
+  service_schedules: ServiceSchedule;
+  class_reports: ClassReport;
   worker_attendance: WorkerAttendance;
   announcements: Announcement;
   announcement_reads: AnnouncementRead;
@@ -91,8 +97,8 @@ export const RULES: { [Name in TableName]: Rule<Name> } = {
   campus_class_blocks: { unique: [["campusId", "classId"]], links: { ...campus, classId: "classes", blockId: "blocks" } },
   staff_profiles: { unique: [["email"]], links: campus },
   staff_assignments: {
-    unique: [["staffId", "blockId", "classId"]],
-    links: { ...campus, staffId: "staff_profiles", blockId: "blocks", classId: "classes" },
+    unique: [["staffId", "blockId"]],
+    links: { ...campus, staffId: "staff_profiles", blockId: "blocks" },
   },
   stored_files: { links: campus },
   families: { links: campus },
@@ -116,10 +122,13 @@ export const RULES: { [Name in TableName]: Rule<Name> } = {
     links: { ...campus, serviceId: "services", familyId: "families" },
   },
   workers: { links: { ...campus, staffId: "staff_profiles", photoFileId: "stored_files" } },
-  worker_class_assignments: {
-    unique: [["workerId", "classId"]],
-    links: { ...campus, workerId: "workers", classId: "classes" },
+  service_posts: { links: { ...campus, serviceId: "services", blockId: "blocks" } },
+  service_duties: {
+    unique: [["postId", "workerId"]],
+    links: { ...campus, serviceId: "services", postId: "service_posts", workerId: "workers" },
   },
+  service_schedules: { unique: [["serviceId"]], links: { ...campus, serviceId: "services" } },
+  class_reports: { unique: [["serviceId", "classId"]], links: { ...campus, serviceId: "services", classId: "classes" } },
   worker_attendance: {
     unique: [["serviceId", "workerId"]],
     links: { ...campus, serviceId: "services", workerId: "workers", blockId: "blocks" },

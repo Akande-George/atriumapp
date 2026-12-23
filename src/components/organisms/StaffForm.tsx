@@ -16,12 +16,11 @@ type StaffFormProps = {
   member?: StaffInviteValues;
   roles: SelectOption[];
   blocks: SelectOption[];
-  classes: SelectOption[];
   save: ServerAction<StaffInviteValues>;
   onSaved: () => void;
 };
 
-export function StaffForm({ member, roles, blocks, classes, save, onSaved }: StaffFormProps) {
+export function StaffForm({ member, roles, blocks, save, onSaved }: StaffFormProps) {
   const { run, pending, error } = useAction(save, {
     success: member ? "Access changed" : "Invitation recorded",
     onSuccess: onSaved,
@@ -33,7 +32,7 @@ export function StaffForm({ member, roles, blocks, classes, save, onSaved }: Sta
     formState: { errors },
   } = useForm<StaffInviteValues>({
     resolver: zodResolver(staffInviteSchema),
-    defaultValues: member ?? { fullName: "", email: "", role: "teacher", blockIds: [], classIds: [] },
+    defaultValues: member ?? { fullName: "", email: "", role: "worker", blockIds: [] },
   });
   const role = useWatch({ control, name: "role" });
 
@@ -55,8 +54,10 @@ export function StaffForm({ member, roles, blocks, classes, save, onSaved }: Sta
       {role === "coordinator" && blocks.length > 1 ? (
         <CheckboxGroupField legend="Blocks they look after" options={blocks} {...register("blockIds")} />
       ) : null}
-      {role === "teacher" ? (
-        <CheckboxGroupField legend="Classes they teach" options={classes} {...register("classIds")} />
+      {role === "worker" ? (
+        <p className="text-sm text-muted-foreground">
+          Workers have no fixed class. Link this account to their record under &quot;Workers&quot;, then put them on the schedule of each service.
+        </p>
       ) : null}
       <FormError message={error} />
       <Button type="submit" disabled={pending}>

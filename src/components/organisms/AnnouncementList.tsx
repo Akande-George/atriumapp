@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useState } from "react";
 import { StatusDot, type StatusTone } from "@/components/atoms/StatusDot";
+import { FilterSelect } from "@/components/molecules/FilterSelect";
 import { FormDialog } from "@/components/molecules/FormDialog";
 import { FormError } from "@/components/molecules/FormError";
 import { NoticeCard } from "@/components/molecules/NoticeCard";
-import { SelectField } from "@/components/molecules/SelectField";
 import { ShareText } from "@/components/molecules/ShareText";
 import { Button } from "@/components/ui/button";
 import { useAction } from "@/hooks/use-action";
@@ -41,8 +41,8 @@ export function AnnouncementList({ items, archive }: AnnouncementListProps) {
 
   return (
     <div className="grid grid-cols-1 gap-4">
-      <div className="max-w-xs">
-        <SelectField
+      <div className="flex">
+        <FilterSelect
           label="Show"
           placeholder="All"
           options={Object.entries(ANNOUNCEMENT_STATUS_LABELS).map(([value, label]) => ({ value, label }))}

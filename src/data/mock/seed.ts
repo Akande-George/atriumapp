@@ -3,7 +3,8 @@ import { addDays, birthdayInYear, mondayOf, todayIn } from "@/lib/dates";
 import type { ClassGroup } from "@/lib/class-groups";
 import { hashPin } from "@/lib/pin";
 import { STARTING_LAYOUTS, type StartingLayout } from "@/lib/starting-layouts";
-import type { Announcement, Block, Campus, Child, Id, IsoDate, Role, SchoolClass, Series, StaffProfile } from "@/types";
+import type { AccountRole, Announcement, Block, Campus, Child, Id, IsoDate, SchoolClass, Series, StaffProfile } from "@/types";
+import { startSchedule } from "./schedule-rules";
 import { reportNumbers } from "./service-reports";
 import { Transaction } from "./store";
 import { emptyRows, type Rows } from "./tables";
@@ -104,9 +105,9 @@ function specialCases(today: IsoDate, classes: SchoolClass[], lastSunday: IsoDat
 function seedStaff(
   tx: Transaction,
   campus: Campus | null,
-  role: Role,
+  role: AccountRole,
   label: string,
-  assignment?: { blockId?: Id; classId?: Id },
+  blockId?: Id,
 ): StaffProfile {
   const place = campus?.name.split(" ")[0] ?? "Church";
   const staff = tx.insert("staff_profiles", {
@@ -116,14 +117,7 @@ function seedStaff(
     role,
     status: "active",
   });
-  if (campus && assignment) {
-    tx.insert("staff_assignments", {
-      campusId: campus.id,
-      staffId: staff.id,
-      blockId: assignment.blockId ?? null,
-      classId: assignment.classId ?? null,
-    });
-  }
+  if (campus && blockId) tx.insert("staff_assignments", { campusId: campus.id, staffId: staff.id, blockId });
   return staff;
 }
 
@@ -146,12 +140,10 @@ function seedCampusPeople(tx: Transaction, campus: Campus, plan: Required<Campus
     tx.rows.campus_class_blocks.find((item) => item.campusId === campusId && item.classId === classId)?.blockId ?? blocks[0].id;
 
   for (const [index, block] of blocks.entries()) {
-    seedStaff(tx, campus, "coordinator", `Coordinator ${index + 1}`, { blockId: block.id });
+    seedStaff(tx, campus, "coordinator", `Coordinator ${index + 1}`, block.id);
   }
-  const teachers = [2, 8].map((position, index) =>
-    seedStaff(tx, campus, "teacher", `Teacher ${index + 1}`, { classId: classes[position - 1].id }),
-  );
-  seedStaff(tx, campus, "desk", "Desk");
+  // At past services two were in a class and one at reception. They start with no duty at the next one.
+  const accounts = [1, 2, 3].map((number) => seedStaff(tx, campus, "worker", `Worker ${number}`));
   seedStaff(tx, campus, "kiosk", "Kiosk");
 
   const families = Array.from({ length: people.families }, (_, index) => {
@@ -246,24 +238,23 @@ function seedCampusPeople(tx: Transaction, campus: Campus, plan: Required<Campus
   const workers = Array.from({ length: people.workers }, (_, index) => {
     const birthday = index === 0 ? today : index === 1 ? addDays(today, 4) : addDays(today, 20 + Math.floor(random() * 320));
     const [, month, day] = birthday.split("-").map(Number);
-    const teacher = teachers[index];
-    const classId = index < teachers.length ? classes[[2, 8][index] - 1].id : classes[index % classes.length].id;
+    const account = accounts[index];
+    const classId = index === 2 ? null : classes[index < 2 ? [2, 8][index] - 1 : index % classes.length].id;
     const worker = tx.insert("workers", {
       campusId,
-      staffId: teacher?.id ?? null,
-      fullName: teacher?.fullName ?? `${ADULTS[index % ADULTS.length]} ${surname(index + 9)}`,
+      staffId: account?.id ?? null,
+      fullName: account?.fullName ?? `${ADULTS[index % ADULTS.length]} ${surname(index + 9)}`,
       photoFileId: null,
       phone: demoPhone(code, index + 201),
       email: null,
       birthDay: day,
       birthMonth: month,
       birthYear: null,
-      roleTitle: index < teachers.length || index % 3 !== 0 ? "Teacher" : "Helper",
+      roleTitle: index < accounts.length || index % 3 !== 0 ? "Teacher" : "Helper",
       dateJoined: addDays(lastSunday, -7 * (people.services + 20)),
       status: "active",
     });
-    tx.insert("worker_class_assignments", { campusId, workerId: worker.id, classId });
-    return { ...worker, blockId: blockOf(classId) };
+    return { ...worker, classId, blockId: classId && blockOf(classId) };
   });
 
   for (let weeksAgo = people.services - 1; weeksAgo >= 0; weeksAgo--) {
@@ -276,6 +267,7 @@ function seedCampusPeople(tx: Transaction, campus: Campus, plan: Required<Campus
       status: "closed",
       closedAt: `${date}T12:00:00.000Z`,
     });
+    const posts = startSchedule(tx, service);
     for (const child of children.filter((item) => item.dateJoined <= date)) {
       const isFirstTimer = child.dateJoined === date;
       const roll = random();
@@ -305,8 +297,8 @@ function seedCampusPeople(tx: Transaction, campus: Campus, plan: Required<Campus
         signedOutAt: `${date}T11:00:00.000Z`,
         collectedByName: child.parent,
         collectedByRelationship: "Parent",
-        releasedByStaffId: teachers[0].id,
-        releasedByName: teachers[0].fullName,
+        releasedByStaffId: accounts[0].id,
+        releasedByName: accounts[0].fullName,
         releaseMethod: "register",
         releaseReason: null,
       });
@@ -314,6 +306,8 @@ function seedCampusPeople(tx: Transaction, campus: Campus, plan: Required<Campus
     for (const worker of workers) {
       const roll = random();
       const status = roll < 0.72 ? "present" : roll < 0.86 ? "late" : roll < 0.95 ? "absent" : "excused";
+      const post = posts.find((item) => (worker.classId ? item.classIds.includes(worker.classId) : item.kind === "reception"))!;
+      tx.insert("service_duties", { campusId, serviceId: service.id, postId: post.id, workerId: worker.id, position: workers.indexOf(worker) + 1 });
       tx.insert("worker_attendance", {
         campusId,
         serviceId: service.id,

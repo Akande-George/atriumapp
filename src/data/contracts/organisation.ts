@@ -1,5 +1,5 @@
 import type { StartingLayout } from "@/lib/starting-layouts";
-import type { Actor, Block, Campus, CampusSettings, Id, Role, SchoolClass, StaffProfile, StaffStatus } from "@/types";
+import type { AccountRole, Actor, Block, Campus, CampusSettings, Id, SchoolClass, StaffProfile, StaffStatus } from "@/types";
 
 export type CampusInput = Pick<Campus, "name" | "address" | "timezone" | "phoneCountryCode" | "logoText">;
 
@@ -40,11 +40,10 @@ export interface ClassRepository {
   updateAll(actor: Actor, classes: ClassInput[]): Promise<void>;
 }
 
-export type StaffAccess = { role: Role; blockIds: Id[]; classIds: Id[] };
+export type StaffAccess = { role: AccountRole; blockIds: Id[] };
 export type StaffMember = Pick<StaffProfile, "id" | "campusId" | "fullName" | "email" | "role" | "status"> & {
   campusName: string | null;
   blockIds: Id[];
-  classIds: Id[];
   /** False for your own account, and for accounts above your level. */
   canEdit: boolean;
 };

@@ -52,8 +52,8 @@ test("birthday wishes open WhatsApp with words that can be changed first", async
   await expect(page.getByRole("link", { name: "Open WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/\d+\?text=Happy%20birthday!$/);
 });
 
-test("a teacher marks an announcement as read on the dashboard", async ({ page }) => {
-  await signIn(page, "Ilorin", /^Teacher/);
+test("a worker marks an announcement as read on the dashboard", async ({ page }) => {
+  await signIn(page, "Ilorin", /^Worker/);
   const card = page.getByRole("article").first();
   await expect(card.getByText("New", { exact: true })).toBeVisible();
   await card.getByRole("button", { name: /^Mark .* as read$/ }).click();

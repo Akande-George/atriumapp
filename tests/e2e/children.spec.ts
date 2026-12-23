@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
-import { expect, expectAccessible, expectNoOverflow, signIn, test } from "./helpers";
+import { expect, expectAccessible, expectNoOverflow, openService, putOnDuty, signIn, test } from "./helpers";
 
 /** A plain square, so no real photo is needed. */
 const TINY_PNG = Buffer.from(
@@ -31,7 +31,9 @@ for (const width of [360, 768, 1280]) {
 }
 
 test("desk staff register a first-timer and are warned about a duplicate", async ({ page }) => {
-  await signIn(page, "Ilorin", "Desk");
+  await signIn(page, "Ilorin", "Campus admin");
+  await putOnDuty(page, await openService(page), "Reception");
+  await signIn(page, "Ilorin", /^Worker/);
   await page.goto("/children/register");
   await page.getByRole("button", { name: "Register child" }).click();
   for (const message of ["Enter a first name.", "Enter the parent's name.", "Enter a phone number.", "A parent must agree"]) {
@@ -178,7 +180,9 @@ test.describe("records that belong to someone else", () => {
   });
 
   test("a teacher sees one class and cannot edit", async ({ page }) => {
-    await signIn(page, "Ilorin", /^Teacher/);
+    await signIn(page, "Ilorin", "Campus admin");
+    await putOnDuty(page, await openService(page), "Masterpiece 1");
+    await signIn(page, "Ilorin", /^Worker/);
     await page.goto("/children");
     await expect(page.getByLabel("Class").getByRole("option")).toHaveCount(2);
     await expect(page.getByRole("button", { name: "Export CSV" })).toHaveCount(0);

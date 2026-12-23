@@ -29,15 +29,14 @@ type StaffListProps = {
   staff: StaffListItem[];
   roles: SelectOption[];
   blocks: SelectOption[];
-  classes: SelectOption[];
   /** False when a church admin is looking at all campuses together. */
   canInvite: boolean;
   invite: ServerAction<StaffInviteValues>;
-  update: ServerAction<Pick<StaffInviteValues, "role" | "blockIds" | "classIds"> & { staffId: string }>;
+  update: ServerAction<Pick<StaffInviteValues, "role" | "blockIds"> & { staffId: string }>;
   setStatus: ServerAction<{ staffId: string; status: "active" | "inactive" }>;
 };
 
-export function StaffList({ staff, roles, blocks, classes, canInvite, invite, update, setStatus }: StaffListProps) {
+export function StaffList({ staff, roles, blocks, canInvite, invite, update, setStatus }: StaffListProps) {
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<StaffListItem | "new" | null>(null);
   const status = useAction(setStatus);
@@ -105,11 +104,10 @@ export function StaffList({ staff, roles, blocks, classes, canInvite, invite, up
             member={member}
             roles={roles}
             blocks={blocks}
-            classes={classes}
-            save={({ role, blockIds, classIds, ...person }) =>
+            save={({ role, blockIds, ...person }) =>
               member
-                ? update({ staffId: member.id, role, blockIds, classIds })
-                : invite({ ...person, role, blockIds, classIds })
+                ? update({ staffId: member.id, role, blockIds })
+                : invite({ ...person, role, blockIds })
             }
             onSaved={() => setEditing(null)}
           />

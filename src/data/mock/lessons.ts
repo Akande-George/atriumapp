@@ -3,11 +3,10 @@ import { addDays, daysBetween, isRealDate } from "@/lib/dates";
 import { AppError, notFoundError } from "@/lib/errors";
 import { assertCan, can, campusOf } from "@/lib/permissions";
 import type { Actor, CampusLesson, Id, IsoDate, Lesson, Series } from "@/types";
-import { coversClass, todayAt } from "./access";
+import { coversLessons, isInCampus, todayAt } from "./access";
 import { canEditSeries, canSeeSeries, findEditableSeries, seriesClasses } from "./series";
 import type { MockStore, Transaction } from "./store";
 import type { Rows } from "./tables";
-import { canSeeWorker } from "./workers";
 
 /** Moving many lessons at once must not push one past the dates the app can hold. */
 export function assertPlanDate(date: IsoDate): IsoDate {
@@ -29,7 +28,7 @@ export function planOf(rows: Rows, actor: Actor, lesson: Lesson): Plan {
 
 export function canSeeLesson(rows: Rows, actor: Actor, lesson: Lesson): boolean {
   const series = rows.series.find((item) => item.id === lesson.seriesId) as Series;
-  return !lesson.archived && canSeeSeries(rows, actor, series) && (lesson.classId === null || coversClass(actor, lesson.classId));
+  return !lesson.archived && canSeeSeries(rows, actor, series) && (lesson.classId === null || coversLessons(actor, lesson.classId));
 }
 
 export const lessonsOf = (rows: Rows, actor: Actor, series: Series): Lesson[] =>
@@ -150,7 +149,7 @@ export function createLessonRepository(store: MockStore): LessonRepository {
         const lesson = findLesson(tx.rows, actor, id);
         const campusId = planCampus(actor, lesson) ?? campusOf(actor);
         const worker = tx.rows.workers.find((item) => item.id === workerId);
-        const canPick = worker && worker.campusId === campusId && worker.status === "active" && canSeeWorker(tx.rows, actor, worker);
+        const canPick = worker && worker.campusId === campusId && worker.status === "active" && isInCampus(actor, worker);
         if (workerId && !canPick) throw new AppError("invalid", "Choose a worker from the list.");
         savePlan(tx, actor, lesson, { teacherWorkerId: workerId });
       });

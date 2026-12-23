@@ -45,11 +45,16 @@ export default async function ServiceReportPage({ params, searchParams }: PagePr
         </p>
       }
       action={
-        current && !isWriting ? (
+        <div className="flex flex-wrap gap-3">
           <Button asChild variant="outline">
-            <Link href={`/services/${id}/report?edit=1`}>Correct this report</Link>
+            <Link href={`/services/${id}/class-reports`}>Class reports</Link>
           </Button>
-        ) : undefined
+          {current && !isWriting ? (
+            <Button asChild variant="outline">
+              <Link href={`/services/${id}/report?edit=1`}>Correct this report</Link>
+            </Button>
+          ) : null}
+        </div>
       }
     >
       {service.status === "open" ? (

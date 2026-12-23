@@ -4,7 +4,7 @@ import { buildSeed } from "@/data/mock/seed";
 import { createMemoryStorage } from "@/data/mock/storage";
 import { MockStore } from "@/data/mock/store";
 import type { Rows } from "@/data/mock/tables";
-import type { Actor, Campus, Role } from "@/types";
+import type { Actor, Campus, Id, PostKind, Role } from "@/types";
 
 /** A Wednesday, so "last Sunday" and "last week" are easy to reason about. */
 export const NOW = new Date("2027-03-10T10:00:00.000Z");
@@ -28,18 +28,37 @@ export async function createTestData() {
     return found;
   };
 
-  /** The nth person with this role in a campus. */
+  /**
+   * The nth person with this role in a campus. "teacher" and "desk" are workers on duty, here without a fixed service, so
+   * a test about classes can use any service. schedules.test.ts covers the duty itself, from stored records.
+   */
   const actor = (role: Role, campusName: string | null = "Ilorin", index = 0): Actor => {
+    if (role === "teacher") {
+      const classIds = [initial.classes.find((item) => item.position === [2, 8][index])!.id];
+      return { ...actor("worker", campusName, index), role, classIds };
+    }
+    if (role === "desk") return { ...actor("worker", campusName, 2), role };
     const campusId = campusName ? campus(campusName).id : null;
     const staff = initial.staff_profiles.filter(
       (item) => item.role === role && (role === "church_admin" || item.campusId === campusId),
     )[index];
-    const found = staff && resolveActor(initial, staff.id, campusId);
+    const found = staff && resolveActor(initial, staff.id, now, { campusId });
     if (!found) throw new Error(`No ${role} in ${campusName}`);
     return found;
   };
 
-  return { data: createMockData(store, storage), store, storage, rows, campus, actor, clock: { set: (time: Date) => void (now = time) } };
+  const data = createMockData(store, storage);
+
+  /** Puts people in the row of a class, or in the first row of another kind, and returns their worker ids. */
+  const schedule = async (admin: Actor, serviceId: Id, place: { classId: Id } | { kind: PostKind }, workerIds: Id[]): Promise<Id> => {
+    const { rows: posts } = await data.schedules.get(admin, serviceId);
+    const post = posts.find((item) => ("classId" in place ? item.classIds.includes(place.classId) : item.kind === place.kind));
+    if (!post) throw new Error("No such row");
+    for (const workerId of workerIds) await data.schedules.addPerson(admin, post.postId, workerId);
+    return post.postId;
+  };
+
+  return { data, store, storage, rows, campus, actor, schedule, clock: { set: (time: Date) => void (now = time) } };
 }
 
 export const forbidden = { code: "forbidden" };

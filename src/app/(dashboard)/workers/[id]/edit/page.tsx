@@ -13,7 +13,6 @@ export default async function EditWorkerPage({ params }: PageProps<"/workers/[id
   const { id } = await params;
   const worker = await loadOrStop(data.workers.get(actor, id));
   const options = await workerFormOptions(actor, id);
-  const offered = new Set(options.classes.map((item) => item.value));
   return (
     <DetailPageTemplate back={{ href: `/workers/${id}`, label: worker.fullName }} title="Edit worker">
       <WorkerForm
@@ -27,7 +26,6 @@ export default async function EditWorkerPage({ params }: PageProps<"/workers/[id
           birthMonth: String(worker.birthMonth ?? ""),
           birthYear: String(worker.birthYear ?? ""),
           dateJoined: worker.dateJoined,
-          classIds: worker.classes.map((item) => item.id).filter((item) => offered.has(item)),
           ...(options.accounts ? { staffId: worker.staffId ?? "" } : {}),
         }}
         save={updateWorkerAction.bind(null, id)}

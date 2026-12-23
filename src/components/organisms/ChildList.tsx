@@ -17,8 +17,8 @@ import { StatusDot } from "@/components/atoms/StatusDot";
 import { ChildRow } from "@/components/molecules/ChildRow";
 import { FormError } from "@/components/molecules/FormError";
 import { Pager } from "@/components/molecules/Pager";
+import { FilterSelect } from "@/components/molecules/FilterSelect";
 import { SearchField } from "@/components/molecules/SearchField";
-import { SelectField } from "@/components/molecules/SelectField";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAction } from "@/hooks/use-action";
@@ -107,13 +107,13 @@ export function ChildList({ items, showCampus, exportCsv }: ChildListProps) {
 
   return (
     <div className="grid grid-cols-1 gap-4">
-      <SearchField label="Search children" placeholder="Search by child, parent or phone" value={search} onValueChange={setSearch} />
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="flex flex-wrap gap-3">
+        <SearchField label="Search children" placeholder="Search by child, parent or phone" value={search} onValueChange={setSearch} />
         {!showCampus && blocks.length > 1 ? (
-          <SelectField label="Block" placeholder="All blocks" options={blocks} value={blockId} onChange={(event) => setBlockId(event.target.value)} />
+          <FilterSelect label="Block" placeholder="All blocks" options={blocks} value={blockId} onChange={(event) => setBlockId(event.target.value)} />
         ) : null}
-        <SelectField label="Class" placeholder="All classes" options={classes} value={classId} onChange={(event) => setClassId(event.target.value)} />
-        <SelectField
+        <FilterSelect label="Class" placeholder="All classes" options={classes} value={classId} onChange={(event) => setClassId(event.target.value)} />
+        <FilterSelect
           label="Status"
           placeholder="Any status"
           options={Object.entries(CHILD_STATUS_LABELS).map(([value, label]) => ({ value, label }))}
@@ -202,7 +202,7 @@ export function ChildList({ items, showCampus, exportCsv }: ChildListProps) {
                     <TableCell className="py-0">
                       <Link
                         href={`/children/${item.id}`}
-                        className="flex min-h-12 items-center gap-2 font-medium underline-offset-4 hover:underline"
+                        className="flex min-h-12 items-center gap-2 font-semibold underline-offset-4 hover:underline"
                       >
                         {item.name}
                         {item.hasCareAlert ? (

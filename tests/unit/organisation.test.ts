@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { resolveActor } from "@/data/mock/identity";
-import type { Role } from "@/types";
-import { createTestData, forbidden, notFound, type TestData } from "./helpers";
+import type { AccountRole, Role } from "@/types";
+import { createTestData, forbidden, notFound, NOW, type TestData } from "./helpers";
 
 let t: TestData;
 beforeEach(async () => {
@@ -38,7 +38,7 @@ describe("campuses", () => {
   it("signs staff out when their campus is turned off", async () => {
     const teacher = t.actor("teacher");
     await t.data.campuses.setActive(t.actor("church_admin", null), t.campus("Ilorin").id, false);
-    expect(resolveActor(await t.rows(), teacher.staffId, null)).toBeNull();
+    expect(resolveActor(await t.rows(), teacher.staffId, NOW)).toBeNull();
   });
 
   it("asks a church admin on all campuses to choose one before campus-only work", async () => {
@@ -49,7 +49,7 @@ describe("campuses", () => {
 describe("the session's campus", () => {
   it("is ignored for anyone who is not a church admin", async () => {
     const teacher = t.actor("teacher");
-    const forged = resolveActor(await t.rows(), teacher.staffId, t.campus("Lagos").id);
+    const forged = resolveActor(await t.rows(), teacher.staffId, NOW, { campusId: t.campus("Lagos").id });
     expect(forged?.campusId).toBe(t.campus("Ilorin").id);
   });
 });
@@ -129,11 +129,11 @@ describe("class list", () => {
 });
 
 describe("staff", () => {
-  const invite = (role: Role, extra = {}) => ({ fullName: "Testname Invite", email: "new.person@example.com", role, blockIds: [], classIds: [], ...extra });
+  const invite = (role: AccountRole, extra = {}) => ({ fullName: "Testname Invite", email: "new.person@example.com", role, blockIds: [], ...extra });
 
   it.each(NOT_ADMIN)("a %s cannot see or invite staff", async (role) => {
     await expect(t.data.staff.list(t.actor(role))).rejects.toMatchObject(forbidden);
-    await expect(t.data.staff.invite(t.actor(role), invite("desk"))).rejects.toMatchObject(forbidden);
+    await expect(t.data.staff.invite(t.actor(role), invite("worker"))).rejects.toMatchObject(forbidden);
   });
 
   it("lists only the admin's own campus", async () => {
@@ -145,10 +145,10 @@ describe("staff", () => {
     const admin = t.actor("campus_admin");
     await expect(t.data.staff.invite(admin, invite("campus_admin"))).rejects.toMatchObject(forbidden);
     await expect(t.data.staff.invite(admin, invite("church_admin"))).rejects.toMatchObject(forbidden);
-    const id = await t.data.staff.invite(admin, invite("desk"));
+    const id = await t.data.staff.invite(admin, invite("worker"));
     const rows = await t.rows();
     expect(rows.staff_profiles.find((item) => item.id === id)).toMatchObject({ status: "invited", campusId: admin.campusId });
-    expect(resolveActor(rows, id, null)).toBeNull();
+    expect(resolveActor(rows, id, NOW)).toBeNull();
     expect(rows.audit_logs.at(-1)?.action).toBe("staff.invited");
   });
 
@@ -162,16 +162,16 @@ describe("staff", () => {
     const lagos = t.actor("coordinator", "Lagos");
     await expect(t.data.staff.invite(admin, invite("coordinator", { blockIds: lagos.blockIds }))).rejects.toMatchObject(notFound);
     await expect(t.data.staff.setStatus(admin, lagos.staffId, "inactive")).rejects.toMatchObject(notFound);
-    await expect(t.data.staff.updateAccess(admin, lagos.staffId, invite("desk"))).rejects.toMatchObject(notFound);
+    await expect(t.data.staff.updateAccess(admin, lagos.staffId, invite("worker"))).rejects.toMatchObject(notFound);
   });
 
   it("logs role changes, applies them at once, and protects your own account", async () => {
     const admin = t.actor("campus_admin");
     const teacher = t.actor("teacher");
-    await t.data.staff.updateAccess(admin, teacher.staffId, { role: "desk", blockIds: [], classIds: [] });
+    await t.data.staff.updateAccess(admin, teacher.staffId, { role: "kiosk", blockIds: [] });
     const rows = await t.rows();
-    expect(resolveActor(rows, teacher.staffId, null)).toMatchObject({ role: "desk", classIds: [] });
-    expect(rows.audit_logs.at(-1)).toMatchObject({ action: "staff.updated", detail: "Role changed from teacher to desk" });
+    expect(resolveActor(rows, teacher.staffId, NOW)).toMatchObject({ role: "kiosk", classIds: [] });
+    expect(rows.audit_logs.at(-1)).toMatchObject({ action: "staff.updated", detail: "Role changed from worker to kiosk" });
     await expect(t.data.staff.setStatus(admin, admin.staffId, "inactive")).rejects.toMatchObject(forbidden);
   });
 });

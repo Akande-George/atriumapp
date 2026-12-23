@@ -3,7 +3,7 @@ import { addDays, daysBetween } from "@/lib/dates";
 import { AppError, notFoundError } from "@/lib/errors";
 import { assertCan, can, campusOf } from "@/lib/permissions";
 import type { Actor, Id, SchoolClass, Series } from "@/types";
-import { coversClass, isInCampus } from "./access";
+import { coversLessons, isInCampus } from "./access";
 import { assertPlanDate, describeLesson, lessonsOf, planOf } from "./lessons";
 import type { MockStore, Transaction } from "./store";
 import type { Rows } from "./tables";
@@ -18,7 +18,7 @@ export function canSeeSeries(rows: Rows, actor: Actor, series: Series): boolean 
     !series.archived &&
     can(actor, "lessons.view") &&
     (series.campusId === null || isInCampus(actor, series)) &&
-    seriesClasses(rows, series.id).some((item) => coversClass(actor, item.id))
+    seriesClasses(rows, series.id).some((item) => coversLessons(actor, item.id))
   );
 }
 
@@ -26,7 +26,7 @@ export function canSeeSeries(rows: Rows, actor: Actor, series: Series): boolean 
 export function canEditSeries(rows: Rows, actor: Actor, series: Series): boolean {
   if (!can(actor, "series.manage") || !canSeeSeries(rows, actor, series)) return false;
   if (series.campusId === null) return can(actor, "series.share");
-  return seriesClasses(rows, series.id).every((item) => coversClass(actor, item.id));
+  return seriesClasses(rows, series.id).every((item) => coversLessons(actor, item.id));
 }
 
 export function findSeries(rows: Rows, actor: Actor, id: Id): Series {
@@ -63,7 +63,7 @@ function describe(rows: Rows, actor: Actor, series: Series): SeriesSummary {
 export function createSeriesRepository(store: MockStore): SeriesRepository {
   function saveClasses(tx: Transaction, actor: Actor, seriesId: Id, classIds: Id[]): void {
     const chosen = new Set(classIds);
-    if (chosen.size === 0 || classIds.some((id) => !coversClass(actor, id))) throw new AppError("invalid", "Choose classes from the list.");
+    if (chosen.size === 0 || classIds.some((id) => !coversLessons(actor, id))) throw new AppError("invalid", "Choose classes from the list.");
     const current = tx.rows.series_classes.filter((item) => item.seriesId === seriesId);
     for (const row of current) {
       if (chosen.has(row.classId)) continue;
@@ -159,7 +159,7 @@ export function createSeriesRepository(store: MockStore): SeriesRepository {
           endDate: assertPlanDate(addDays(original.endDate, days)),
           archived: false,
         });
-        const classes = seriesClasses(rows, id).filter((item) => coversClass(actor, item.id));
+        const classes = seriesClasses(rows, id).filter((item) => coversLessons(actor, item.id));
         for (const item of classes) tx.insert("series_classes", { seriesId: copy.id, classId: item.id });
         for (const lesson of lessonsOf(rows, actor, original)) {
           const { topic, biblePassage, memoryVerse, aim, activity, materials, classId } = lesson;

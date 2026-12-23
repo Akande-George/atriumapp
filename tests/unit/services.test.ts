@@ -240,7 +240,8 @@ describe("two services on one day", () => {
     const admin = t.actor("campus_admin");
     const first = await t.data.services.create(admin, { name: "First service", date: TODAY, startTime: "08:00" });
     const second = await t.data.services.create(admin, { name: "Second service", date: TODAY, startTime: "10:00" });
-    const { workerId } = (await t.data.workerAttendance.register(admin, first)).rows[0];
+    const [{ id: workerId }] = (await t.data.workers.list(admin)).filter((item) => item.status === "active");
+    for (const id of [first, second]) await t.schedule(admin, id, { classId: t.actor("teacher").classIds[0] }, [workerId]);
     await t.data.workerAttendance.mark(admin, first, workerId, { status: "late" });
     for (const id of [first, second]) await t.data.services.close(admin, id);
     const report = await t.data.reports.attendance(admin, { from: TODAY, to: TODAY, blockId: null, classId: null });

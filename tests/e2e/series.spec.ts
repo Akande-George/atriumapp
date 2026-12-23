@@ -55,8 +55,8 @@ test("a series is planned, given a file, and one lesson moved with the later one
   await expect(page.locator("main ol a")).toHaveText([/10 Mar.*First step.*Moved/, /17 Mar.*Second step.*Planned/]);
 });
 
-test("a teacher sees this Sunday's lesson but cannot change it", async ({ page }) => {
-  await signIn(page, "Ilorin", /^Teacher/);
+test("a worker sees this Sunday's lesson but cannot change it", async ({ page }) => {
+  await signIn(page, "Ilorin", /^Worker/);
   await expect(page.getByRole("heading", { name: "This Sunday" })).toBeVisible();
   await page.getByRole("region", { name: "This Sunday" }).getByRole("link").first().click();
   await page.waitForURL(/\/lessons\/[0-9a-f-]{36}$/);

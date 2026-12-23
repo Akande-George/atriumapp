@@ -14,7 +14,17 @@
 - Phase 10, final check: done
 - Next: phase 11, connect Supabase. Do not start until asked. The plan is in `SUPABASE-PLAN.md`
 
+- After phase 10, on request: duties per service, schedule with PDF, class reports with PDF, and a new look: done
+
 ## Decisions
+
+- **Nobody belongs to a class.** Accounts are "Worker", "Coordinator" and so on. A worker becomes a teacher or reception only through the schedule of one service (`service_posts`, `service_duties`), worked out in `resolveActor` on every request. The roles `teacher` and `desk` exist only in the session, never in stored accounts.
+- **When a duty gives access:** from the day of the service until it closes, and at most the day after. Someone with two open duties chooses one (`DutySwitcher`), and the choice is kept in the session and checked each time.
+- **Schedule:** a row is a class or joined classes, a door manager, reception, or another job. The first person leads. One person can hold several rows, but never a class and reception at the same service. Each class sits in one row. Changes are written to the audit log without names.
+- **Class reports** follow the church's paper form, one for each class at each service. Children's names come from the register each time and are never saved in the report. Each PDF download is written to the audit log. Campus and overall reports still hold numbers only.
+- **PDFs that can change** (schedule, class report) are sent with `no-store`, so nobody opens an old one.
+- **Demo data saved before schedules** still opens (`upgrade.ts`), but its past services have no duties. `npm run mock:reset` gives a full history.
+- **Look:** taken from a picture the church sent on 23 December 2026: grey frame, white rounded panel, line under the title, pill filters, status chips and tables with "View" and "Download". The orange and the fonts stayed. Use `RecordTable` for a list of records, `FilterSelect` for a filter, and `TextField`'s `action` for a button beside a box.
 
 - **Versions:** Next.js 16.5, React 19, Tailwind 4, shadcn/ui with Radix (`radix-nova` style), Vitest 5. TypeScript stays on 5.x because the lint tools do not support 7 yet.
 - **Install warnings:** three ESLint plugins inside `eslint-config-next` do not list ESLint 10 as supported. npm warns about it, but linting works.
@@ -67,7 +77,14 @@
 ## Assumptions
 
 - The mock store runs in one server process. That is fine for a demo, not for real use.
-- A teacher's access follows their assigned classes. A coordinator's access follows their assigned blocks.
+- A door manager or helper sees no child's record, because the job does not need one.
+- Every worker can see the schedule (names of workers only) and all the campus's lessons, so they can prepare for any class.
+- Coordinators see every worker in the campus. They plan the classes and doors of their own blocks, and jobs that belong to no block, such as reception.
+- A new service starts with the rows of the one before it and nobody in them.
+- Only people on the schedule are expected, so only they are marked absent when a service closes.
+- Someone whose attendance is marked cannot be taken off the schedule until the mark is cleared.
+- The people in a class write its report before the service closes. Coordinators and admins can write it at any time.
+- A coordinator's access follows their assigned blocks.
 - Weeks run Monday to Sunday in the campus timezone.
 - The class list editor changes names and ages. It cannot add or remove classes, because all history points to these 10.
 - Campus admins cannot invite campus admins. Church admin accounts cannot be made in the app.
@@ -97,11 +114,11 @@
 - Kiosk entry screens clear themselves after 60 seconds without a touch.
 - A manual release can be to someone who is not on the list. The name is saved with the sign-in, and only the reason goes in the audit log.
 - "Close kiosk" signs the kiosk out. In the demo that leads back to the demo login.
-- Coordinators see and mark only workers with a class in their blocks. Only admins see workers with no class, and only admins link a sign-in account.
-- A worker with classes in two blocks is counted once, in the block of their first class.
+- Coordinators see and mark attendance for people serving in their blocks and in jobs with no block. Only admins link a sign-in account.
+- A worker with rows in two blocks at one service is counted once, in the block of their class.
 - Closing a service marks unmarked workers absent, as it does for children. Late counts as served in totals and percentages.
 - Marking a worker present or late saves the time now, in the campus timezone. It can be changed while the service is open.
-- All staff in a campus can see worker photos. A worker's classes do not change what their sign-in account can open. That is set under "Staff".
+- All staff in a campus can see worker photos.
 - Coordinators can write to all workers, parents, or their own blocks and classes. They edit only their own announcements. Campus admins edit all in their campus.
 - A block audience is offered only for one campus, because blocks differ between campuses.
 - Teachers see birthdays for their own class and for all workers, but no worker phone numbers.
@@ -131,7 +148,7 @@
 3. Tap "Present", then "Undo". Tap "Try again" on the failed row
 4. Run `npm run dev`, open http://localhost:3000 and sign in as church admin
 5. Pick Uyo in the campus menu, open "Blocks", choose "Two blocks" and finish setup
-6. Sign in as an Ilorin teacher and type `/staff` in the address bar. You should see the no-access page
+6. Sign in as an Ilorin worker and type `/staff` in the address bar. You should see the no-access page
 7. Sign in as Ilorin campus admin, open "Children" and search for `0800 000 0001`. Two children appear
 8. Choose "Register first-timer" and use that phone number. You should be offered the existing family
 9. Open "Review" on the blue banner, choose "Select all" and move the children up
@@ -141,9 +158,9 @@
 13. On the closed service, choose "Correct" beside a child and give a reason
 14. Open a service, sign out, and sign in as Kiosk. Use a phone and PIN from `SETUP.md`, sign in both children and note the code
 15. Choose "Collect children" and enter the code. Sign in as campus admin and open the service. A banner says who is waiting
-16. As Desk, open "Sign-in" to sign in a family without the kiosk
-17. Open "Workers" and add one. In an open service, choose "Worker attendance", mark someone late and change the arrival time
-18. Sign in as a teacher and open "My attendance"
+16. As a worker placed at reception, open "Sign-in" to sign in a family without the kiosk
+17. Open "Workers" and add one. Put them on the schedule of an open service. Then choose "Worker attendance", mark someone late and change the arrival time
+18. Sign in as a worker and open "My attendance"
 19. Open "Birthdays", choose "Send wishes", change the words and open WhatsApp
 20. Open "Announcements" and publish one for parents with a picture. Look at "Parents' page" and the kiosk
 21. As church admin on "All campuses", publish one for two campuses
@@ -156,7 +173,14 @@
 27. At the kiosk, enter a wrong PIN 5 times. It locks for 10 minutes
 28. Open a register and mark a child using only the Tab and Enter keys
 
+29. As campus admin, open a service, choose "Schedule", then "Change schedule". Put "Ilorin Worker 1" in Masterpiece 1 and "Ilorin Worker 2" at reception. Fill in the team and dress code, then "Download PDF"
+30. Sign in as Worker 1. Only Masterpiece 1 shows. Mark children, open "Class reports", write one and download it
+31. Sign in as Worker 3, who has no duty. There is no register and there are no children
+32. Close the service, then sign in as Worker 1 again. The class is no longer open to them
+
 ## Open points
+
+- Should the absent number for one service leave out children who came to the other service that day? It includes them for now.
 
 - Nobody has tested the app with a real screen reader, on a real Android phone or on a real weak connection. The checks were automatic, or simulated in Chrome.
 

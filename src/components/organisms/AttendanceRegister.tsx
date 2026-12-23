@@ -8,8 +8,8 @@ import { AttendanceToggle } from "@/components/molecules/AttendanceToggle";
 import { ChildRow } from "@/components/molecules/ChildRow";
 import { FormDialog } from "@/components/molecules/FormDialog";
 import { PageSection } from "@/components/molecules/PageSection";
+import { FilterSelect } from "@/components/molecules/FilterSelect";
 import { SearchField } from "@/components/molecules/SearchField";
-import { SelectField } from "@/components/molecules/SelectField";
 import { AttendanceCounts } from "@/components/organisms/AttendanceCounts";
 import { CorrectionForm } from "@/components/organisms/CorrectionForm";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -102,10 +102,10 @@ export function AttendanceRegister({ serviceId, isOpen, register: initial, mark,
             <AlertDescription>Keep this page open. Tap &quot;Try again&quot; on each one, or wait for the connection to come back.</AlertDescription>
           </Alert>
         ) : null}
-        <SearchField label="Search the register" placeholder="Search by name" value={search} onValueChange={setSearch} />
-        <div className="grid grid-cols-2 gap-3">
+        <div className="flex flex-wrap gap-3">
+          <SearchField label="Search the register" placeholder="Search by name" value={search} onValueChange={setSearch} />
           {classes.length > 1 ? (
-            <SelectField
+            <FilterSelect
               label="Class"
               placeholder="All classes"
               options={classes.map((item) => ({ value: item.id, label: item.name }))}
@@ -113,7 +113,7 @@ export function AttendanceRegister({ serviceId, isOpen, register: initial, mark,
               onChange={(event) => setClassId(event.target.value)}
             />
           ) : null}
-          <SelectField
+          <FilterSelect
             label="Show"
             placeholder="Everyone"
             options={isOpen ? [{ value: "unmarked", label: "Not marked" }, ...statuses] : statuses}

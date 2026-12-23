@@ -67,8 +67,8 @@ export async function loadWorkerRegisterAction(input: z.input<typeof serviceIdSc
     input,
     changesPage: false,
     run: async (actor, { id }) => {
-      const { rows, others, blocks } = await data.workerAttendance.register(actor, id);
-      return { rows, others, blocks };
+      const { rows, blocks } = await data.workerAttendance.register(actor, id);
+      return { rows, blocks };
     },
   });
 }

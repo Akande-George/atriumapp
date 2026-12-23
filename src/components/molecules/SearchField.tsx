@@ -14,19 +14,19 @@ type SearchFieldProps = {
 export function SearchField({ label, value, onValueChange, placeholder }: SearchFieldProps) {
   const id = useId();
   return (
-    <div className="relative">
+    <div className="relative min-w-0 flex-1 basis-64">
       <label htmlFor={id} className="sr-only">
         {label}
       </label>
       <SearchIcon
         aria-hidden
-        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+        className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground"
       />
       <Input
         id={id}
         type="search"
         autoComplete="off"
-        className="pl-9"
+        className="rounded-full pl-10"
         value={value}
         placeholder={placeholder}
         onChange={(event) => onValueChange(event.target.value)}

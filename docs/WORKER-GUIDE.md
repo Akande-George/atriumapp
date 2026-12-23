@@ -4,17 +4,18 @@
 
 1. Sign in on your phone. Your campus name is at the top.
 2. **Coordinator or admin:** open "Services" and choose "Open a service".
-3. Place the kiosk near the door and sign it in as the kiosk.
+3. Choose "Schedule", then "Change schedule", and say who serves where. **Teachers and reception can use the app only after this.** Send the team the PDF.
+4. Place the kiosk near the door and sign it in as the kiosk.
 
 ## When a family arrives
 
 1. At the kiosk, the parent enters their phone number and family PIN, then chooses the children.
 2. A **pickup code** appears. The parent must keep it. A photo of the screen is fine.
-3. **First visit, or no PIN?** Send them to the desk. Search first, in case the family is already there. If not, choose "Register first-timer".
+3. **First visit, or no PIN?** Send them to reception. Search first, in case the family is already there. If not, choose "Register first-timer".
 
 ## In class (teachers)
 
-1. Open "Services" and choose today's service.
+1. Your duty is on the home page. Open "Services" and choose today's service.
 2. Tap **Present** beside each child who is with you. Tapped by mistake? Tap **Undo**.
 3. A red triangle beside a child's name means allergies or care notes. Open the child and choose "Show care notes".
 4. **Weak internet?** Keep going. If a mark says "Try again", leave the page open. It is sent when the connection returns.
@@ -30,14 +31,15 @@
 
 ## At the end
 
-1. **Coordinator or admin:** record worker attendance, then choose "Close service". It will not close while a child is still signed in.
-2. Open "Service report", write the remarks and save. A campus admin submits it.
+1. **Each class:** open "Class reports" in the service, answer the questions and save. Do this before the service is closed.
+2. **Coordinator or admin:** record worker attendance, then choose "Close service". It will not close while a child is still signed in.
+3. Open "Service report", write the remarks and save. A campus admin submits it.
 
 ## Always
 
 - Never share your sign-in, a family's PIN or a pickup code.
 - Never take a photo of a child's record, or send one on WhatsApp.
-- Never write a child's name in a report or announcement.
+- Never type a child's name in a report or announcement. The class report fills in the names itself, so share its PDF only with that class's workers and leaders.
 - Sign out on a shared phone.
 - Something wrong with a child's safety? Tell your coordinator in person, straight away.
 

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ClassTag } from "@/components/atoms/ClassTag";
 import { StatusDot } from "@/components/atoms/StatusDot";
 import { ContactButtons } from "@/components/molecules/ContactButtons";
 import { DetailList } from "@/components/molecules/DetailList";
@@ -41,9 +40,6 @@ export default async function WorkerPage({ params }: PageProps<"/workers/[id]">)
       summary={
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <span>{worker.roleTitle}</span>
-          {worker.classes.map((item) => (
-            <ClassTag key={item.id} name={item.name} group={item.group} className="text-sm" />
-          ))}
           <StatusDot tone={worker.status === "active" ? "success" : "neutral"} label={worker.status === "active" ? "Active" : "Inactive"} />
         </div>
       }
@@ -73,7 +69,7 @@ export default async function WorkerPage({ params }: PageProps<"/workers/[id]">)
           percentage={history.percentage}
           entries={history.entries.map((entry) => ({
             ...entry,
-            detail: [entry.serviceName, entry.arrivalTime && `arrived ${entry.arrivalTime}`].filter(Boolean).join(", "),
+            detail: [entry.serviceName, entry.place, entry.arrivalTime && `arrived ${entry.arrivalTime}`].filter(Boolean).join(", "),
           }))}
         />
       </PageSection>

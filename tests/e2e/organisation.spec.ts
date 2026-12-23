@@ -1,4 +1,4 @@
-import { expect, expectAccessible, expectNoOverflow, signIn, test } from "./helpers";
+import { expect, expectAccessible, expectNoOverflow, openService, putOnDuty, signIn, test } from "./helpers";
 
 const ADMIN_PAGES = ["/dashboard", "/staff", "/setup", "/settings", "/campuses", "/classes", "/choose-campus"];
 
@@ -30,16 +30,18 @@ for (const width of [360, 768, 1280]) {
 }
 
 const MENUS: Record<string, string[]> = {
-  Coordinator: ["Home", "Services", "Sign-in", "Children", "Workers", "Lessons", "Birthdays", "Announcements", "Reports"],
-  Teacher: ["Home", "Services", "Children", "My attendance", "Lessons", "Birthdays"],
-  Desk: ["Home", "Sign-in", "Children", "Birthdays"],
+  Coordinator: ["Home", "Services", "Sign-in", "Children", "Schedule", "Workers", "Lessons", "Birthdays", "Announcements", "Reports"],
+  Worker: ["Home", "Schedule", "My attendance", "Lessons", "Birthdays"],
 };
 
 test("each role lands in the right place and sees only its own menu", async ({ page }) => {
   await signIn(page, "Ilorin", "Campus admin");
   const menu = page.getByRole("navigation", { name: "Main" });
-  await expect(menu.getByRole("link")).toHaveText(["Home", "Services", "Sign-in", "Children", "Workers", "Lessons", "Birthdays", "Announcements", "Reports", "Staff", "Blocks", "Settings"]);
+  await expect(menu.getByRole("link")).toHaveText(["Home", "Services", "Sign-in", "Children", "Schedule", "Workers", "Lessons", "Birthdays", "Announcements", "Reports", "Staff", "Blocks", "Settings"]);
   await expect(page.getByText("Demo data").filter({ visible: true })).toBeVisible();
+  // A long menu scrolls by itself, so signing out is always in reach.
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeInViewport({ ratio: 1 });
   await expect(page.getByLabel("Campus", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login$/);
@@ -49,6 +51,16 @@ test("each role lands in the right place and sees only its own menu", async ({ p
     await signIn(page, "Ilorin", new RegExp(`^${role}`));
     await expect(menu.getByRole("link")).toHaveText(MENUS[role]);
   }
+
+  // A duty changes the menu for that service.
+  await signIn(page, "Ilorin", "Campus admin");
+  const service = await openService(page);
+  await putOnDuty(page, service, "Masterpiece 1");
+  await putOnDuty(page, service, "Reception", "Ilorin Worker 2");
+  await signIn(page, "Ilorin", /^Worker.*Masterpiece 1/);
+  await expect(menu.getByRole("link")).toHaveText(["Home", "Services", "Children", "Schedule", "My attendance", "Lessons", "Birthdays"]);
+  await signIn(page, "Ilorin", /^Worker.*Reception/);
+  await expect(menu.getByRole("link")).toHaveText(["Home", "Sign-in", "Children", "Schedule", "My attendance", "Lessons", "Birthdays"]);
 
   await page.context().clearCookies();
   await signIn(page, "Ilorin", "Kiosk");
@@ -61,8 +73,8 @@ test.describe("pages a role may not open", () => {
   test.use({ expectedErrors: [/403/] });
 
   test("typing the address shows the no-access page", async ({ page }) => {
-    await signIn(page, "Ilorin", /^Teacher/);
-    for (const path of ["/staff", "/setup", "/settings", "/campuses", "/classes"]) {
+    await signIn(page, "Ilorin", /^Worker/);
+    for (const path of ["/staff", "/setup", "/settings", "/campuses", "/classes", "/children", "/services", "/sign-in", "/workers"]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { name: "You do not have access to this page" })).toBeVisible();
     }
@@ -71,6 +83,10 @@ test.describe("pages a role may not open", () => {
     for (const path of ["/campuses", "/classes"]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { name: "You do not have access to this page" })).toBeVisible();
+      // A page without a title still keeps its distance from the edge of the panel.
+      const message = (await page.locator("#main > *").first().boundingBox())!;
+      const panel = (await page.locator("#main").boundingBox())!;
+      expect(message.y - panel.y).toBeGreaterThanOrEqual(24);
     }
   });
 });
@@ -103,7 +119,7 @@ test("a church admin sets up a new campus with two blocks", async ({ page }) => 
   await expect(page.getByText("This campus is not set up yet")).toHaveCount(0);
 });
 
-test("a campus admin invites a teacher, and the change is still there after a reload", async ({ page }) => {
+test("a campus admin invites a worker, and the change is still there after a reload", async ({ page }) => {
   await signIn(page, "Lagos (Maryland)", "Campus admin");
   await page.goto("/staff");
   await page.getByRole("button", { name: "Invite staff" }).click();
@@ -114,8 +130,7 @@ test("a campus admin invites a teacher, and the change is still there after a re
 
   await dialog.getByLabel("Full name").fill("Testina Sample");
   await dialog.getByLabel("Email").fill("testina@example.com");
-  await dialog.getByLabel("Role").selectOption("teacher");
-  await dialog.getByLabel("Masterpiece 1").check();
+  await dialog.getByLabel("Role").selectOption("worker");
   await dialog.getByRole("button", { name: "Invite" }).click();
   await expect(dialog).toHaveCount(0);
 

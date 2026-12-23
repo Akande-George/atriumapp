@@ -2,12 +2,13 @@ import type { AttendanceReport, CampusTotals, Period, ReportFilter, ReportReposi
 import { attendancePercentage, countAttendance, countWorkers, oneADay, workerPercentage } from "@/lib/attendance";
 import { assertCan, campusOf } from "@/lib/permissions";
 import type { Actor, Child, ChildAttendance, Id, Service, Worker, WorkerAttendance } from "@/types";
-import { canSeeChild, childName, coversClass, todayAt } from "./access";
+import { canSeeChild, childName, coversClass, servesAt, todayAt } from "./access";
 import { audit } from "./audit";
 import { latestReport } from "./service-reports";
+import { classIdsOf, postsFor } from "./schedule-rules";
 import type { MockStore } from "./store";
 import type { Rows } from "./tables";
-import { canSeeWorker } from "./workers";
+import { coversRecord } from "./workers";
 
 const TREND_LENGTH = 8;
 
@@ -52,13 +53,12 @@ function build(rows: Rows, actor: Actor, campusId: Id, filter: ReportFilter): At
     .sort(byService);
 
   const workers = new Map(rows.workers.map((item) => [item.id, item]));
-  const inClass = new Set(rows.worker_class_assignments.filter((item) => item.classId === filter.classId).map((item) => item.workerId));
   const workerRecords = rows.worker_attendance.filter(
     (item) =>
       order.has(item.serviceId) &&
-      (canSeeWorker(rows, actor, workers.get(item.workerId) as Worker) || (item.blockId !== null && actor.blockIds.includes(item.blockId))) &&
+      coversRecord(actor, item) &&
       (!filter.blockId || item.blockId === filter.blockId) &&
-      (!filter.classId || inClass.has(item.workerId)),
+      (!filter.classId || classIdsOf(postsFor(rows, item.serviceId, item.workerId)).includes(filter.classId)),
   );
 
   /** Totals for one person go by day, because nobody is expected at every service of a day. */
@@ -99,7 +99,6 @@ function build(rows: Rows, actor: Actor, campusId: Id, filter: ReportFilter): At
     }),
     workers: [...groupBy(workerRecords, (item) => item.workerId)]
       .map(([workerId, own]) => ({ worker: workers.get(workerId) as Worker, own }))
-      .filter(({ worker }) => canSeeWorker(rows, actor, worker))
       .map(({ worker, own }) => ({
         workerId: worker.id,
         name: worker.fullName,
@@ -207,7 +206,7 @@ export function createReportRepository(store: MockStore): ReportRepository {
         const recordsOf = (serviceId: Id) => rows.child_attendance.filter((item) => item.serviceId === serviceId && coversClass(actor, item.classId));
         return {
           today: services
-            .filter((item) => item.date === today)
+            .filter((item) => item.date === today && servesAt(actor, item.id))
             .reverse()
             .map(({ id, name, startTime, status }) => {
               const records = recordsOf(id);

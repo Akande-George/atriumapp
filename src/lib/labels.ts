@@ -1,13 +1,16 @@
-import type { AnnouncementStatus, ChildAttendanceStatus, ChildStatus, Gender, LessonStatus, Role, StaffStatus, WorkerAttendanceStatus } from "@/types";
+import type { AnnouncementStatus, ChildAttendanceStatus, ChildStatus, Gender, LessonStatus, PostKind, Role, StaffStatus, WorkerAttendanceStatus } from "@/types";
 
 export const ROLE_LABELS: Record<Role, string> = {
   church_admin: "Church admin",
   campus_admin: "Campus admin",
   coordinator: "Coordinator",
+  worker: "Worker",
   teacher: "Teacher",
-  desk: "Desk",
+  desk: "Reception",
   kiosk: "Kiosk",
 };
+
+export const POST_KIND_LABELS: Record<PostKind, string> = { class: "Class", door: "Door manager", reception: "Reception", other: "Another job" };
 
 export const STAFF_STATUS_LABELS: Record<StaffStatus, string> = {
   invited: "Invited",

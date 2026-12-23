@@ -4,6 +4,7 @@ import { StatusDot } from "@/components/atoms/StatusDot";
 import { AttendanceRegister } from "@/components/organisms/AttendanceRegister";
 import { ServiceControls } from "@/components/organisms/ServiceControls";
 import { DetailPageTemplate } from "@/components/templates/DetailPageTemplate";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { data } from "@/data";
 import {
@@ -24,6 +25,8 @@ export default async function ServicePage({ params }: PageProps<"/services/[id]"
   const { id } = await params;
   const { service, ...register } = await loadOrStop(data.attendance.register(actor, id));
   const isOpen = service.status === "open";
+  const canPlan = can(actor, "workers.manage");
+  const nobodyYet = isOpen && canPlan && (await data.schedules.get(actor, id)).rows.every((row) => row.people.length === 0);
   const { name, date, startTime } = service;
 
   return (
@@ -45,11 +48,17 @@ export default async function ServicePage({ params }: PageProps<"/services/[id]"
               <Link href={`/services/${id}/pickup`}>Pickup</Link>
             </Button>
           ) : null}
-          {can(actor, "workers.manage") ? (
+          <Button asChild variant="outline">
+            <Link href={`/schedule/${id}`}>Schedule</Link>
+          </Button>
+          {canPlan ? (
             <Button asChild variant="outline">
               <Link href={`/services/${id}/workers`}>Worker attendance</Link>
             </Button>
           ) : null}
+          <Button asChild variant="outline">
+            <Link href={`/services/${id}/class-reports`}>Class reports</Link>
+          </Button>
           {!isOpen && can(actor, "reports.view") ? (
             <Button asChild variant="outline">
               <Link href={`/services/${id}/report`}>Service report</Link>
@@ -70,6 +79,20 @@ export default async function ServicePage({ params }: PageProps<"/services/[id]"
         </div>
       }
     >
+      {nobodyYet ? (
+        <Alert>
+          <AlertTitle>Nobody is on the schedule yet</AlertTitle>
+          <AlertDescription>
+            <p>
+              Teachers and reception can use the app for this service only after you{" "}
+              <Link href={`/schedule/${id}/edit`} className="underline underline-offset-4">
+                say who serves where
+              </Link>
+              .
+            </p>
+          </AlertDescription>
+        </Alert>
+      ) : null}
       <AttendanceRegister
         // A correction or closing changes what the server holds, so the register starts again from it.
         key={`${service.status}-${isOpen ? "" : register.rows.map((row) => row.status?.[0]).join("")}`}

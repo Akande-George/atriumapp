@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { StatusDot } from "@/components/atoms/StatusDot";
 import { WorkerRegister } from "@/components/organisms/WorkerRegister";
 import { DetailPageTemplate } from "@/components/templates/DetailPageTemplate";
+import { Button } from "@/components/ui/button";
 import { data } from "@/data";
 import { loadOrStop, requireCampusPage } from "@/features/session";
 import { correctWorkerAction, loadWorkerRegisterAction, markWorkerAction } from "@/features/workers/actions";
@@ -25,6 +27,11 @@ export default async function ServiceWorkersPage({ params }: PageProps<"/service
           </span>
           <StatusDot tone={isOpen ? "success" : "neutral"} label={isOpen ? "Open" : "Closed"} />
         </p>
+      }
+      action={
+        <Button asChild variant="outline">
+          <Link href={isOpen ? `/schedule/${id}/edit` : `/schedule/${id}`}>{isOpen ? "Change schedule" : "Schedule"}</Link>
+        </Button>
       }
     >
       <WorkerRegister

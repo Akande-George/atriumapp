@@ -28,13 +28,14 @@ Atrium does not delete anything by itself. Fill in this table with your adviser.
 | Photos | Delete on leaving? | |
 | Attendance | Keep the numbers but remove the names after a time? | |
 | Sign-in and collection records | How long, in case of a safeguarding question? | |
+| Class reports and duty schedules | How long after the service? Class report PDFs name children | |
 | Workers who left | How long? | |
 | Audit log | How long? | |
 | Backups | How long until a deleted record is gone from them too? | |
 
 Safeguarding rules or an insurer may require some records to be kept longer. Ask before choosing short periods.
 
-An admin can permanently delete one child after a parent's request. It also removes attendance, sign-ins, consents and history. Copies already exported or printed must be deleted by hand.
+An admin can permanently delete one child after a parent's request. It also removes attendance, sign-ins, consents and history. Copies already exported or printed must be deleted by hand. That includes class report PDFs. Also read the written answers in that class's reports, in case someone typed the child's name.
 
 ## Nigeria: Nigeria Data Protection Act 2023
 

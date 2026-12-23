@@ -22,7 +22,7 @@ type CareNotesPanelProps = {
   childId: string;
   hasAlert: boolean;
   countryCode: string;
-  /** Desk staff see only the pickup warning. */
+  /** Reception sees only the pickup warning. */
   pickupWarningOnly: boolean;
   view: ServerAction<{ id: string }, CareNotes>;
 };

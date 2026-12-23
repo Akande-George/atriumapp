@@ -14,7 +14,7 @@ type Calls = {
   [Repository in Exclude<keyof DataLayer, "auth">]: { [Method in keyof DataLayer[Repository]]: { refused: Call; as?: string } | { nothingForeign: Call } };
 };
 
-const ROLES: Role[] = ["campus_admin", "coordinator", "teacher", "desk", "kiosk"];
+const ROLES: Role[] = ["campus_admin", "coordinator", "worker", "teacher", "desk", "kiosk"];
 const REFUSALS = ["not_found", "forbidden"];
 /** The first name of the Ilorin child and worker used here. Nobody else has it. */
 const MARKER = "Onlyinilorin";
@@ -98,8 +98,15 @@ beforeEach(async () => {
     birthYear: null,
     roleTitle: "Teacher",
     dateJoined: TODAY,
-    classIds: [foreignChild.classId],
   });
+  await data.schedules.saveDetails(ilorin, openService, { team: MARKER, arrivalTime: null, dressCode: null, note: null });
+  const classPost = async (actor: Actor, serviceId: Id) =>
+    (await data.schedules.get(actor, serviceId)).rows.find((row) => row.classIds.includes(foreignChild.classId))!.postId;
+  const postId = await classPost(ilorin, openService);
+  const ownPostId = await classPost(lagos, ownService);
+  await data.schedules.addPerson(ilorin, postId, foreignWorker);
+  const classTexts = { lesson: MARKER, response: null, observations: null, challenges: null, suggestions: null, itemsToReplace: null };
+  await data.classReports.save(ilorin, openService, foreignChild.classId, classTexts);
   const seriesId = await data.series.create(ilorin, seriesInput);
   const lessonInput = {
     topic: "Ilorin lesson",
@@ -126,7 +133,7 @@ beforeEach(async () => {
   const reportId = rows.service_reports.find((item) => item.campusId === ilorin.campusId)!.id;
   const fileId = rows.lesson_files.find((item) => item.lessonId === lessonId)!.fileId;
   const imageId = rows.announcements.find((item) => item.id === announcementId)!.imageFileId!;
-  const staffId = rows.staff_profiles.find((item) => item.campusId === ilorin.campusId && item.role === "teacher")!.id;
+  const staffId = rows.staff_profiles.find((item) => item.campusId === ilorin.campusId && item.role === "worker")!.id;
   const campusId = ilorin.campusId!;
   const campusInput = { name: "Changed", address: "", timezone: "Africa/Lagos", phoneCountryCode: "+234", logoText: "x" };
   const newChild = { ...child, classId: null, classReason: null, care, photoConsent: null, consentGivenBy: "Someone" };
@@ -139,7 +146,6 @@ beforeEach(async () => {
     birthYear: null,
     roleTitle: "Teacher",
     dateJoined: TODAY,
-    classIds: [foreignChild.classId],
   };
 
   const NAMES: TableName[] = Object.keys(rows) as TableName[];
@@ -178,9 +184,9 @@ beforeEach(async () => {
       list: { nothingForeign: (a) => data.staff.list(a) },
       invite: {
         refused: (a) =>
-          data.staff.invite(a, { fullName: "New", email: "new@example.com", role: "coordinator", blockIds: [blockId], classIds: [] }),
+          data.staff.invite(a, { fullName: "New", email: "new@example.com", role: "coordinator", blockIds: [blockId] }),
       },
-      updateAccess: { refused: (a) => data.staff.updateAccess(a, staffId, { role: "desk", blockIds: [], classIds: [] }) },
+      updateAccess: { refused: (a) => data.staff.updateAccess(a, staffId, { role: "kiosk", blockIds: [] }) },
       setStatus: { refused: (a) => data.staff.setStatus(a, staffId, "inactive") },
     },
     children: {
@@ -229,6 +235,24 @@ beforeEach(async () => {
       create: { nothingForeign: (a) => data.services.create(a, { ...today, name: "Another" }) },
       update: { refused: (a) => data.services.update(a, openService, { ...today, name: "Changed" }) },
       close: { refused: (a) => data.services.close(a, openService) },
+    },
+    schedules: {
+      list: { nothingForeign: (a) => data.schedules.list(a) },
+      get: { refused: (a) => data.schedules.get(a, openService) },
+      plan: { refused: (a) => data.schedules.plan(a, openService) },
+      saveDetails: { refused: (a) => data.schedules.saveDetails(a, openService, { team: "Changed", arrivalTime: null, dressCode: null, note: null }) },
+      savePost: { refused: (a) => data.schedules.savePost(a, openService, postId, { kind: "class", name: "", classIds: [foreignChild.classId], blockId: null }) },
+      removePost: { refused: (a) => data.schedules.removePost(a, postId) },
+      addPerson: { refused: (a) => data.schedules.addPerson(a, postId, own("workers")) },
+      removePerson: { refused: (a) => data.schedules.removePerson(a, postId, foreignWorker) },
+      makeLead: { refused: (a) => data.schedules.makeLead(a, postId, foreignWorker) },
+      mine: { nothingForeign: (a) => data.schedules.mine(a) },
+    },
+    classReports: {
+      list: { refused: (a) => data.classReports.list(a, openService) },
+      get: { refused: (a) => data.classReports.get(a, openService, foreignChild.classId) },
+      save: { refused: (a) => data.classReports.save(a, openService, foreignChild.classId, classTexts) },
+      download: { refused: (a) => data.classReports.download(a, openService, null) },
     },
     attendance: {
       register: { refused: (a) => data.attendance.register(a, openService) },
@@ -323,6 +347,9 @@ beforeEach(async () => {
   };
 
   mixed = {
+    "own schedule, their worker": (a) => data.schedules.addPerson(a, ownPostId, foreignWorker),
+    "own schedule, their row": (a) => data.schedules.savePost(a, ownService, postId, { kind: "class", name: "", classIds: [foreignChild.classId], blockId: null }),
+    "own schedule, their block": (a) => data.schedules.savePost(a, ownService, null, { kind: "door", name: "Door", classIds: [], blockId }),
     "own service, their child": (a) => data.attendance.mark(a, ownService, foreignChild.id, "present"),
     "own service, their worker": (a) => data.workerAttendance.mark(a, ownService, worker.id, { status: "present" }),
     "own service, their family": (a) => data.signIns.signIn(a, ownService, familyId, [foreignChild.id]),
@@ -333,10 +360,9 @@ beforeEach(async () => {
     "own class plan, their block": (a) => data.setup.assignClass(a, foreignChild.classId, blockId),
     "own announcement, their block": (a) => data.announcements.save(a, null, { ...announcement, audience: "block", blockId }),
     "own staff member, their block": (a) =>
-      data.staff.updateAccess(a, rows.staff_profiles.find((item) => item.campusId === lagos.campusId && item.role === "teacher")!.id, {
+      data.staff.updateAccess(a, rows.staff_profiles.find((item) => item.campusId === lagos.campusId && item.role === "worker")!.id, {
         role: "coordinator",
         blockIds: [blockId],
-        classIds: [],
       }),
   };
 });

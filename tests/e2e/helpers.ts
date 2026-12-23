@@ -41,6 +41,19 @@ export async function openService(page: Page): Promise<string> {
   return page.url();
 }
 
+/** Worker 1 of a campus has an account, and starts with no duty. */
+export const WORKER = "Ilorin Worker 1";
+
+/** Puts someone in a row of the service's schedule, signed in as an admin. Returns to the service page. */
+export async function putOnDuty(page: Page, service: string, row: string, person = WORKER) {
+  await page.goto(`/schedule/${service.split("/").at(-1)}/edit`);
+  const card = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: row, exact: true }) });
+  const option = card.getByRole("combobox").locator("option", { hasText: person });
+  await card.getByRole("combobox").selectOption((await option.getAttribute("value"))!);
+  await expect(card.getByRole("button", { name: `Take ${person} off ${row}` })).toBeVisible();
+  await page.goto(service);
+}
+
 export async function expectNoOverflow(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, `sideways scroll on ${page.url()}`).toBe(0);

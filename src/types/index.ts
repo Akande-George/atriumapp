@@ -15,8 +15,11 @@ export type RecordBase = {
   createdBy: Id | null;
 };
 
-export const ROLES = ["church_admin", "campus_admin", "coordinator", "teacher", "desk", "kiosk"] as const;
-export type Role = (typeof ROLES)[number];
+/** What an account can be. Nobody is permanently a teacher or on the desk. */
+export const ACCOUNT_ROLES = ["church_admin", "campus_admin", "coordinator", "worker", "kiosk"] as const;
+export type AccountRole = (typeof ACCOUNT_ROLES)[number];
+/** What someone is right now. A worker becomes a teacher or the desk through their duty at a service. */
+export type Role = AccountRole | "teacher" | "desk";
 
 export type Campus = RecordBase & {
   name: string;
@@ -58,16 +61,15 @@ export type StaffProfile = RecordBase & {
   campusId: Id | null;
   fullName: string;
   email: string;
-  role: Role;
+  role: AccountRole;
   status: StaffStatus;
 };
 
-/** One row per block (coordinators) or per class (teachers). */
+/** The blocks a coordinator looks after. */
 export type StaffAssignment = RecordBase & {
   campusId: Id;
   staffId: Id;
-  blockId: Id | null;
-  classId: Id | null;
+  blockId: Id;
 };
 
 export type Family = RecordBase & {
@@ -228,7 +230,45 @@ export type Worker = RecordBase & {
   status: "active" | "inactive";
 };
 
-export type WorkerClassAssignment = RecordBase & { campusId: Id; workerId: Id; classId: Id };
+export const POST_KINDS = ["class", "door", "reception", "other"] as const;
+export type PostKind = (typeof POST_KINDS)[number];
+
+/** One row of a service's schedule. A class row may join classes. Only class and reception rows open anything in the app. */
+export type ServicePost = RecordBase & {
+  campusId: Id;
+  serviceId: Id;
+  kind: PostKind;
+  /** Empty for a class row, which takes the names of its classes. */
+  name: string;
+  classIds: Id[];
+  /** For a row that is not a class. Null when it serves the whole campus. */
+  blockId: Id | null;
+  position: number;
+};
+
+/** One person in one row. Someone may be in several rows of a service. The first person in a row leads it. */
+export type ServiceDuty = RecordBase & { campusId: Id; serviceId: Id; postId: Id; workerId: Id; position: number };
+
+/** What the whole team needs to know for one service. */
+export type ServiceSchedule = RecordBase & {
+  campusId: Id;
+  serviceId: Id;
+  team: string | null;
+  arrivalTime: ClockTime | null;
+  dressCode: string | null;
+  note: string | null;
+};
+
+/** What a class's workers write after a service. */
+export type ClassReportTexts = {
+  lesson: string | null;
+  response: string | null;
+  observations: string | null;
+  challenges: string | null;
+  suggestions: string | null;
+  itemsToReplace: string | null;
+};
+export type ClassReport = RecordBase & ClassReportTexts & { campusId: Id; serviceId: Id; classId: Id; savedByName: string };
 
 export type WorkerAttendanceStatus = "present" | "late" | "absent" | "excused";
 export type WorkerAttendance = RecordBase & {
@@ -417,6 +457,8 @@ export type Actor = {
   campusId: Id | null;
   blockIds: Id[];
   classIds: Id[];
+  /** The one service a teacher or desk person may open. Null for everyone whose access does not come from a duty. */
+  dutyServiceId: Id | null;
   /** This sign-in on this device. Used to limit guessing at a kiosk. */
   deviceId: string;
 };

@@ -5,6 +5,7 @@ import { AppError, notFoundError } from "@/lib/errors";
 import { assertCan, can, campusOf } from "@/lib/permissions";
 import type { Actor, Announcement, AnnouncementStatus, Campus, Id, IsoDate } from "@/types";
 import { coversClass, isInCampus, todayAt } from "./access";
+import { blockOfPost, classIdsOf, openDuties } from "./schedule-rules";
 import type { MockStore } from "./store";
 import type { Rows } from "./tables";
 
@@ -29,11 +30,13 @@ const live = (rows: Rows, campusId: Id, today: IsoDate): Announcement[] =>
     .filter((item) => !item.archived && reachesCampus(item, campusId) && statusOf(item, today) === "published")
     .sort(inOrder);
 
-function isFor(actor: Actor, item: Announcement): boolean {
+/** A worker gets the words for a class or its block once they have a duty there, so they can read them before the day. */
+function isFor(rows: Rows, actor: Actor, item: Announcement): boolean {
   if (item.audience === "parents") return false;
   if (item.audience === "workers" || actor.role === "church_admin" || actor.role === "campus_admin") return true;
-  if (item.audience === "block") return actor.blockIds.includes(item.blockId as Id);
-  return actor.classIds.includes(item.classId as Id);
+  const posts = openDuties(rows, actor.staffId).flatMap((duty) => duty.posts);
+  if (item.audience === "class") return [...actor.classIds, ...classIdsOf(posts)].includes(item.classId as Id);
+  return actor.blockIds.includes(item.blockId as Id) || posts.some((post) => blockOfPost(rows, post) === item.blockId);
 }
 
 /** The picture follows the words: leaders see what is in their list, everyone else only what is on their dashboard. */
@@ -41,7 +44,7 @@ export function canSeeAnnouncement(rows: Rows, actor: Actor, item: Announcement,
   if (item.archived) return false;
   const { campusId } = actor;
   if (can(actor, "announcements.manage")) return campusId === null || reachesCampus(item, campusId);
-  return campusId !== null && live(rows, campusId, todayAt(rows, campusId, now)).includes(item) && isFor(actor, item);
+  return campusId !== null && live(rows, campusId, todayAt(rows, campusId, now)).includes(item) && isFor(rows, actor, item);
 }
 
 /** Admins edit everything in their campus. A coordinator edits only their own. Church-wide ones are for church admins. */
@@ -163,7 +166,7 @@ export function createAnnouncementRepository(store: MockStore, storage: FileStor
       return store.read((rows) => {
         const read = new Set(rows.announcement_reads.filter((item) => item.staffId === actor.staffId).map((item) => item.announcementId));
         return live(rows, campusId, todayFor(rows, actor))
-          .filter((item) => isFor(actor, item))
+          .filter((item) => isFor(rows, actor, item))
           .map(({ id, title, message, imageFileId, pinned, publishOn }) => ({
             id,
             title,
@@ -180,7 +183,7 @@ export function createAnnouncementRepository(store: MockStore, storage: FileStor
       assertCan(actor, "staffArea.view");
       const campusId = campusOf(actor);
       await store.write(actor.staffId, (tx) => {
-        const found = live(tx.rows, campusId, todayFor(tx.rows, actor)).find((item) => item.id === id && isFor(actor, item));
+        const found = live(tx.rows, campusId, todayFor(tx.rows, actor)).find((item) => item.id === id && isFor(tx.rows, actor, item));
         if (!found) throw notFoundError();
         if (tx.rows.announcement_reads.some((item) => item.announcementId === id && item.staffId === actor.staffId)) return;
         tx.insert("announcement_reads", { announcementId: id, staffId: actor.staffId });

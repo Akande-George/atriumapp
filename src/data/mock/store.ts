@@ -5,7 +5,8 @@ import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { AppError, notFoundError } from "@/lib/errors";
 import type { Id, RecordBase } from "@/types";
-import { emptyRows, RULES, TABLE_NAMES, type Rows, type TableName, type Tables } from "./tables";
+import { RULES, TABLE_NAMES, type Rows, type TableName, type Tables } from "./tables";
+import { upgradeSaved } from "./upgrade";
 
 type NewRow<Name extends TableName> = Omit<Tables[Name], keyof RecordBase> & Partial<RecordBase>;
 
@@ -145,7 +146,7 @@ export class MockStore {
     if (this.file && existsSync(this.file)) {
       this.savedAt = await this.modifiedAt();
       const saved = JSON.parse(await readFile(this.file, "utf8")) as Partial<Rows>;
-      return { ...emptyRows(), ...saved };
+      return upgradeSaved(saved);
     }
     const fresh = await this.seed();
     await this.save(fresh);

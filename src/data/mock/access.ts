@@ -16,10 +16,16 @@ export function isInCampus(actor: Actor, record: { campusId: Id | null }): boole
   return (actor.role === "church_admin" && actor.campusId === null) || record.campusId === actor.campusId;
 }
 
-/** Coordinators and teachers are limited to their classes. Other staff see their whole campus. */
+/** Coordinators and teachers are limited to their classes, and a worker without a duty has none. Other staff see their whole campus. */
 export function coversClass(actor: Actor, classId: Id): boolean {
-  return (actor.role !== "coordinator" && actor.role !== "teacher") || actor.classIds.includes(classId);
+  return !["coordinator", "teacher", "worker"].includes(actor.role) || actor.classIds.includes(classId);
 }
+
+/** Lessons hold nothing about children, and nobody knows their next class for long, so workers see every class's lessons. */
+export const coversLessons = (actor: Actor, classId: Id): boolean => actor.role !== "coordinator" || actor.classIds.includes(classId);
+
+/** A duty opens one service and no other. */
+export const servesAt = (actor: Actor, serviceId: Id): boolean => actor.dutyServiceId === null || actor.dutyServiceId === serviceId;
 
 export const canSeeChild = (actor: Actor, child: Child): boolean => isInCampus(actor, child) && coversClass(actor, child.classId);
 

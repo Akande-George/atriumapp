@@ -25,7 +25,6 @@ export default async function NewWorkerPage() {
           birthMonth: "",
           birthYear: "",
           dateJoined: todayIn(campus.timezone),
-          classIds: [],
           ...(options.accounts ? { staffId: "" } : {}),
         }}
         save={createWorkerAction}

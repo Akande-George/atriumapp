@@ -11,12 +11,11 @@ export const metadata: Metadata = { title: "Workers" };
 
 export default async function WorkersPage() {
   const actor = await requireCampusPage("workers.manage");
-  const [workers, layout] = await Promise.all([data.workers.list(actor), data.setup.getLayout(actor)]);
-  const blocks = layout.blocks.filter((block) => actor.role !== "coordinator" || actor.blockIds.includes(block.id));
+  const workers = await data.workers.list(actor);
   return (
     <ListPageTemplate
       title="Workers"
-      description="People who serve in children's church. Attendance is marked inside each service."
+      description="People who serve in children's church. Say where each one serves in the schedule of a service."
       action={
         <Button asChild>
           <Link href="/workers/new">Add worker</Link>
@@ -24,9 +23,9 @@ export default async function WorkersPage() {
       }
     >
       {workers.length === 0 ? (
-        <EmptyState title="No workers yet" description="Add the people who serve in your classes." />
+        <EmptyState title="No workers yet" description="Add the people who serve in your campus." />
       ) : (
-        <WorkerList key={actor.campusId} items={workers} blocks={blocks} />
+        <WorkerList key={actor.campusId} items={workers} />
       )}
     </ListPageTemplate>
   );

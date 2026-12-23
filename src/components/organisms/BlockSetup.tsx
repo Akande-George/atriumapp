@@ -69,33 +69,34 @@ export function BlockSetup({ setupComplete, blocks, classes, actions }: BlockSet
                 <li key={block.id} className="p-4">
                   <form
                     key={block.name}
-                    className="flex flex-wrap items-end gap-3"
                     onSubmit={(event) => {
                       event.preventDefault();
                       rename.run({ blockId: block.id, name: String(new FormData(event.currentTarget).get("name")) });
                     }}
                   >
-                    <div className="min-w-0 flex-1 basis-48">
-                      <TextField
-                        label="Block name"
-                        name="name"
-                        defaultValue={block.name}
-                        maxLength={40}
-                        description={count === 1 ? "1 class" : `${count} classes`}
-                      />
-                    </div>
-                    <Button type="submit" variant="outline" disabled={rename.pending} aria-label={`Save the name of ${block.name}`}>
-                      Save name
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      disabled={remove.pending}
-                      onClick={() => remove.run({ blockId: block.id })}
-                      aria-label={`Remove ${block.name}`}
-                    >
-                      Remove
-                    </Button>
+                    <TextField
+                      label="Block name"
+                      name="name"
+                      defaultValue={block.name}
+                      maxLength={40}
+                      description={count === 1 ? "1 class" : `${count} classes`}
+                      action={
+                        <>
+                          <Button type="submit" variant="outline" disabled={rename.pending} aria-label={`Save the name of ${block.name}`}>
+                            Save name
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            disabled={remove.pending}
+                            onClick={() => remove.run({ blockId: block.id })}
+                            aria-label={`Remove ${block.name}`}
+                          >
+                            Remove
+                          </Button>
+                        </>
+                      }
+                    />
                   </form>
                 </li>
               );
@@ -105,18 +106,22 @@ export function BlockSetup({ setupComplete, blocks, classes, actions }: BlockSet
           <p className="text-sm text-muted-foreground">No blocks yet. Choose a starting layout, or add your own.</p>
         )}
         <form
-          className="flex flex-wrap items-end gap-3"
           onSubmit={(event) => {
             event.preventDefault();
             add.run({ name: newName });
           }}
         >
-          <div className="min-w-0 flex-1 basis-48">
-            <TextField label="New block name" value={newName} maxLength={40} onChange={(event) => setNewName(event.target.value)} />
-          </div>
-          <Button type="submit" variant="secondary" disabled={add.pending}>
-            Add block
-          </Button>
+          <TextField
+            label="New block name"
+            value={newName}
+            maxLength={40}
+            onChange={(event) => setNewName(event.target.value)}
+            action={
+              <Button type="submit" variant="secondary" disabled={add.pending}>
+                Add block
+              </Button>
+            }
+          />
         </form>
         <FormError message={add.error} />
       </section>

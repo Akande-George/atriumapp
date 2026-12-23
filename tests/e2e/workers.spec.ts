@@ -1,10 +1,11 @@
-import { expect, expectAccessible, expectNoOverflow, openService, signIn, test } from "./helpers";
+import { expect, expectAccessible, expectNoOverflow, openService, putOnDuty, signIn, test } from "./helpers";
 
 for (const width of [360, 768, 1280]) {
   test(`worker pages fit and are accessible at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await signIn(page, "Ilorin", "Campus admin");
     const service = await openService(page);
+    await putOnDuty(page, service, "Masterpiece 1");
     const check = async () => {
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await expectNoOverflow(page);
@@ -18,7 +19,7 @@ for (const width of [360, 768, 1280]) {
     await check();
     await page.goto("/workers");
     await check();
-    await page.locator("main li a").first().click();
+    await page.getByRole("link", { name: /Ilorin Worker 1|^View Ilorin Worker 1$|^(View )?Masterpiece 1/ }).first().click();
     await page.waitForURL(/\/workers\/[0-9a-f-]{36}$/);
     await check();
   });
@@ -33,12 +34,12 @@ test("a worker is added, marked late with a time, and shown as served", async ({
   await page.getByLabel("Phone").fill("0800 000 0998");
   await page.getByLabel("Day").fill("29");
   await page.getByLabel("Month").selectOption("2");
-  await page.getByLabel("Masterpiece 1").check();
   await page.getByRole("button", { name: "Save worker" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Aatest Sampleworker" })).toBeVisible();
   await expect(page.getByText("29 February")).toBeVisible();
 
   const service = await openService(page);
+  await putOnDuty(page, service, "Masterpiece 1", "Aatest Sampleworker");
   await page.getByRole("link", { name: "Worker attendance" }).click();
   await page.getByRole("button", { name: "Other marks for Aatest Sampleworker" }).click();
   await page.getByRole("menuitem", { name: "Mark late" }).click();
@@ -52,8 +53,8 @@ test("a worker is added, marked late with a time, and shown as served", async ({
   await expect(page.getByLabel("Arrival time for Aatest Sampleworker")).toHaveValue("09:25");
 });
 
-test("a teacher sees only their own attendance", async ({ page }) => {
-  await signIn(page, "Ilorin", /^Teacher/);
+test("a worker sees only their own attendance", async ({ page }) => {
+  await signIn(page, "Ilorin", /^Worker/);
   await page.goto("/my-attendance");
   await expect(page.getByText("of 12 days")).toBeVisible();
   await page.goto("/workers");

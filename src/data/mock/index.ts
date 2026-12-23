@@ -6,6 +6,7 @@ import { createAttendanceRepository } from "./attendance";
 import { createDemoAuth } from "./auth";
 import { createBirthdayRepository } from "./birthdays";
 import { createChildRepository } from "./children";
+import { createClassReportRepository } from "./class-reports";
 import { createFamilyRepository } from "./families";
 import { createFileRepository } from "./files";
 import { createKioskRepository, createSignInRepository } from "./kiosk";
@@ -19,23 +20,32 @@ import { createLessonRepository } from "./lessons";
 import { createOverallReportRepository } from "./overall-reports";
 import { createPickupRepository } from "./pickups";
 import { createReportRepository } from "./reports";
+import { createScheduleRepository } from "./schedules";
 import { buildSeed } from "./seed";
 import { createSeriesRepository } from "./series";
 import { createServiceReportRepository } from "./service-reports";
 import { createServiceRepository } from "./services";
 import { createLocalStorage } from "./storage";
 import { MockStore } from "./store";
+import { TABLE_NAMES } from "./tables";
 import { createWorkerAttendanceRepository, createWorkerRepository } from "./workers";
 
-const globalStore = globalThis as typeof globalThis & { atriumStore?: MockStore };
+const globalStore = globalThis as typeof globalThis & { atriumStore?: MockStore; atriumTables?: string };
 
 function dataFolder(): string {
   return path.resolve(/* turbopackIgnore: true */ process.cwd(), process.env.ATRIUM_DATA_DIR ?? ".data");
 }
 
-/** Next.js can load this file more than once, so the store is shared through globalThis. */
+/**
+ * Next.js can load this file more than once, so the store is shared through globalThis.
+ * When the code gains or loses a table while the app runs, the data is loaded and upgraded again.
+ */
 export function getMockStore(): MockStore {
-  globalStore.atriumStore ??= new MockStore(path.join(dataFolder(), "db.json"), () => buildSeed());
+  const tables = TABLE_NAMES.join();
+  if (!globalStore.atriumStore || globalStore.atriumTables !== tables) {
+    globalStore.atriumStore = new MockStore(path.join(dataFolder(), "db.json"), () => buildSeed());
+    globalStore.atriumTables = tables;
+  }
   return globalStore.atriumStore;
 }
 
@@ -53,6 +63,8 @@ export function createMockData(
     families: createFamilyRepository(store, storage.remove),
     files: createFileRepository(store, storage),
     services: createServiceRepository(store),
+    schedules: createScheduleRepository(store),
+    classReports: createClassReportRepository(store),
     attendance: createAttendanceRepository(store),
     pickups: createPickupRepository(store),
     kiosk: createKioskRepository(store),

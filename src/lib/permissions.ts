@@ -4,6 +4,8 @@ import type { Actor, Id, Role } from "@/types";
 const CHURCH: Role[] = ["church_admin"];
 const ADMINS: Role[] = [...CHURCH, "campus_admin"];
 const LEADERS: Role[] = [...ADMINS, "coordinator"];
+/** "worker" is someone without a duty now. A duty at a service makes them "teacher" or "desk". */
+const WORKERS: Role[] = ["worker", "teacher", "desk"];
 
 /** The single source of truth for what each role can do. */
 export const PERMISSIONS = {
@@ -32,10 +34,11 @@ export const PERMISSIONS = {
   "services.view": [...LEADERS, "teacher"],
   "attendance.mark": [...LEADERS, "teacher"],
   "pickup.confirm": [...LEADERS, "teacher"],
-  "lessons.view": [...LEADERS, "teacher"],
+  "classReports.write": [...LEADERS, "teacher"],
   "children.view": [...LEADERS, "teacher", "desk"],
-  "staffArea.view": [...LEADERS, "teacher", "desk"],
-  "attendance.own": ["teacher"],
+  "lessons.view": [...LEADERS, ...WORKERS],
+  "staffArea.view": [...LEADERS, ...WORKERS],
+  "attendance.own": WORKERS,
   "kiosk.use": ["kiosk"],
 } satisfies Record<string, Role[]>;
 

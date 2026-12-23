@@ -2,37 +2,27 @@ import type { WorkerAttendanceRepository, WorkerHistory, WorkerInput, WorkerRepo
 import { oneADay, workerPercentage } from "@/lib/attendance";
 import { clockIn } from "@/lib/dates";
 import { AppError, notFoundError } from "@/lib/errors";
+import { initialsOf } from "@/lib/initials";
 import { assertCan, can, campusOf } from "@/lib/permissions";
-import type { Actor, Id, SchoolClass, Service, Worker } from "@/types";
-import { campusRow, coversClass, isInCampus, toPhone, todayAt } from "./access";
+import type { Actor, Id, Service, Worker, WorkerAttendance } from "@/types";
+import { campusRow, isInCampus, toPhone, todayAt } from "./access";
 import { audit } from "./audit";
+import { blockAt, placeAt, workerOf } from "./schedule-rules";
 import { findService, summarise } from "./services";
 import type { MockStore, Transaction } from "./store";
 import type { Rows } from "./tables";
 
-/** In class order, so the first one decides which block the worker is counted in. */
-function classesOf(rows: Rows, workerId: Id): SchoolClass[] {
-  const ids = new Set(rows.worker_class_assignments.filter((item) => item.workerId === workerId).map((item) => item.classId));
-  return rows.classes.filter((item) => ids.has(item.id)).sort((a, b) => a.position - b.position);
-}
+/** Coordinators look after the attendance of people serving in their blocks and at the desk, which belongs to no block. */
+export const coversRecord = (actor: Actor, { blockId }: Pick<WorkerAttendance, "blockId">): boolean =>
+  actor.role !== "coordinator" || blockId === null || actor.blockIds.includes(blockId);
 
-const blockOf = (rows: Rows, campusId: Id, classId: Id | undefined): Id | null =>
-  rows.campus_class_blocks.find((item) => item.campusId === campusId && item.classId === classId)?.blockId ?? null;
-
-export function canSeeWorker(rows: Rows, actor: Actor, worker: Worker): boolean {
-  return isInCampus(actor, worker) && (actor.role !== "coordinator" || classesOf(rows, worker.id).some((item) => coversClass(actor, item.id)));
-}
+export const expectedAt = (worker: Worker, service: Service): boolean => worker.status === "active" && worker.dateJoined <= service.date;
 
 export function findWorker(rows: Rows, actor: Actor, id: Id): Worker {
   const worker = rows.workers.find((item) => item.id === id);
-  if (!worker || !canSeeWorker(rows, actor, worker)) throw notFoundError();
+  if (!worker || !isInCampus(actor, worker)) throw notFoundError();
   return worker;
 }
-
-export const initialsOf = (name: string): string => {
-  const words = name.split(/\s+/);
-  return `${words[0]?.[0] ?? ""}${words.length > 1 ? (words.at(-1)?.[0] ?? "") : ""}`.toUpperCase();
-};
 
 function historyOf(rows: Rows, workerId: Id): WorkerHistory {
   const entries = rows.worker_attendance
@@ -44,6 +34,7 @@ function historyOf(rows: Rows, workerId: Id): WorkerHistory {
       serviceId: service.id,
       date: service.date,
       serviceName: service.name,
+      place: placeAt(rows, service.id, workerId),
       status: record.status,
       arrivalTime: record.arrivalTime,
     }));
@@ -51,8 +42,7 @@ function historyOf(rows: Rows, workerId: Id): WorkerHistory {
 }
 
 function describe(rows: Rows, worker: Worker): WorkerSummary {
-  const classes = classesOf(rows, worker.id);
-  const { id, campusId, fullName, photoFileId, roleTitle, status, phone } = worker;
+  const { id, fullName, photoFileId, roleTitle, status, phone } = worker;
   return {
     id,
     fullName,
@@ -61,30 +51,30 @@ function describe(rows: Rows, worker: Worker): WorkerSummary {
     status,
     phone,
     initials: initialsOf(fullName),
-    classes: classes.map((item) => ({ id: item.id, name: item.name, group: item.group })),
-    blockIds: [...new Set(classes.map((item) => blockOf(rows, campusId, item.id)).filter((item) => item !== null))],
     percentage: historyOf(rows, id).percentage,
   };
 }
 
-/** Closing a service marks every active worker without a record absent, as it does for children. */
+/** Closing a service marks everyone who had a duty and no record absent. Nobody else was expected. */
 export function markRestOfWorkersAbsent(tx: Transaction, service: Service): void {
   const marked = new Set(tx.rows.worker_attendance.filter((item) => item.serviceId === service.id).map((item) => item.workerId));
-  for (const worker of expectedWorkers(tx.rows, service)) {
+  for (const { worker, blockId } of expectedWorkers(tx.rows, service)) {
     if (marked.has(worker.id)) continue;
     tx.insert("worker_attendance", {
       campusId: service.campusId,
       serviceId: service.id,
       workerId: worker.id,
-      blockId: blockOf(tx.rows, service.campusId, classesOf(tx.rows, worker.id)[0]?.id),
+      blockId,
       status: "absent",
       arrivalTime: null,
     });
   }
 }
 
-const expectedWorkers = (rows: Rows, service: Service): Worker[] =>
-  rows.workers.filter((item) => item.campusId === service.campusId && item.status === "active" && item.dateJoined <= service.date);
+const expectedWorkers = (rows: Rows, service: Service): { worker: Worker; blockId: Id | null }[] =>
+  [...new Set(rows.service_duties.filter((item) => item.serviceId === service.id).map((item) => item.workerId))]
+    .map((id) => ({ worker: rows.workers.find((item) => item.id === id) as Worker, blockId: blockAt(rows, service.id, id) }))
+    .filter(({ worker }) => expectedAt(worker, service));
 
 export function createWorkerRepository(store: MockStore): WorkerRepository {
   function accountsFor(rows: Rows, campusId: Id, workerId: Id | null) {
@@ -92,22 +82,8 @@ export function createWorkerRepository(store: MockStore): WorkerRepository {
     return rows.staff_profiles.filter((item) => item.campusId === campusId && item.role !== "kiosk" && !used.has(item.id));
   }
 
-  /** Classes outside a coordinator's blocks are kept as they were, because they cannot see or change them. */
-  function saveClasses(tx: Transaction, actor: Actor, worker: Worker, classIds: Id[]): void {
-    const chosen = new Set(classIds);
-    if (classIds.some((id) => !coversClass(actor, id))) throw new AppError("invalid", "Choose classes in your own blocks.");
-    if (actor.role === "coordinator" && chosen.size === 0) throw new AppError("invalid", "Choose at least one class.");
-    const current = tx.rows.worker_class_assignments.filter((item) => item.workerId === worker.id);
-    for (const row of current) if (coversClass(actor, row.classId) && !chosen.has(row.classId)) tx.remove("worker_class_assignments", row.id);
-    for (const classId of chosen) {
-      if (!current.some((item) => item.classId === classId)) {
-        tx.insert("worker_class_assignments", { campusId: worker.campusId, workerId: worker.id, classId });
-      }
-    }
-  }
-
   function prepare(tx: Transaction, actor: Actor, campusId: Id, workerId: Id | null, input: WorkerInput) {
-    const { classIds, staffId, ...details } = input;
+    const { staffId, ...details } = input;
     if (staffId !== undefined) {
       assertCan(actor, "staff.manage");
       if (staffId && !accountsFor(tx.rows, campusId, workerId).some((item) => item.id === staffId)) {
@@ -115,7 +91,7 @@ export function createWorkerRepository(store: MockStore): WorkerRepository {
       }
     }
     if (details.dateJoined > todayAt(tx.rows, campusId, tx.now)) throw new AppError("invalid", "The date joined cannot be in the future.");
-    return { classIds, values: { ...details, phone: toPhone(tx.rows, campusId, details.phone), ...(staffId === undefined ? {} : { staffId }) } };
+    return { ...details, phone: toPhone(tx.rows, campusId, details.phone), ...(staffId === undefined ? {} : { staffId }) };
   }
 
   return {
@@ -123,7 +99,7 @@ export function createWorkerRepository(store: MockStore): WorkerRepository {
       assertCan(actor, "workers.manage");
       return store.read((rows) =>
         rows.workers
-          .filter((item) => canSeeWorker(rows, actor, item))
+          .filter((item) => isInCampus(actor, item))
           .map((item) => describe(rows, item))
           .sort((a, b) => a.fullName.localeCompare(b.fullName)),
       );
@@ -152,10 +128,8 @@ export function createWorkerRepository(store: MockStore): WorkerRepository {
       assertCan(actor, "workers.manage");
       const campusId = campusOf(actor);
       return store.write(actor.staffId, (tx) => {
-        const { classIds, values } = prepare(tx, actor, campusId, null, input);
-        const worker = tx.insert("workers", { staffId: null, ...values, campusId, photoFileId: null, status: "active" });
-        saveClasses(tx, actor, worker, classIds);
-        return worker.id;
+        const values = prepare(tx, actor, campusId, null, input);
+        return tx.insert("workers", { staffId: null, ...values, campusId, photoFileId: null, status: "active" }).id;
       });
     },
 
@@ -163,9 +137,7 @@ export function createWorkerRepository(store: MockStore): WorkerRepository {
       assertCan(actor, "workers.manage");
       await store.write(actor.staffId, (tx) => {
         const worker = findWorker(tx.rows, actor, id);
-        const { classIds, values } = prepare(tx, actor, worker.campusId, id, input);
-        tx.update("workers", id, values);
-        saveClasses(tx, actor, worker, classIds);
+        tx.update("workers", id, prepare(tx, actor, worker.campusId, id, input));
       });
     },
 
@@ -187,7 +159,7 @@ export function createWorkerRepository(store: MockStore): WorkerRepository {
     async mine(actor) {
       assertCan(actor, "staffArea.view");
       return store.read((rows) => {
-        const worker = rows.workers.find((item) => item.staffId === actor.staffId);
+        const worker = workerOf(rows, actor.staffId);
         return worker ? historyOf(rows, worker.id) : null;
       });
     },
@@ -206,30 +178,25 @@ export function createWorkerAttendanceRepository(store: MockStore): WorkerAttend
           initials: initialsOf(worker.fullName),
           photoFileId: worker.photoFileId,
           roleTitle: worker.roleTitle,
-          classNames: classesOf(rows, worker.id).map((item) => item.name),
+          place: placeAt(rows, serviceId, worker.id),
           ...mark,
         });
         const list: WorkerRow[] = [];
-        const others: Pick<WorkerRow, "status" | "blockId">[] = [];
         const records = rows.worker_attendance.filter((item) => item.serviceId === serviceId);
-        for (const { workerId, status, arrivalTime, blockId } of records) {
-          const worker = rows.workers.find((item) => item.id === workerId) as Worker;
-          if (canSeeWorker(rows, actor, worker)) list.push(row(worker, { status, arrivalTime, blockId }));
-          else if (blockId && actor.blockIds.includes(blockId)) others.push({ status, blockId });
+        for (const { workerId, status, arrivalTime, blockId } of records.filter((item) => coversRecord(actor, item))) {
+          list.push(row(rows.workers.find((item) => item.id === workerId) as Worker, { status, arrivalTime, blockId }));
         }
         if (service.status === "open") {
           const marked = new Set(records.map((item) => item.workerId));
-          for (const worker of expectedWorkers(rows, service)) {
-            if (marked.has(worker.id) || !canSeeWorker(rows, actor, worker)) continue;
-            const blockId = blockOf(rows, service.campusId, classesOf(rows, worker.id)[0]?.id);
+          for (const { worker, blockId } of expectedWorkers(rows, service)) {
+            if (marked.has(worker.id) || !coversRecord(actor, { blockId })) continue;
             list.push(row(worker, { status: null, arrivalTime: null, blockId }));
           }
         }
-        const usedBlockIds = new Set([...list, ...others].map((item) => item.blockId));
+        const usedBlockIds = new Set(list.map((item) => item.blockId));
         return {
           service: summarise(rows, actor, service),
           rows: list.sort((a, b) => a.name.localeCompare(b.name)),
-          others,
           blocks: rows.blocks
             .filter((item) => usedBlockIds.has(item.id))
             .sort((a, b) => a.position - b.position)
@@ -247,13 +214,14 @@ export function createWorkerAttendanceRepository(store: MockStore): WorkerAttend
         if (worker.campusId !== service.campusId) throw notFoundError();
         if (service.status === "closed") throw new AppError("conflict", "This service is closed. Correct it with a reason instead.");
         const record = rows.worker_attendance.find((item) => item.serviceId === serviceId && item.workerId === workerId);
+        const blockId = record ? record.blockId : blockAt(rows, serviceId, workerId);
+        if (!coversRecord(actor, { blockId })) throw notFoundError();
         if (!mark) {
           if (record) tx.remove("worker_attendance", record.id);
           return null;
         }
-        if (!record && (worker.status !== "active" || worker.dateJoined > service.date)) {
-          throw new AppError("invalid", "This worker was not expected at this service.");
-        }
+        const expected = expectedWorkers(rows, service).find((item) => item.worker.id === workerId);
+        if (!record && !expected) throw new AppError("invalid", "Put this person on the schedule for this service first.");
         const today = todayAt(rows, service.campusId, tx.now);
         const served = mark.status === "present" || mark.status === "late";
         if (served && service.date > today) throw new AppError("invalid", "This service has not started yet.");
@@ -261,10 +229,7 @@ export function createWorkerAttendanceRepository(store: MockStore): WorkerAttend
         const arrivalTime = served ? (mark.arrivalTime ?? record?.arrivalTime ?? timeNow) : null;
         const saved = { status: mark.status, arrivalTime };
         if (record) tx.update("worker_attendance", record.id, saved);
-        else {
-          const blockId = blockOf(rows, service.campusId, classesOf(rows, workerId)[0]?.id);
-          tx.insert("worker_attendance", { campusId: service.campusId, serviceId, workerId, blockId, ...saved });
-        }
+        else tx.insert("worker_attendance", { campusId: service.campusId, serviceId, workerId, blockId, ...saved });
         return saved;
       });
     },
@@ -277,6 +242,7 @@ export function createWorkerAttendanceRepository(store: MockStore): WorkerAttend
         if (service.status !== "closed") throw new AppError("conflict", "This service is still open. Change the register instead.");
         findWorker(tx.rows, actor, workerId);
         const record = tx.rows.worker_attendance.find((item) => item.serviceId === serviceId && item.workerId === workerId);
+        if (record && !coversRecord(actor, record)) throw notFoundError();
         if (!record) throw new AppError("invalid", "This worker was not expected at this service.");
         if (record.status === status) throw new AppError("invalid", "That is already the saved answer.");
         const before = record.status;

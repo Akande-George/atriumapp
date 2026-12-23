@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, expectAccessible, expectNoOverflow, openService, signIn, test } from "./helpers";
+import { expect, expectAccessible, expectNoOverflow, openService, putOnDuty, signIn, test } from "./helpers";
 
 const KIOSK_SIZES = [
   { width: 360, height: 740 },
@@ -90,7 +90,8 @@ test("a family signs in, asks for pickup, and a teacher releases each child", as
 test("the desk signs in for a parent, and only a coordinator can release without the code", async ({ page }) => {
   await signIn(page, "Ilorin", "Campus admin");
   const service = await openService(page);
-  await change(page, "Desk");
+  await putOnDuty(page, service, "Reception");
+  await change(page, /^Worker/);
   await page.goto("/sign-in");
   await page.getByLabel("Find a family").fill("0800 000 0001");
   await page.getByRole("button", { name: "Search" }).click();

@@ -16,7 +16,8 @@
 2. Pick a campus, then a role. No password is needed.
 3. For the church admin, leave the campus on "All campuses".
 4. To change role, choose "Sign out" and pick another. On a phone, it is under "More".
-5. To put the starting data back, run `npm run mock:reset`.
+5. Workers have no duty at first. To see a register as a teacher, sign in as campus admin, open a service, choose "Schedule" and put a worker in a class. Then sign in as that worker.
+6. To put the starting data back, run `npm run mock:reset`.
 
 ## Demo family PINs
 

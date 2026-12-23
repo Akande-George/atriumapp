@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, expectAccessible, expectNoOverflow, openService, signIn, test } from "./helpers";
+import { expect, expectAccessible, expectNoOverflow, openService, putOnDuty, signIn, test } from "./helpers";
 
 const presentCount = (page: Page, count: number) =>
   expect(page.getByRole("group", { name: "Attendance totals" }).locator("> div").first()).toContainText(`Present${count}`);
@@ -41,8 +41,8 @@ test("names are shown in full on a small phone", async ({ page }) => {
 test("a teacher marks children, undoes one, and records a pickup", async ({ page }) => {
   await signIn(page, "Ilorin", "Campus admin");
   const service = await openService(page);
-  await page.context().clearCookies();
-  await signIn(page, "Ilorin", /^Teacher/);
+  await putOnDuty(page, service, "Masterpiece 1");
+  await signIn(page, "Ilorin", /^Worker/);
   await page.goto(service);
   await expect(page.getByRole("button", { name: "Close service" })).toHaveCount(0);
 

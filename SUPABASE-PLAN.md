@@ -27,21 +27,26 @@ Names and columns follow `src/types/index.ts`. Unique and link rules follow `src
 | Staff | `staff_profiles` (linked to `auth.users`), `staff_assignments` | Yes, empty for church admins |
 | Families | `families`, `guardians`, `authorised_pickups`, `children`, `child_care_notes`, `child_class_history`, `consents` | Yes |
 | Services | `services`, `child_attendance`, `check_ins`, `pickup_codes` | Yes |
-| Workers | `workers`, `worker_class_assignments`, `worker_attendance` | Yes |
+| Workers | `workers`, `worker_attendance` | Yes |
+| Schedule | `service_schedules`, `service_posts`, `service_duties` | Yes |
 | Announcements | `announcements`, `announcement_reads` | Empty when church-wide |
 | Lessons | `series`, `series_classes`, `lessons`, `lesson_files`, `campus_lessons` | Empty when shared |
-| Reports | `service_reports`, `overall_reports` | Overall reports sit above campuses |
+| Reports | `service_reports`, `overall_reports`, `class_reports` | Overall reports sit above campuses |
 | Files and safety | `stored_files`, `audit_logs`, `rate_limits` | Yes, where it applies |
 
 Details to get right:
 
 - **Links stay inside one campus.** Give parent tables a unique `(id, campus_id)` and make child tables link on both. Then a child in one campus cannot be linked to a service in another. Past attendance is the exception: `child_attendance` and `check_ins` link to the service on both columns, but to the child on `id` only, because a family can move campus.
 - **`announcements.campusIds`** becomes a small link table, `announcement_campuses`, so the links are checked.
+- **`service_posts.classIds`** becomes a link table, `service_post_classes`, unique on `(service_id, class_id)`, because a class sits in one row of a schedule.
+- **`staff_assignments`** links coordinators to blocks only. Workers have no fixed class.
 - **Limits in the database:** allowed values for every status and role, attendance dates that are real, and no overlap in the 10 class ages.
 - **Fixed copies:** `service_reports.numbers` and `overall_reports.numbers` are `jsonb`. A trigger refuses any change to a submitted row.
 - **Indexes** on every link, and on `(campus_id, date)` for services, `(service_id, child_id)` for attendance and `phone` for guardians.
 
 ## Access rules
+
+"Teacher" and "Desk" below are not stored roles. They mean a worker with a class or reception duty at an open service, today or yesterday. Everything they read is also limited to that one service.
 
 Turn on row level security for every table. The rules below repeat what `src/lib/permissions.ts` and `src/data/mock/access.ts` do now. The server code keeps its own checks as well.
 
@@ -57,15 +62,20 @@ Turn on row level security for every table. The rules below repeat what `src/lib
 | `services` | All | Own campus | Own campus | Read | Read | None |
 | `child_attendance`, `check_ins` | All | Own campus | Own blocks | Own classes | Through functions | None |
 | `pickup_codes`, `rate_limits` | None | None | None | None | None | None |
-| `workers`, `worker_class_assignments`, `worker_attendance` | All | Own campus | Own blocks | Own row | None | None |
+| `workers` | All | Own campus | Own campus | Own row | Own row | None |
+| `worker_attendance` | All | Own campus | Own blocks and jobs with no block | Own rows | Own rows | None |
+| `service_schedules`, `service_posts`, `service_duties` | All | Own campus | Read, change own blocks and jobs with no block | Read, own campus | Read, own campus | None |
+| `class_reports` | All | Own campus | Own blocks | Own class at own service | None | None |
 | `stored_files` | Follows the record that uses the file | Same | Same | Same | Same | None |
 | `announcements` | All | Own campus | Own ones | Read those meant for them | Read those meant for them | None |
-| `series`, `lessons`, `campus_lessons` | All | Own campus, read shared | Own blocks, read shared | Read own classes | None | None |
+| `series`, `lessons`, `campus_lessons` | All | Own campus, read shared | Own blocks, read shared | Read, own campus | Read, own campus | None |
 | `service_reports` | All | Own campus | Read, write drafts | None | None | None |
 | `overall_reports` | All | None | None | None | None | None |
 | `audit_logs` | Read | None | None | None | None | None |
 
 "None" for codes, limits and care notes means no direct access. They are reached only through the functions below.
+
+A worker with no duty reads only the schedule, lessons, announcements and their own rows.
 
 All staff can see worker birthdays and photos, without phone numbers or ages. Row rules cannot hide single columns, so a function returns those fields only.
 

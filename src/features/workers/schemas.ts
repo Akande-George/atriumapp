@@ -19,7 +19,6 @@ export const workerSchema = z
     birthMonth: optionalNumber(1, 12, "Choose a month."),
     birthYear: optionalNumber(1900, 2100, "Enter a year with 4 digits."),
     dateJoined: z.string().refine(isRealDate, "Enter a date."),
-    classIds: z.array(z.uuid()).max(20),
     /** Left out for people who may not manage accounts. */
     staffId: z
       .union([z.literal(""), z.uuid()])

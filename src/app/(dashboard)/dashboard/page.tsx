@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { StatusDot } from "@/components/atoms/StatusDot";
 import { EmptyState } from "@/components/molecules/EmptyState";
 import { LessonRow } from "@/components/molecules/LessonRow";
 import { PageSection } from "@/components/molecules/PageSection";
@@ -64,14 +65,44 @@ export default async function DashboardPage() {
   const sunday = addDays(mondayOf(today), 6);
   const seesLessons = can(actor, "lessons.view");
   const seesNumbers = can(actor, "services.view");
-  const [notices, birthdays, lessons, numbers] = await Promise.all([
+  const [notices, birthdays, lessons, numbers, duties] = await Promise.all([
     data.announcements.forMe(actor),
     data.birthdays.list(actor, today, addDays(today, 7)),
     seesLessons ? data.lessons.list(actor, sunday, sunday) : [],
     seesNumbers ? data.reports.dashboard(actor) : null,
+    can(actor, "attendance.own") ? data.schedules.mine(actor) : undefined,
   ]);
   return (
     <ListPageTemplate title={current.name} description={formatDate(today, "long")}>
+      {duties === undefined ? null : (
+        <PageSection title="Your duties">
+          {duties === null ? (
+            <p className="text-muted-foreground">Your account is not linked to a worker record yet. Ask a campus admin to link it.</p>
+          ) : duties.length === 0 ? (
+            <p className="text-muted-foreground">You are not on a schedule yet. When a coordinator adds you, it shows here.</p>
+          ) : (
+            <ul className="divide-y rounded-xl border">
+              {duties.map((duty) => (
+                <li key={duty.serviceId}>
+                  <Link
+                    href={`/schedule/${duty.serviceId}`}
+                    className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring"
+                  >
+                    <span className="min-w-0">
+                      <span className="block font-medium break-words">{duty.place}</span>
+                      <span className="block text-sm text-muted-foreground">
+                        {duty.serviceName}, {formatDate(duty.date, "day")}, {duty.startTime}
+                        {duty.arrivalTime ? `. Resumption time ${duty.arrivalTime}` : ""}
+                      </span>
+                    </span>
+                    {duty.isCurrent ? <StatusDot tone="success" label="On duty now" /> : null}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </PageSection>
+      )}
       {numbers ? (
         <PageSection title="Today">
           {numbers.today.length === 0 ? <p className="text-muted-foreground">No service has been opened today.</p> : null}

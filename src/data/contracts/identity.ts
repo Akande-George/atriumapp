@@ -1,10 +1,10 @@
-import type { Actor, Id, Role } from "@/types";
+import type { AccountRole, Actor, Id } from "@/types";
 
 export type DemoAccount = {
   staffId: Id;
   campusId: Id | null;
-  role: Role;
-  /** What the account covers, for example a block or class name. */
+  role: AccountRole;
+  /** A coordinator's blocks, or where a worker serves today. */
   scope: string;
 };
 
@@ -19,4 +19,6 @@ export interface AuthProvider {
   signOut(): Promise<void>;
   /** Church admins only. Null means all campuses. */
   selectCampus(actor: Actor, campusId: Id | null): Promise<void>;
+  /** For a worker with duties at two open services: which one they are using. */
+  selectDuty(actor: Actor, serviceId: Id): Promise<void>;
 }

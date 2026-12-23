@@ -270,20 +270,15 @@ export function createStaffRepository(store: MockStore): StaffRepository {
   function setAccess(tx: Transaction, actor: Actor, staffId: Id, campusId: Id, access: StaffAccess): void {
     if (isAbove(actor, access.role) || access.role === "church_admin") throw forbiddenError();
     const blockIds = access.role === "coordinator" ? [...new Set(access.blockIds)] : [];
-    const classIds = access.role === "teacher" ? [...new Set(access.classIds)] : [];
     if (access.role === "coordinator" && blockIds.length === 0) {
       throw new AppError("invalid", "Choose at least one block for a coordinator.");
-    }
-    if (access.role === "teacher" && classIds.length === 0) {
-      throw new AppError("invalid", "Choose at least one class for a teacher.");
     }
     const campusBlocks = activeBlocks(tx.rows, campusId).map((block) => block.id);
     if (blockIds.some((id) => !campusBlocks.includes(id))) throw notFoundError();
     for (const row of tx.rows.staff_assignments.filter((item) => item.staffId === staffId)) {
       tx.remove("staff_assignments", row.id);
     }
-    for (const blockId of blockIds) tx.insert("staff_assignments", { campusId, staffId, blockId, classId: null });
-    for (const classId of classIds) tx.insert("staff_assignments", { campusId, staffId, blockId: null, classId });
+    for (const blockId of blockIds) tx.insert("staff_assignments", { campusId, staffId, blockId });
   }
 
   return {
@@ -302,8 +297,7 @@ export function createStaffRepository(store: MockStore): StaffRepository {
               role,
               status,
               campusName: rows.campuses.find((campus) => campus.id === campusId)?.name ?? null,
-              blockIds: assignments.flatMap((item) => item.blockId ?? []),
-              classIds: assignments.flatMap((item) => item.classId ?? []),
+              blockIds: assignments.map((item) => item.blockId),
               canEdit: id !== actor.staffId && role !== "church_admin" && !isAbove(actor, role),
             };
           })

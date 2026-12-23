@@ -8,7 +8,7 @@ import { requirePage } from "@/features/session";
 export const metadata: Metadata = { title: "My attendance" };
 
 export default async function MyAttendancePage() {
-  const actor = await requirePage("staffArea.view");
+  const actor = await requirePage("attendance.own");
   const history = await data.workers.mine(actor);
   return (
     <ListPageTemplate title="My attendance" description="Only you and your coordinators can see this.">
@@ -17,7 +17,7 @@ export default async function MyAttendancePage() {
           percentage={history.percentage}
           entries={history.entries.map((entry) => ({
             ...entry,
-            detail: [entry.serviceName, entry.arrivalTime && `arrived ${entry.arrivalTime}`].filter(Boolean).join(", "),
+            detail: [entry.serviceName, entry.place, entry.arrivalTime && `arrived ${entry.arrivalTime}`].filter(Boolean).join(", "),
           }))}
         />
       ) : (

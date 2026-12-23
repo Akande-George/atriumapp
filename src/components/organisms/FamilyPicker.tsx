@@ -26,25 +26,23 @@ export function FamilyPicker({ countryCode, search, onPick }: FamilyPickerProps)
 
   return (
     <div className="grid grid-cols-1 gap-3">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-0 flex-1 basis-48">
-          <TextField
-            label="Find a family"
-            description="Type at least 3 letters or digits of a name or phone number."
-            value={query}
-            autoComplete="off"
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter") return;
-              event.preventDefault();
-              submit();
-            }}
-          />
-        </div>
-        <Button type="button" variant="outline" disabled={pending || query.trim().length < 3} onClick={submit}>
-          {pending ? "Searching" : "Search"}
-        </Button>
-      </div>
+      <TextField
+        label="Find a family"
+        description="Type at least 3 letters or digits of a name or phone number."
+        value={query}
+        autoComplete="off"
+        onChange={(event) => setQuery(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter") return;
+          event.preventDefault();
+          submit();
+        }}
+        action={
+          <Button type="button" variant="outline" disabled={pending || query.trim().length < 3} onClick={submit}>
+            {pending ? "Searching" : "Search"}
+          </Button>
+        }
+      />
       <FormError message={error} />
       {found?.length === 0 ? <p className="text-sm text-muted-foreground">No family found. Check the spelling or number.</p> : null}
       {found && found.length > 0 ? (

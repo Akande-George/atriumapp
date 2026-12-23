@@ -2,15 +2,16 @@ import type { ServiceRepository, ServiceSummary } from "@/data/contracts";
 import { AppError, notFoundError } from "@/lib/errors";
 import { assertCan, campusOf } from "@/lib/permissions";
 import type { Actor, Id, Service } from "@/types";
-import { campusRow, coversClass, isInCampus, todayAt } from "./access";
+import { campusRow, coversClass, isInCampus, servesAt, todayAt } from "./access";
 import { markRestAbsent } from "./attendance";
+import { startSchedule } from "./schedule-rules";
 import type { MockStore } from "./store";
 import type { Rows } from "./tables";
 import { markRestOfWorkersAbsent } from "./workers";
 
 export function findService(rows: Rows, actor: Actor, id: Id): Service {
   const service = rows.services.find((item) => item.id === id);
-  if (!service || !isInCampus(actor, service)) throw notFoundError();
+  if (!service || !isInCampus(actor, service) || !servesAt(actor, id)) throw notFoundError();
   return service;
 }
 
@@ -41,7 +42,7 @@ export function createServiceRepository(store: MockStore): ServiceRepository {
       const campusId = campusOf(actor);
       return store.read((rows) =>
         rows.services
-          .filter((service) => service.campusId === campusId)
+          .filter((service) => service.campusId === campusId && servesAt(actor, service.id))
           .sort((a, b) => `${b.date}${b.startTime}`.localeCompare(`${a.date}${a.startTime}`))
           .map((service) => summarise(rows, actor, service)),
       );
@@ -58,7 +59,9 @@ export function createServiceRepository(store: MockStore): ServiceRepository {
       return store.write(actor.staffId, (tx) => {
         if (!campusRow(tx.rows, campusId).setupComplete) throw new AppError("invalid", "Finish the block setup before adding a service.");
         if (nameTaken(tx.rows, campusId, input.date, input.name)) throw nameTakenError();
-        return tx.insert("services", { ...input, campusId, status: "open", closedAt: null }).id;
+        const service = tx.insert("services", { ...input, campusId, status: "open", closedAt: null });
+        startSchedule(tx, service);
+        return service.id;
       });
     },
 

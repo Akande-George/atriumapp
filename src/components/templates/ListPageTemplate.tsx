@@ -5,7 +5,7 @@ type ListPageTemplateProps = ComponentProps<typeof PageHeader> & { children: Rea
 
 export function ListPageTemplate({ children, ...header }: ListPageTemplateProps) {
   return (
-    <div className="grid grid-cols-1 gap-8">
+    <div className="grid grid-cols-1 gap-6">
       <PageHeader {...header} />
       {children}
     </div>

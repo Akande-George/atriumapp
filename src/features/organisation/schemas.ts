@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ROLES } from "@/types";
+import { ACCOUNT_ROLES } from "@/types";
 
 const text = (label: string, max = 100) =>
   z.string().trim().min(1, `Enter ${label}.`).max(max, `Keep this under ${max} characters.`);
@@ -48,9 +48,8 @@ export const classListSchema = z.object({
 export type ClassListValues = z.infer<typeof classListSchema>;
 
 export const staffAccessSchema = z.object({
-  role: z.enum(ROLES),
+  role: z.enum(ACCOUNT_ROLES),
   blockIds: z.array(z.uuid()),
-  classIds: z.array(z.uuid()),
 });
 export const staffInviteSchema = staffAccessSchema.extend({
   fullName: text("a name"),

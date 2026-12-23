@@ -1,10 +1,10 @@
 import type { Birthday, BirthdayRepository } from "@/data/contracts";
 import { birthdayInYear } from "@/lib/dates";
+import { initialsOf } from "@/lib/initials";
 import { assertCan, can, campusOf } from "@/lib/permissions";
 import { canSeeChild, childName, primaryGuardian } from "./access";
 import { describeChild } from "./children";
 import type { MockStore } from "./store";
-import { canSeeWorker, initialsOf } from "./workers";
 
 export function createBirthdayRepository(store: MockStore): BirthdayRepository {
   return {
@@ -41,7 +41,7 @@ export function createBirthdayRepository(store: MockStore): BirthdayRepository {
           .filter((worker) => worker.campusId === campusId && worker.status === "active" && worker.birthDay && worker.birthMonth)
           .flatMap((worker): Birthday[] => {
             // Colleagues see the day only. The age and phone number are for people who manage this worker.
-            const manages = can(actor, "workers.manage") && canSeeWorker(rows, actor, worker);
+            const manages = can(actor, "workers.manage");
             return kept(worker.birthMonth!, worker.birthDay!).map((date) => ({
               kind: "worker",
               id: worker.id,
