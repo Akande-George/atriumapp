@@ -1,6 +1,5 @@
 import { todayIn } from "@/lib/dates";
 import { AppError, notFoundError } from "@/lib/errors";
-import { assertSameCampus } from "@/lib/permissions";
 import { normalisePhone } from "@/lib/phone";
 import type { Actor, Campus, Child, Family, Id, IsoDate } from "@/types";
 import type { Rows } from "./tables";
@@ -30,13 +29,16 @@ export function findChild(rows: Rows, actor: Actor, id: Id): Child {
   return child;
 }
 
-/** A coordinator can open a family only through a child in their own blocks. */
+/** A coordinator can reach a family only through a child in their own blocks. */
+export function canSeeFamily(rows: Rows, actor: Actor, family: Family): boolean {
+  const children = rows.children.filter((child) => child.familyId === family.id);
+  return isInCampus(actor, family) && (children.length === 0 || children.some((child) => canSeeChild(actor, child)));
+}
+
 export function findFamily(rows: Rows, actor: Actor, id: Id): Family {
   const family = rows.families.find((item) => item.id === id);
-  assertSameCampus(actor, family);
-  const children = rows.children.filter((child) => child.familyId === id);
-  if (children.length > 0 && !children.some((child) => canSeeChild(actor, child))) throw notFoundError();
-  return family as Family;
+  if (!family || !canSeeFamily(rows, actor, family)) throw notFoundError();
+  return family;
 }
 
 export const childName = (child: Pick<Child, "firstName" | "lastName" | "preferredName">): string =>

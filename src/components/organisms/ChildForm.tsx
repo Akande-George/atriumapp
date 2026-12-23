@@ -19,7 +19,7 @@ import type { ActionResult, ServerAction } from "@/lib/action-result";
 import { suggestClass } from "@/lib/class-ages";
 import { isRealDate } from "@/lib/dates";
 
-type SaveResult = { saved: true; id: string; visible: boolean } | { saved: false; matches: { kind: string; familyId: string; description: string }[] };
+type SaveResult = { saved: true; id: string; visible: boolean } | { saved: false; matches: { kind: string; familyId: string | null; description: string }[] };
 type Submission = { child: NewChildValues; duplicatesConfirmed: boolean };
 
 const EMPTY: NewChildValues = {
@@ -267,9 +267,11 @@ export function ChildForm({ mode, today, countryCode, classes, initial, save, se
                 {duplicates.map((match) => (
                   <li key={`${match.kind}-${match.familyId}`} className="grid gap-2">
                     {match.description}
-                    <Button type="button" variant="outline" className="w-fit" onClick={() => joinFamily(match.familyId, "this family")}>
-                      Add to this family
-                    </Button>
+                    {match.familyId ? (
+                      <Button type="button" variant="outline" className="w-fit" onClick={() => joinFamily(match.familyId!, "this family")}>
+                        Add to this family
+                      </Button>
+                    ) : null}
                   </li>
                 ))}
               </ul>

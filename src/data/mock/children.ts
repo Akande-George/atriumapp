@@ -14,7 +14,7 @@ import { AppError, notFoundError } from "@/lib/errors";
 import { assertCan, campusOf } from "@/lib/permissions";
 import { formatPhone } from "@/lib/phone";
 import type { Actor, Child, Consent, ConsentKind, Id, IsoDate, SchoolClass } from "@/types";
-import { campusRow, canSeeChild, childName, findChild, primaryGuardian, todayAt, toPhone } from "./access";
+import { campusRow, canSeeChild, canSeeFamily, childName, findChild, primaryGuardian, todayAt, toPhone } from "./access";
 import { audit } from "./audit";
 import type { MockStore, Transaction } from "./store";
 import type { Rows } from "./tables";
@@ -103,11 +103,13 @@ function startClass(tx: Transaction, child: Child, classId: Id, fromDate: IsoDat
   tx.insert("child_class_history", { campusId: child.campusId, childId: child.id, classId, fromDate, toDate: null, reason });
 }
 
+type FoundMatch = DuplicateMatch & { familyId: Id };
+
 function findMatches(
   rows: Rows,
   campusId: Id,
   input: Pick<NewChildInput, "firstName" | "lastName" | "dateOfBirth" | "family">,
-): DuplicateMatch[] {
+): FoundMatch[] {
   const sameChild = rows.children
     .filter(
       (child) =>
@@ -116,7 +118,7 @@ function findMatches(
         plain(child.lastName) === plain(input.lastName) &&
         [child.firstName, child.preferredName].some((name) => name && plain(name) === plain(input.firstName)),
     )
-    .map((child): DuplicateMatch => ({
+    .map((child): FoundMatch => ({
       kind: "child",
       familyId: child.familyId,
       description: `${childName(child)}, born ${formatDate(child.dateOfBirth)}, is already registered.`,
@@ -128,12 +130,22 @@ function findMatches(
   );
   const samePhone = [...familyIds]
     .filter((id) => !sameChild.some((match) => match.familyId === id))
-    .map((familyId): DuplicateMatch => ({
+    .map((familyId): FoundMatch => ({
       kind: "phone",
       familyId,
       description: `${primaryGuardian(rows, familyId)?.fullName} already uses this phone number.`,
     }));
   return [...sameChild, ...samePhone];
+}
+
+/** Hides who a match is when the family is outside this person's blocks. */
+function matchesFor(rows: Rows, actor: Actor, matches: FoundMatch[]): DuplicateMatch[] {
+  return matches.map((match) => {
+    const family = rows.families.find((item) => item.id === match.familyId);
+    if (family && canSeeFamily(rows, actor, family)) return match;
+    const what = match.kind === "child" ? "This child" : "This phone number";
+    return { kind: match.kind, familyId: null, description: `${what} is already registered in another block. Ask the desk or an admin for help.` };
+  });
 }
 
 function carePhone(rows: Rows, campusId: Id, care: CareNotes): CareNotes {
@@ -148,7 +160,8 @@ function assertDates(rows: Rows, campusId: Id, now: Date, details: Pick<ChildDet
   if (details.dateJoined < details.dateOfBirth) throw new AppError("invalid", "The date joined cannot be before the date of birth.");
 }
 
-function addChild(tx: Transaction, actor: Actor, campusId: Id, input: NewChildInput): Child {
+/** `newFamilyIds` are families made in the same import, which can be joined whichever block they are in. */
+function addChild(tx: Transaction, actor: Actor, campusId: Id, input: NewChildInput, newFamilyIds = new Set<Id>()): Child {
   const { classId, classReason, care, family, photoConsent, consentGivenBy, ...details } = input;
   const { rows } = tx;
   if (!campusRow(rows, campusId).setupComplete) throw new AppError("invalid", "Finish the block setup before adding children.");
@@ -162,7 +175,7 @@ function addChild(tx: Transaction, actor: Actor, campusId: Id, input: NewChildIn
   let familyId: Id;
   if ("familyId" in family) {
     const found = rows.families.find((item) => item.id === family.familyId && item.campusId === campusId);
-    if (!found) throw notFoundError();
+    if (!found || !(newFamilyIds.has(found.id) || canSeeFamily(rows, actor, found))) throw notFoundError();
     familyId = found.id;
   } else {
     const phone = toPhone(rows, campusId, family.phone);
@@ -269,7 +282,7 @@ export function createChildRepository(store: MockStore, storage: FileStorage): C
       const campusId = campusOf(actor);
       return store.write(actor.staffId, (tx) => {
         const matches = findMatches(tx.rows, campusId, input);
-        if (matches.length > 0 && !duplicatesConfirmed) return { saved: false as const, matches };
+        if (matches.length > 0 && !duplicatesConfirmed) return { saved: false as const, matches: matchesFor(tx.rows, actor, matches) };
         const child = addChild(tx, actor, campusId, input);
         return { saved: true as const, id: child.id, visible: canSeeChild(actor, child) };
       });
@@ -278,20 +291,22 @@ export function createChildRepository(store: MockStore, storage: FileStorage): C
     async findDuplicates(actor, inputs) {
       assertCan(actor, "children.manage");
       const campusId = campusOf(actor);
-      return store.read((rows) => inputs.map((input) => findMatches(rows, campusId, input)));
+      return store.read((rows) => inputs.map((input) => matchesFor(rows, actor, findMatches(rows, campusId, input))));
     },
 
     async createMany(actor, inputs) {
       assertCan(actor, "children.manage");
       const campusId = campusOf(actor);
       return store.write(actor.staffId, (tx) => {
+        const newFamilyIds = new Set<Id>();
         for (const input of inputs) {
           const matches = findMatches(tx.rows, campusId, input);
           if (matches.some((match) => match.kind === "child")) {
             throw new AppError("conflict", "Some of these children are already registered. Check the file again.");
           }
           const familyId = matches[0]?.familyId;
-          addChild(tx, actor, campusId, familyId ? { ...input, family: { familyId } } : input);
+          const child = addChild(tx, actor, campusId, familyId ? { ...input, family: { familyId } } : input, newFamilyIds);
+          if (!familyId) newFamilyIds.add(child.familyId);
         }
         return inputs.length;
       });

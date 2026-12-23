@@ -176,7 +176,7 @@ describe("registering", () => {
     expect(samePhone).toMatchObject({ saved: false, matches: [{ kind: "phone" }] });
     expect((await t.data.children.list(desk)).filter((child) => child.name.endsWith("Samplechild"))).toHaveLength(1);
     if (samePhone.saved) throw new Error("Should have warned");
-    const joined = await t.data.children.create(desk, newChild({ firstName: "Kito", family: { familyId: samePhone.matches[0].familyId } }), false);
+    const joined = await t.data.children.create(desk, newChild({ firstName: "Kito", family: { familyId: samePhone.matches[0].familyId! } }), false);
     expect(joined.saved).toBe(true);
   });
 

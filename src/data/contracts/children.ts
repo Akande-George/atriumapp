@@ -67,7 +67,8 @@ export type ChildDetail = ChildListItem &
 
 export type DuplicateMatch = {
   kind: "child" | "phone";
-  familyId: Id;
+  /** Null when the family is outside this person's blocks, so nothing about it is revealed. */
+  familyId: Id | null;
   description: string;
 };
 

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import type { FamilyChoice, NewChildInput } from "@/data/contracts";
 import { verifyPin } from "@/lib/pin";
 import type { Role } from "@/types";
-import { createTestData, forbidden, notFound, type TestData } from "./helpers";
+import { createTestData, forbidden, notFound, TODAY, type TestData } from "./helpers";
 
 let t: TestData;
 beforeEach(async () => {
@@ -150,5 +151,68 @@ describe("photos", () => {
     for (const actor of [t.actor("campus_admin", "Lagos"), t.actor("teacher", "Ilorin", 1), t.actor("kiosk")]) {
       await expect(t.data.files.open(actor, fileId)).rejects.toMatchObject(notFound);
     }
+  });
+});
+
+describe("families outside a coordinator's blocks", () => {
+  const outside = async () => {
+    const coordinator = t.actor("coordinator");
+    const { children, families, guardians } = await t.rows();
+    const family = families.find((item) => {
+      const kids = children.filter((child) => child.familyId === item.id);
+      return item.campusId === coordinator.campusId && kids.length > 0 && kids.every((child) => !coordinator.classIds.includes(child.classId));
+    })!;
+    const child = children.find((item) => item.familyId === family.id)!;
+    return { coordinator, family, child, guardian: guardians.find((item) => item.familyId === family.id)! };
+  };
+  const input = (child: { firstName: string; lastName: string; dateOfBirth: string }, family: FamilyChoice): NewChildInput => ({
+    firstName: child.firstName,
+    lastName: child.lastName,
+    dateOfBirth: child.dateOfBirth,
+    otherName: null,
+    preferredName: null,
+    gender: null,
+    homeAddress: null,
+    school: null,
+    dateJoined: TODAY,
+    classId: null,
+    classReason: null,
+    care: { allergies: null, medicalNotes: null, specialNeeds: null, emergencyContactName: null, emergencyContactPhone: null, doNotReleaseTo: null },
+    family,
+    photoConsent: null,
+    consentGivenBy: "Robin Samplechild",
+  });
+
+  it("do not appear in search, by name or by phone", async () => {
+    const { coordinator, family, guardian } = await outside();
+    for (const query of [guardian.fullName, guardian.phone]) {
+      expect((await t.data.families.search(coordinator, query)).map((item) => item.id)).not.toContain(family.id);
+      expect((await t.data.families.search(t.actor("desk"), query)).map((item) => item.id)).toContain(family.id);
+    }
+  });
+
+  it("cannot be joined, one at a time or in an import", async () => {
+    const { coordinator, family, guardian } = await outside();
+    const sibling = { firstName: "Zuri", lastName: "Samplechild", dateOfBirth: "2025-01-10" };
+    await expect(t.data.children.create(coordinator, input(sibling, { familyId: family.id }), true)).rejects.toMatchObject(notFound);
+    const samePhone = input(sibling, { parentName: "Robin Samplechild", relationship: "Parent", phone: guardian.phone });
+    await expect(t.data.children.createMany(coordinator, [samePhone])).rejects.toMatchObject(notFound);
+  });
+
+  it("are not named by the duplicate warning", async () => {
+    const { coordinator, child, guardian } = await outside();
+    const attempt = input(child, { parentName: "Robin Samplechild", relationship: "Parent", phone: guardian.phone });
+    const results = [await t.data.children.create(coordinator, attempt, false), await t.data.children.findDuplicates(coordinator, [attempt])];
+    const text = JSON.stringify(results);
+    expect(text).toContain("another block");
+    for (const secret of [child.firstName, guardian.fullName, guardian.familyId]) expect(text).not.toContain(secret);
+  });
+
+  it("can still be made in one import, with brothers and sisters in different blocks", async () => {
+    const coordinator = t.actor("coordinator");
+    const parent = { parentName: "Robin Samplechild", relationship: "Parent", phone: "0800 555 0001" };
+    const older = input({ firstName: "Zuri", lastName: "Samplechild", dateOfBirth: "2016-01-10" }, parent);
+    const younger = input({ firstName: "Kito", lastName: "Samplechild", dateOfBirth: "2025-01-10" }, parent);
+    expect(await t.data.children.createMany(coordinator, [older, younger])).toBe(2);
   });
 });

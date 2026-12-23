@@ -39,7 +39,7 @@
 - A child cannot be saved without data consent. A photo needs photo consent, and refusing it later deletes the photo.
 - Desk staff can open only the "do not release to" note, not the other care notes. Opening care notes or the edit page is written to the audit log.
 - Desk staff can set a family's first PIN. Only coordinators and admins can replace one.
-- A coordinator can open a family only through a child in their own blocks.
+- A coordinator can find, open or join a family only through a child in their own blocks. The duplicate warning says "another block" without naming anyone. The desk or an admin adds a brother or sister in that case.
 - A child kept in a class on purpose after a birthday stays off the move-up list.
 - The export leaves out care notes.
 - Permanent delete also removes the child's attendance, sign-ins, consents and history, and the family if it was the last child.
