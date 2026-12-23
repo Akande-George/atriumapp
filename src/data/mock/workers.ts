@@ -25,16 +25,19 @@ export function findWorker(rows: Rows, actor: Actor, id: Id): Worker {
 }
 
 /**
- * Nobody belongs to a block, so a coordinator looks after the people who have served, or will serve, in their blocks or in a job
- * with no block, and anyone new. Someone who has only ever served in other blocks is a name on the schedule to them.
+ * Nobody belongs to a block, so a coordinator looks after the people who have served in their blocks or in a job with no block,
+ * and anyone who has not served yet. Being on a schedule, or absent, does not count: a coordinator writes the schedule, so they
+ * could use it to open the details of any worker in the campus.
  */
 function managesWorker(rows: Rows, actor: Actor, { id }: Worker): boolean {
   if (actor.role !== "coordinator") return true;
-  const places = [
-    ...rows.worker_attendance.filter((item) => item.workerId === id).map((item) => item.blockId),
-    ...rows.service_duties.filter((item) => item.workerId === id).map((item) => blockAt(rows, item.serviceId, id)),
-  ];
-  return places.length === 0 || places.some((blockId) => coversRecord(actor, { blockId }));
+  const served = rows.worker_attendance.filter(
+    (item) =>
+      item.workerId === id &&
+      (item.status === "present" || item.status === "late") &&
+      rows.services.some((service) => service.id === item.serviceId && service.status === "closed"),
+  );
+  return served.length === 0 || served.some((item) => coversRecord(actor, item));
 }
 
 /** For contact details and changes. `findWorker` is only for putting a name on the schedule or the register. */

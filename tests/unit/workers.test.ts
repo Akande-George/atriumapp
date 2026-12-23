@@ -60,14 +60,14 @@ describe("worker profiles", () => {
     await expect(t.data.files.setWorkerPhoto(lagos, worker.id, null)).rejects.toMatchObject(notFound);
   });
 
-  it("open to a coordinator only for people who serve in their blocks, in a job with no block, or nowhere yet", async () => {
+  it("open to a coordinator only for people who have served in their blocks, in a job with no block, or nowhere yet", async () => {
     const admin = t.actor("campus_admin");
     const [one, two] = [t.actor("coordinator", "Ilorin", 0), t.actor("coordinator", "Ilorin", 1)];
     const { worker_attendance, blocks } = await t.rows();
-    const blockIdsOf = (id: string) => new Set(worker_attendance.filter((item) => item.workerId === id).map((item) => item.blockId));
+    const blockIdsOf = (id: string) => new Set(worker_attendance.filter((item) => item.workerId === id && ["present", "late"].includes(item.status)).map((item) => item.blockId));
     const everyone = await t.data.workers.list(admin);
     const mine = new Set((await t.data.workers.list(one)).map((item) => item.id));
-    for (const { id } of everyone) expect(mine.has(id)).toBe(blockIdsOf(id).has(one.blockIds[0]) || blockIdsOf(id).has(null));
+    for (const { id } of everyone) expect(mine.has(id)).toBe(blockIdsOf(id).size === 0 || blockIdsOf(id).has(one.blockIds[0]) || blockIdsOf(id).has(null));
     const theirs = everyone.find((item) => !mine.has(item.id))!;
     expect(blocks.length).toBeGreaterThan(1);
     await expect(t.data.workers.get(one, theirs.id)).rejects.toMatchObject(notFound);
@@ -79,7 +79,20 @@ describe("worker profiles", () => {
     await expect(t.data.workers.get(two, created)).resolves.toBeTruthy();
     const serviceId = await openService();
     await t.schedule(one, serviceId, { classId: one.classIds[0] }, [theirs.id]);
+    // A coordinator cannot open someone's details by putting them on the schedule, marking them, or leaving them absent.
+    const stillRefused = async () => {
+      await expect(t.data.workers.get(one, theirs.id)).rejects.toMatchObject(notFound);
+      await expect(t.data.workers.update(one, theirs.id, input())).rejects.toMatchObject(notFound);
+      await expect(t.data.files.setWorkerPhoto(one, theirs.id, null)).rejects.toMatchObject(notFound);
+      expect((await t.data.workers.list(one)).map((item) => item.id)).not.toContain(theirs.id);
+    };
+    await stillRefused();
+    await t.data.workerAttendance.mark(one, serviceId, theirs.id, { status: "present" });
+    await stillRefused();
+    await t.data.workerAttendance.mark(one, serviceId, theirs.id, null);
     await t.data.services.close(admin, serviceId);
+    await stillRefused();
+    await t.data.workerAttendance.correct(admin, serviceId, theirs.id, "present", "Was there");
     expect((await t.data.workers.get(one, theirs.id)).history.entries.map((entry) => entry.serviceId)).toEqual([serviceId]);
     expect((await t.data.workers.get(admin, theirs.id)).history.entries.length).toBeGreaterThan(1);
   });

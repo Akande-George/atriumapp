@@ -79,7 +79,7 @@
 - The mock store runs in one server process. That is fine for a demo, not for real use.
 - A door manager or helper sees no child's record, because the job does not need one.
 - Every worker can see the schedule (names of workers only) and all the campus's lessons, so they can prepare for any class.
-- Coordinators see the details of workers who serve in their blocks, in jobs with no block, or nowhere yet, and only that part of the attendance. They can put any worker's name on the schedule.
+- Coordinators see the details of workers who have served in their blocks, in jobs with no block, or nowhere yet, and only that part of the attendance. Only being present or late at a closed service counts, because coordinators write the schedule themselves. A coordinator who records false attendance and closes the service could still get in; that leaves a record. They can put any worker's name on the schedule.
 - Coordinators plan the classes and doors of their own blocks, and jobs with no block. Only admins plan reception, because it opens every family in the campus. Only admins make a worker inactive.
 - A new service starts with the rows of the one before it and nobody in them.
 - Only people on the schedule are expected, so only they are marked absent when a service closes.
