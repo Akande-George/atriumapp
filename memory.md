@@ -28,6 +28,7 @@
 - **This replaced the limits per class and per block.** Before, a worker saw one class at one service. Now every worker in a campus can open every child's record there, care notes included. Each opening of care notes is still logged.
 - **Nobody belongs to a class.** The schedule of each service (`service_posts`, `service_duties`) says who serves where. It decides who is expected, whose announcements someone gets and what shows under "Your duties". It gives no extra access.
 - **Schedule:** a row is a class or joined classes, a door manager, reception, or another job. The first person leads. One person can hold several rows, but never a class and reception at the same service. Each class sits in one row. Changes are written to the audit log without names.
+- **Waiting for the server:** give `Button` its `loading` prop; it shows a spinner and cannot be pressed again. When several buttons share one action, `running` from `useAction` says which was pressed.
 - **Adding people to a row:** "Add people" opens a list to search and tick, and adds everyone ticked in one save, or nobody (`schedules.addPeople`). The first one ticked leads an empty row. People whose other duty clashes (class and reception) are shown but cannot be ticked.
 - **One schedule for several services:** "Use for other services" on the change schedule page copies the rows, people, team, dress code and note to any open services, all or none (`schedules.copyTo`). Afterwards each schedule is its own. It replaces what was there. The resumption time goes only to services with the same start time. Someone already marked present cannot be dropped this way.
 - **Class reports** follow the church's paper form, one for each class at each service. Children's names come from the register each time and are never saved in the report. Each PDF download is written to the audit log. Campus and overall reports still hold numbers only.
@@ -120,6 +121,7 @@
 - The export leaves out care notes.
 - Permanent delete also removes the child's attendance, sign-ins, consents and history, and the family if it was the last child.
 - A family can move only to a campus that is set up, and not while a child is signed in.
+- **Deleting a worker** (bin on the "Workers" list, for people who may add them) also deletes their attendance, duties and photo, and empties the teacher of their lessons. Past totals can change. Their sign-in account stays. "Make inactive" is for someone who only stopped serving.
 - Workers can be imported from a CSV file too, by the people who may add them. Same name and phone in the campus counts as already there, whether active or not. A shared phone alone is only noted. An import makes no sign-in accounts. Both imports use `ImportFile` and `features/import-file.ts`.
 - An import takes up to 500 rows. Rows with the same phone number become one family. Rows with a problem are listed and left out.
 - A first-timer is a child who joined within 6 days of the service and has never been present before. An import without a "Date joined" counts as joining today.

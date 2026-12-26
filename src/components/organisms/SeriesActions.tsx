@@ -60,7 +60,7 @@ export function SeriesActions({ seriesId, title, startDate, duplicate, share, ar
           <TextField label="Title" name="title" defaultValue={`${title} (copy)`} required maxLength={100} />
           <TextField label="Start date" name="startDate" type="date" defaultValue={startDate} required />
           <FormError message={copying.error} />
-          <Button type="submit" disabled={copying.pending}>
+          <Button type="submit" loading={copying.pending}>
             {copying.pending ? "Copying" : "Make a copy"}
           </Button>
         </form>
@@ -72,7 +72,7 @@ export function SeriesActions({ seriesId, title, startDate, duplicate, share, ar
         description="Every campus will see this series and set its own dates and teachers. After this, only a head admin can change the lessons."
       >
         <FormError message={sharing.error} />
-        <Button disabled={sharing.pending} onClick={() => sharing.run({ id: seriesId })}>
+        <Button loading={sharing.pending} onClick={() => sharing.run({ id: seriesId })}>
           {sharing.pending ? "Sharing" : "Share series"}
         </Button>
       </FormDialog>
@@ -83,7 +83,7 @@ export function SeriesActions({ seriesId, title, startDate, duplicate, share, ar
         description="It leaves the lesson plan. Submitted reports keep what was taught."
       >
         <FormError message={archiving.error} />
-        <Button disabled={archiving.pending} onClick={() => archiving.run({ id: seriesId })}>
+        <Button loading={archiving.pending} onClick={() => archiving.run({ id: seriesId })}>
           {archiving.pending ? "Archiving" : "Archive series"}
         </Button>
       </FormDialog>

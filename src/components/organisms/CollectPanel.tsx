@@ -48,7 +48,7 @@ export function CollectPanel({ requestPickup, onDone, ownPhone = false }: Collec
       <h1 className="font-display text-5xl leading-none">Collect children</h1>
       <PinInput label="Your pickup code" masked={false} value={code} onValueChange={setCode} />
       <FormError message={error} />
-      <Button type="submit" size="kiosk" disabled={code.length !== 4 || pending}>
+      <Button type="submit" size="kiosk" disabled={code.length !== 4} loading={pending}>
         {pending ? "Checking" : "Continue"}
       </Button>
       <Button size="kiosk" variant="outline" onClick={onDone}>

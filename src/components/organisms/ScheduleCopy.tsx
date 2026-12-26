@@ -93,7 +93,7 @@ export function ScheduleCopy({ serviceId, services, copy }: ScheduleCopyProps) {
               The rows and people already on those schedules are replaced. The resumption time is copied only to services that start at the same time.
             </p>
             <FormError message={error} />
-            <Button type="submit" className="w-fit" disabled={pending}>
+            <Button type="submit" className="w-fit" loading={pending}>
               {pending ? "Copying" : "Copy schedule"}
             </Button>
           </form>

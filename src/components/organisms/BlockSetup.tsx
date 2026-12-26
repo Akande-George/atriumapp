@@ -45,10 +45,10 @@ export function BlockSetup({ setupComplete, blocks, classes, actions }: BlockSet
           </h2>
           <p className="text-sm text-muted-foreground">You can rename blocks and move classes afterwards.</p>
           <div className="flex flex-wrap gap-3">
-            <Button variant="outline" disabled={layout.pending} onClick={() => layout.run({ layout: "one" })}>
+            <Button variant="outline" loading={layout.running?.layout === "one"} disabled={layout.pending} onClick={() => layout.run({ layout: "one" })}>
               One block
             </Button>
-            <Button variant="outline" disabled={layout.pending} onClick={() => layout.run({ layout: "two" })}>
+            <Button variant="outline" loading={layout.running?.layout === "two"} disabled={layout.pending} onClick={() => layout.run({ layout: "two" })}>
               Two blocks
             </Button>
           </div>
@@ -82,12 +82,19 @@ export function BlockSetup({ setupComplete, blocks, classes, actions }: BlockSet
                       description={count === 1 ? "1 class" : `${count} classes`}
                       action={
                         <>
-                          <Button type="submit" variant="outline" disabled={rename.pending} aria-label={`Save the name of ${block.name}`}>
+                          <Button
+                            type="submit"
+                            variant="outline"
+                            loading={rename.running?.blockId === block.id}
+                            disabled={rename.pending}
+                            aria-label={`Save the name of ${block.name}`}
+                          >
                             Save name
                           </Button>
                           <Button
                             type="button"
                             variant="ghost"
+                            loading={remove.running?.blockId === block.id}
                             disabled={remove.pending}
                             onClick={() => remove.run({ blockId: block.id })}
                             aria-label={`Remove ${block.name}`}
@@ -117,7 +124,7 @@ export function BlockSetup({ setupComplete, blocks, classes, actions }: BlockSet
             maxLength={40}
             onChange={(event) => setNewName(event.target.value)}
             action={
-              <Button type="submit" variant="secondary" disabled={add.pending}>
+              <Button type="submit" variant="secondary" loading={add.pending}>
                 Add block
               </Button>
             }
@@ -159,7 +166,7 @@ export function BlockSetup({ setupComplete, blocks, classes, actions }: BlockSet
             {unplaced === 0 ? "Every class has a block." : `${unplaced} ${unplaced === 1 ? "class needs" : "classes need"} a block before you can finish.`}
           </p>
           <FormError message={finish.error} />
-          <Button className="w-fit" disabled={unplaced > 0 || finish.pending} onClick={() => finish.run({})}>
+          <Button className="w-fit" disabled={unplaced > 0} loading={finish.pending} onClick={() => finish.run({})}>
             Finish setup
           </Button>
         </section>

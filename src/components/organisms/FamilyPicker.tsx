@@ -38,7 +38,7 @@ export function FamilyPicker({ countryCode, search, onPick }: FamilyPickerProps)
           submit();
         }}
         action={
-          <Button type="button" variant="outline" disabled={pending || query.trim().length < 3} onClick={submit}>
+          <Button type="button" variant="outline" disabled={query.trim().length < 3} loading={pending} onClick={submit}>
             {pending ? "Searching" : "Search"}
           </Button>
         }

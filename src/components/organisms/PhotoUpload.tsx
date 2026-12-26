@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { FormError } from "@/components/molecules/FormError";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { useAction } from "@/hooks/use-action";
 import type { ServerAction } from "@/lib/action-result";
 import { compressPhoto } from "@/lib/browser-files";
@@ -22,7 +23,9 @@ type PhotoUploadProps = {
 export function PhotoUpload({ target, id, initials, photoFileId, label, save }: PhotoUploadProps) {
   const inputId = useId();
   const [unreadable, setUnreadable] = useState(false);
-  const { run, pending, error } = useAction(save ?? (async () => ({ ok: false as const, message: "" })), { success: "Photo saved" });
+  const { run, pending, running, error } = useAction(save ?? (async () => ({ ok: false as const, message: "" })), { success: "Photo saved" });
+
+  const removing = running !== null && !running.has("photo");
 
   function send(photo: File | null) {
     const form = new FormData();
@@ -52,10 +55,13 @@ export function PhotoUpload({ target, id, initials, photoFileId, label, save }: 
           <>
             <label
               htmlFor={inputId}
-              className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border px-4 text-sm font-medium focus-within:ring-3 focus-within:ring-ring hover:bg-muted"
+              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-4 text-sm font-medium focus-within:ring-3 focus-within:ring-ring hover:bg-muted"
             >
-              {pending ? "Saving" : photoFileId ? "Change photo" : "Add photo"}
-              <span className="sr-only"> of {label}</span>
+              {pending && !removing ? <Spinner aria-hidden /> : null}
+              <span>
+                {pending && !removing ? "Saving" : photoFileId ? "Change photo" : "Add photo"}
+                <span className="sr-only"> of {label}</span>
+              </span>
               <input
                 id={inputId}
                 type="file"
@@ -69,7 +75,7 @@ export function PhotoUpload({ target, id, initials, photoFileId, label, save }: 
               />
             </label>
             {photoFileId ? (
-              <Button variant="ghost" disabled={pending} onClick={() => send(null)} aria-label={`Remove the photo of ${label}`}>
+              <Button variant="ghost" loading={removing} disabled={pending} onClick={() => send(null)} aria-label={`Remove the photo of ${label}`}>
                 Remove
               </Button>
             ) : null}

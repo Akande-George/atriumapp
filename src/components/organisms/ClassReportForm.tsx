@@ -36,7 +36,7 @@ export function ClassReportForm({ serviceId, classId, initial, save }: ClassRepo
         <TextAreaField key={key} label={label} rows={3} error={errors[key]?.message} {...register(key)} />
       ))}
       <FormError message={error} />
-      <Button type="submit" size="lg" className="w-fit" disabled={pending}>
+      <Button type="submit" size="lg" className="w-fit" loading={pending}>
         {pending ? "Saving" : "Save report"}
       </Button>
     </form>

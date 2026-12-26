@@ -7,6 +7,7 @@ import { FormError } from "@/components/molecules/FormError";
 import { PageSection } from "@/components/molecules/PageSection";
 import { PagedItems } from "@/components/molecules/PagedItems";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { useAction } from "@/hooks/use-action";
 import type { ServerAction } from "@/lib/action-result";
 import { downloadText } from "@/lib/browser-files";
@@ -67,8 +68,9 @@ export function ImportFile({ columns, fileName, one, many, intro, hint, doneHref
       <PageSection title="2. Check the file" description="Nothing is saved yet.">
         <label
           htmlFor={inputId}
-          className="inline-flex min-h-11 w-fit cursor-pointer items-center rounded-lg border px-4 text-sm font-medium focus-within:ring-3 focus-within:ring-ring hover:bg-muted"
+          className="inline-flex min-h-11 w-fit cursor-pointer items-center gap-2 rounded-lg border px-4 text-sm font-medium focus-within:ring-3 focus-within:ring-ring hover:bg-muted"
         >
+          {check.pending ? <Spinner aria-hidden /> : null}
           {check.pending ? "Checking" : "Choose a CSV file"}
           <input
             id={inputId}
@@ -120,7 +122,7 @@ export function ImportFile({ columns, fileName, one, many, intro, hint, doneHref
       {result ? (
         <PageSection title="3. Import">
           <FormError message={save.error} />
-          <Button className="w-fit" disabled={result.readyCount === 0 || save.pending} onClick={() => save.run({ csv })}>
+          <Button className="w-fit" disabled={result.readyCount === 0} loading={save.pending} onClick={() => save.run({ csv })}>
             {save.pending ? "Importing" : `Import ${result.readyCount} ${result.readyCount === 1 ? one : many}`}
           </Button>
         </PageSection>

@@ -48,7 +48,7 @@ export function LessonSchedule({ lessonId, date, status, teacherWorkerId, worker
       <div className="flex flex-wrap gap-3">
         <Button
           variant={status === "taught" ? "outline" : "default"}
-          disabled={taught.pending}
+          loading={taught.pending}
           onClick={() => taught.run({ id: lessonId, taught: status !== "taught" })}
         >
           {taught.pending ? "Saving" : status === "taught" ? "Mark as planned" : "Mark as taught"}
@@ -82,7 +82,7 @@ export function LessonSchedule({ lessonId, date, status, teacherWorkerId, worker
             ))}
           </fieldset>
           <FormError message={moved.error} />
-          <Button type="submit" disabled={moved.pending}>
+          <Button type="submit" loading={moved.pending}>
             {moved.pending ? "Moving" : "Move lesson"}
           </Button>
         </form>

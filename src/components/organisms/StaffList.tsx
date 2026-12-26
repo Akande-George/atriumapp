@@ -105,12 +105,19 @@ export function StaffList({ staff, roles, canInvite, invite, update, setStatus, 
                     </Button>
                   ) : null}
                   {item.status === "inactive" ? null : (
-                    <Button variant="outline" disabled={link.pending} onClick={() => link.run(item)} aria-label={`Password link for ${item.fullName}`}>
+                    <Button
+                      variant="outline"
+                      loading={link.running?.id === item.id}
+                      disabled={link.pending}
+                      onClick={() => link.run(item)}
+                      aria-label={`Password link for ${item.fullName}`}
+                    >
                       Password link
                     </Button>
                   )}
                   <Button
                     variant="ghost"
+                    loading={status.running?.staffId === item.id}
                     disabled={status.pending}
                     onClick={() => status.run({ staffId: item.id, status: item.status === "inactive" ? "active" : "inactive" })}
                     aria-label={`${item.status === "inactive" ? "Turn on" : "Turn off"}: ${item.fullName}`}

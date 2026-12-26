@@ -35,7 +35,7 @@ export function ServiceForm({ initial, submitLabel, save, onSaved }: ServiceForm
       <TextField label="Date" type="date" error={errors.date?.message} {...register("date")} />
       <TextField label="Start time" type="time" error={errors.startTime?.message} {...register("startTime")} />
       <FormError message={error} />
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" loading={pending}>
         {pending ? "Saving" : submitLabel}
       </Button>
     </form>

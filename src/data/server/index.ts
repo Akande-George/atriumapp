@@ -58,7 +58,7 @@ export function createData(
     kiosk: createKioskRepository(store),
     signIns: createSignInRepository(store),
     visits: createVisits(store),
-    workers: createWorkerRepository(store),
+    workers: createWorkerRepository(store, storage),
     birthdays: createBirthdayRepository(store),
     announcements: createAnnouncementRepository(store, storage),
     series: createSeriesRepository(store),

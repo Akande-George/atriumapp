@@ -1,4 +1,4 @@
-import type { WorkerAttendanceRepository, WorkerHistory, WorkerInput, WorkerRepository, WorkerRow, WorkerSummary } from "@/data/contracts";
+import type { FileStorage, WorkerAttendanceRepository, WorkerHistory, WorkerInput, WorkerRepository, WorkerRow, WorkerSummary } from "@/data/contracts";
 import { oneADay, workerPercentage } from "@/lib/attendance";
 import { clockIn } from "@/lib/dates";
 import { AppError, notFoundError } from "@/lib/errors";
@@ -48,6 +48,7 @@ function describe(rows: Rows, worker: Worker): WorkerSummary {
     phone,
     initials: initialsOf(fullName),
     percentage: historyOf(rows, id).percentage,
+    hasAccount: worker.staffId !== null,
   };
 }
 
@@ -72,7 +73,7 @@ const expectedWorkers = (rows: Rows, service: Service): { worker: Worker; blockI
     .map((id) => ({ worker: rows.workers.find((item) => item.id === id) as Worker, blockId: blockAt(rows, service.id, id) }))
     .filter(({ worker }) => expectedAt(worker, service));
 
-export function createWorkerRepository(store: DataStore): WorkerRepository {
+export function createWorkerRepository(store: DataStore, storage: FileStorage): WorkerRepository {
   function accountsFor(rows: Rows, campusId: Id, workerId: Id | null) {
     const used = new Set(rows.workers.filter((item) => item.id !== workerId).map((item) => item.staffId));
     return rows.staff_profiles.filter((item) => item.campusId === campusId && item.role !== "kiosk" && !used.has(item.id));
@@ -151,6 +152,24 @@ export function createWorkerRepository(store: DataStore): WorkerRepository {
         audit(tx, actor, "staff.updated", { campusId: worker.campusId, entityId: id, detail: `Worker changed from ${worker.status} to ${status}` });
         tx.update("workers", id, { status });
       });
+    },
+
+    async deletePermanently(actor, id) {
+      assertCan(actor, "workers.manage");
+      const photoFileId = await store.write(actor.staffId, (tx) => {
+        const worker = findWorker(tx.rows, actor, id);
+        for (const table of ["worker_attendance", "service_duties"] as const) {
+          for (const row of tx.rows[table].filter((item) => item.workerId === id)) tx.remove(table, row.id);
+        }
+        for (const plan of tx.rows.campus_lessons.filter((item) => item.teacherWorkerId === id)) {
+          tx.update("campus_lessons", plan.id, { teacherWorkerId: null });
+        }
+        tx.remove("workers", id);
+        if (worker.photoFileId) tx.remove("stored_files", worker.photoFileId);
+        audit(tx, actor, "staff.updated", { campusId: worker.campusId, entityId: id, detail: "Worker permanently deleted" });
+        return worker.photoFileId;
+      });
+      if (photoFileId) await storage.remove(photoFileId);
     },
 
     async accountOptions(actor, workerId) {

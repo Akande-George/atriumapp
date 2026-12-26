@@ -54,7 +54,7 @@ export function OverallReportForm({ reportId, initial, suggested, save, finish }
         <Button type="button" size="lg" onClick={() => void handleSubmit(setConfirming)()}>
           Finish report
         </Button>
-        <Button type="submit" size="lg" variant="outline" disabled={saving.pending}>
+        <Button type="submit" size="lg" variant="outline" loading={saving.pending}>
           {saving.pending ? "Saving" : "Save draft"}
         </Button>
       </div>
@@ -65,7 +65,7 @@ export function OverallReportForm({ reportId, initial, suggested, save, finish }
         description="This keeps a fixed copy. Campuses that have not submitted are listed as not submitted. You can correct it later as a new version."
       >
         <FormError message={finishing.error} />
-        <Button type="button" disabled={finishing.pending} onClick={() => confirming && finishing.run({ id: reportId, texts: confirming })}>
+        <Button type="button" loading={finishing.pending} onClick={() => confirming && finishing.run({ id: reportId, texts: confirming })}>
           {finishing.pending ? "Finishing" : "Yes, finish it"}
         </Button>
       </FormDialog>

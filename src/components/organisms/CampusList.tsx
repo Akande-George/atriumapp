@@ -54,6 +54,7 @@ export function CampusList({ campuses, timezones, create, update, setActive }: C
               </Button>
               <Button
                 variant="ghost"
+                loading={status.running?.id === campus.id}
                 disabled={status.pending}
                 onClick={() => status.run({ id: campus.id, active: !campus.active })}
                 aria-label={`${campus.active ? "Turn off" : "Turn on"} ${campus.name}`}

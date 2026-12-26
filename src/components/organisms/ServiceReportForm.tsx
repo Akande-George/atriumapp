@@ -44,7 +44,7 @@ export function ServiceReportForm({ serviceId, initial, isCorrection, saveDraft,
         <Button type="button" size="lg" onClick={() => void handleSubmit(setConfirming)()}>
           {isCorrection ? "Submit revised report" : "Submit report"}
         </Button>
-        <Button type="submit" size="lg" variant="outline" disabled={drafting.pending}>
+        <Button type="submit" size="lg" variant="outline" loading={drafting.pending}>
           {drafting.pending ? "Saving" : "Save draft"}
         </Button>
       </div>
@@ -59,7 +59,7 @@ export function ServiceReportForm({ serviceId, initial, isCorrection, saveDraft,
         }
       >
         <FormError message={submitting.error} />
-        <Button type="button" disabled={submitting.pending} onClick={() => confirming && submitting.run({ serviceId, texts: confirming })}>
+        <Button type="button" loading={submitting.pending} onClick={() => confirming && submitting.run({ serviceId, texts: confirming })}>
           {submitting.pending ? "Submitting" : "Yes, submit"}
         </Button>
       </FormDialog>

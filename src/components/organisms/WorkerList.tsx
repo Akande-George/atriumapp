@@ -1,11 +1,15 @@
 "use client";
 
+import { Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { StatusDot } from "@/components/atoms/StatusDot";
 import { FilterSelect } from "@/components/molecules/FilterSelect";
 import { SearchField } from "@/components/molecules/SearchField";
 import { RecordTable } from "@/components/organisms/RecordTable";
+import { WorkerDelete } from "@/components/organisms/WorkerDelete";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import type { ServerAction } from "@/lib/action-result";
 import { phoneMatches } from "@/lib/phone";
 
 type WorkerEntry = {
@@ -17,12 +21,18 @@ type WorkerEntry = {
   phone: string;
   status: "active" | "inactive";
   percentage: number | null;
+  hasAccount: boolean;
 };
-type WorkerListProps = { items: WorkerEntry[] };
+type WorkerListProps = {
+  items: WorkerEntry[];
+  /** Left out for people who may not change workers. */
+  deleteWorker?: ServerAction<{ id: string }>;
+};
 
-export function WorkerList({ items }: WorkerListProps) {
+export function WorkerList({ items, deleteWorker }: WorkerListProps) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("active");
+  const [deleting, setDeleting] = useState<WorkerEntry | null>(null);
   const term = search.trim().toLowerCase();
   const shown = items.filter(
     (item) =>
@@ -70,10 +80,16 @@ export function WorkerList({ items }: WorkerListProps) {
               cells: [item.roleTitle, attendance],
               summary: item.percentage === null ? item.roleTitle : `${item.roleTitle}, ${attendance} attendance`,
               status: <StatusDot tone={item.status === "active" ? "success" : "neutral"} label={item.status === "active" ? "Active" : "Inactive"} />,
+              action: deleteWorker ? (
+                <Button variant="ghost" size="icon" aria-label={`Delete ${item.fullName}`} onClick={() => setDeleting(item)}>
+                  <Trash2Icon aria-hidden />
+                </Button>
+              ) : undefined,
             };
           })}
         />
       )}
+      {deleting && deleteWorker ? <WorkerDelete worker={deleting} deleteWorker={deleteWorker} onClose={() => setDeleting(null)} /> : null}
     </div>
   );
 }

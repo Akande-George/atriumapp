@@ -34,7 +34,7 @@ export function PasswordForm({ setPassword }: PasswordFormProps) {
         {...register("password")}
       />
       <FormError message={error} />
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" loading={pending}>
         {pending ? "Saving" : "Save and sign in"}
       </Button>
     </form>

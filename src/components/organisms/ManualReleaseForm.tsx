@@ -73,7 +73,7 @@ export function ManualReleaseForm({ checkInId, childName, collectors, hasWarning
         <input type="checkbox" name="identityChecked" required className="mt-0.5 size-5 shrink-0 accent-primary" />I have checked who this person is
       </label>
       <FormError message={error} />
-      <Button type="submit" size="lg" disabled={!collector || pending || !ready}>
+      <Button type="submit" size="lg" disabled={!collector || !ready} loading={pending}>
         {pending ? "Waiting for confirmation" : "Release without a code"}
       </Button>
     </form>

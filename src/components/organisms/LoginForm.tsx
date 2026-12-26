@@ -30,7 +30,7 @@ export function LoginForm({ signIn, canReset }: LoginFormProps) {
       <TextField label="Email" type="email" autoComplete="username" error={errors.email?.message} {...register("email")} />
       <PasswordField label="Password" autoComplete="current-password" error={errors.password?.message} {...register("password")} />
       <FormError message={error} />
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" loading={pending}>
         {pending ? "Signing in" : "Sign in"}
       </Button>
       {canReset ? (

@@ -280,7 +280,7 @@ export function ChildForm({ mode, today, countryCode, classes, initial, save, se
           </Alert>
         ) : null}
         <FormError message={error} />
-        <Button type="submit" size="lg" className="w-full sm:w-fit" disabled={pending}>
+        <Button type="submit" size="lg" className="w-full sm:w-fit" loading={pending}>
           {pending ? "Saving" : isNew ? "Register child" : "Save changes"}
         </Button>
       </div>

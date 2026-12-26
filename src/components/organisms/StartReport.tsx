@@ -12,7 +12,7 @@ export function StartReport({ from, to, label, start }: StartReportProps) {
   const { run, pending, error } = useAction(start);
   return (
     <div className="grid gap-2">
-      <Button className="w-fit" disabled={pending} onClick={() => run({ from, to })}>
+      <Button className="w-fit" loading={pending} onClick={() => run({ from, to })}>
         {pending ? "Opening" : label}
       </Button>
       <FormError message={error} />

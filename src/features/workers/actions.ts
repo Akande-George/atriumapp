@@ -12,6 +12,7 @@ import type { ImportPreview } from "@/lib/import-columns";
 import { checkWorkerImport } from "./import";
 import {
   workerCorrectionSchema,
+  workerIdSchema,
   workerMarkSchema,
   workerPhotoSchema,
   workerSchema,
@@ -69,6 +70,15 @@ export async function setWorkerStatusAction(input: z.input<typeof workerStatusSc
     schema: workerStatusSchema,
     input,
     run: (actor, { id, status }) => data.workers.setStatus(actor, id, status),
+  });
+}
+
+export async function deleteWorkerAction(input: z.input<typeof workerIdSchema>): Promise<ActionResult> {
+  return runAction({
+    permission: "workers.manage",
+    schema: workerIdSchema,
+    input,
+    run: (actor, { id }) => data.workers.deletePermanently(actor, id),
   });
 }
 

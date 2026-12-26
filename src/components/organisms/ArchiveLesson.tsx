@@ -24,7 +24,7 @@ export function ArchiveLesson({ lessonId, archive }: ArchiveLessonProps) {
         description="It leaves the lesson plan. Other lessons stay on their dates."
       >
         <FormError message={error} />
-        <Button disabled={pending} onClick={() => run({ id: lessonId })}>
+        <Button loading={pending} onClick={() => run({ id: lessonId })}>
           {pending ? "Archiving" : "Yes, archive it"}
         </Button>
       </FormDialog>

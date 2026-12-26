@@ -37,7 +37,7 @@ export function ChildActions({ childId, name, status, classes, changeClass, setS
         </Button>
         <Button
           variant="outline"
-          disabled={activity.pending}
+          loading={activity.pending}
           onClick={() => activity.run({ id: childId, status: status === "active" ? "inactive" : "active" })}
         >
           {status === "active" ? "Make inactive" : "Make active"}
@@ -62,7 +62,7 @@ export function ChildActions({ childId, name, status, classes, changeClass, setS
           <SelectField label="New class" name="classId" placeholder="Choose a class" options={classes} required />
           <TextField label="Reason" name="reason" required maxLength={200} autoComplete="off" />
           <FormError message={move.error} />
-          <Button type="submit" disabled={move.pending}>
+          <Button type="submit" loading={move.pending}>
             {move.pending ? "Saving" : "Change class"}
           </Button>
         </form>
@@ -83,7 +83,7 @@ export function ChildActions({ childId, name, status, classes, changeClass, setS
         >
           <TextField label={`Type "${name}" to confirm`} name="typedName" required autoComplete="off" />
           <FormError message={removal.error} />
-          <Button type="submit" variant="destructive" disabled={removal.pending}>
+          <Button type="submit" variant="destructive" loading={removal.pending}>
             {removal.pending ? "Deleting" : "Delete permanently"}
           </Button>
         </form>

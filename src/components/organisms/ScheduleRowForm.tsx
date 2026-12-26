@@ -63,11 +63,11 @@ export function ScheduleRowForm({ serviceId, row, classes, blocks, save, remove,
       )}
       <FormError message={saving.error ?? removing.error} />
       <div className="flex flex-wrap gap-3">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" loading={saving.pending} disabled={pending}>
           {saving.pending ? "Saving" : row ? "Save row" : "Add row"}
         </Button>
         {row ? (
-          <Button type="button" variant="outline" disabled={pending} onClick={() => removing.run({ postId: row.postId })}>
+          <Button type="button" variant="outline" loading={removing.pending} disabled={pending} onClick={() => removing.run({ postId: row.postId })}>
             Remove row
           </Button>
         ) : null}

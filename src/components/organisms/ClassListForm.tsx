@@ -36,7 +36,7 @@ export function ClassListForm({ classes, save }: ClassListFormProps) {
         })}
       </ul>
       <FormError message={error} />
-      <Button type="submit" className="w-fit" disabled={pending}>
+      <Button type="submit" className="w-fit" loading={pending}>
         {pending ? "Saving" : "Save class list"}
       </Button>
     </form>

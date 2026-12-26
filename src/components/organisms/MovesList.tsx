@@ -49,7 +49,7 @@ export function MovesList({ moves, verb, confirm }: MovesListProps) {
       <Pager {...pager} />
       <FormError message={error} />
       <div className="flex flex-wrap gap-3">
-        <Button disabled={chosen.length === 0 || pending} onClick={() => run({ childIds: chosen })}>
+        <Button disabled={chosen.length === 0} loading={pending} onClick={() => run({ childIds: chosen })}>
           {pending ? "Saving" : `${verb} ${chosen.length || ""}`.trim()}
         </Button>
         {moves.length > 1 ? (

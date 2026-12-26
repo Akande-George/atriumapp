@@ -65,7 +65,7 @@ export function ReleaseForm({ checkInId, childName, countryCode, collectors, has
       </fieldset>
       <p className="text-sm text-muted-foreground">If the person is not listed, do not release the child. Ask the HOD.</p>
       <FormError message={error} />
-      <Button type="submit" size="lg" disabled={!collectorId || pending || !ready}>
+      <Button type="submit" size="lg" disabled={!collectorId || !ready} loading={pending}>
         {pending ? "Waiting for confirmation" : "Confirm pickup"}
       </Button>
     </form>

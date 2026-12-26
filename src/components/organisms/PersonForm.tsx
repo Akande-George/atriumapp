@@ -46,7 +46,7 @@ export function PersonForm({ person, withContactDetails, save, onSaved }: Person
         </>
       ) : null}
       <FormError message={error} />
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" loading={pending}>
         {pending ? "Saving" : "Save"}
       </Button>
     </form>

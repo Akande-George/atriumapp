@@ -4,6 +4,7 @@ import { FileDownIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { FormError } from "@/components/molecules/FormError";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { useAction } from "@/hooks/use-action";
 import type { ServerAction } from "@/lib/action-result";
 import { LESSON_FILE_ACCEPT, MAX_LESSON_FILE_BYTES } from "@/lib/lesson-file-type";
@@ -54,6 +55,7 @@ export function LessonFiles({ lessonId, files, add, remove }: LessonFilesProps) 
               {remove ? (
                 <Button
                   variant="ghost"
+                  loading={removing.running?.fileId === file.id}
                   disabled={removing.pending}
                   onClick={() => removing.run({ id: lessonId, fileId: file.id })}
                   aria-label={`Remove ${file.name}`}
@@ -69,8 +71,9 @@ export function LessonFiles({ lessonId, files, add, remove }: LessonFilesProps) 
         <div className="grid gap-2">
           <label
             htmlFor={inputId}
-            className="inline-flex min-h-11 w-fit cursor-pointer items-center rounded-lg border px-4 text-sm font-medium focus-within:ring-3 focus-within:ring-ring hover:bg-muted"
+            className="inline-flex min-h-11 w-fit cursor-pointer items-center gap-2 rounded-lg border px-4 text-sm font-medium focus-within:ring-3 focus-within:ring-ring hover:bg-muted"
           >
+            {adding.pending ? <Spinner aria-hidden /> : null}
             {adding.pending ? "Uploading" : "Add a file"}
             <input
               id={inputId}

@@ -54,7 +54,7 @@ export function CheckInPanel({ serviceId, findChildren, signIn, onDone, ownPhone
         <FormError message={confirm.error} />
         <Button
           size="kiosk"
-          disabled={chosen.length === 0 || confirm.pending}
+          disabled={chosen.length === 0} loading={confirm.pending}
           onClick={() => confirm.run({ serviceId, phone, pin, childIds: chosen })}
         >
           {confirm.pending ? "Signing in" : "Sign in"}
@@ -84,7 +84,7 @@ export function CheckInPanel({ serviceId, findChildren, signIn, onDone, ownPhone
       />
       <PinInput label="Your family PIN" value={pin} onValueChange={setPin} />
       <FormError message={lookup.error} />
-      <Button type="submit" size="kiosk" disabled={phone.trim().length < 5 || pin.length !== 4 || lookup.pending}>
+      <Button type="submit" size="kiosk" disabled={phone.trim().length < 5 || pin.length !== 4} loading={lookup.pending}>
         {lookup.pending ? "Checking" : "Continue"}
       </Button>
       <Button size="kiosk" variant="outline" onClick={onDone}>

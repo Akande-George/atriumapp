@@ -80,7 +80,7 @@ export function ConsentPanel({ childId, consents, record }: ConsentPanelProps) {
           />
           <TextField label="Who answered?" name="givenBy" required maxLength={80} autoComplete="off" />
           <FormError message={error} />
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" loading={pending}>
             {pending ? "Saving" : "Save answer"}
           </Button>
         </form>

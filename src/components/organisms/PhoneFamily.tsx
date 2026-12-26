@@ -57,7 +57,7 @@ export function PhoneFamily({ code, items, pickupAsked, collect, forget, childre
       </ul>
       <FormError message={error} />
       {collect && !pickupAsked ? (
-        <Button size="kiosk" disabled={pending} onClick={() => run({})}>
+        <Button size="kiosk" loading={pending} onClick={() => run({})}>
           {pending ? "Telling the teacher" : "Collect my children"}
         </Button>
       ) : null}

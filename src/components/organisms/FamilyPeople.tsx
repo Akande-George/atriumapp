@@ -89,6 +89,7 @@ export function FamilyPeople({ familyId, kind, people, countryCode, actions }: F
                   </Button>
                   <Button
                     variant="ghost"
+                    loading={removal.running?.personId === item.id}
                     disabled={removal.pending}
                     onClick={() => removal.run({ personId: item.id })}
                     aria-label={`Remove ${item.fullName}`}

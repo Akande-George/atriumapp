@@ -22,7 +22,7 @@ export function FamilyPinForm({ familyId, hasPin, setPin }: FamilyPinFormProps) 
     >
       <PinInput label={hasPin ? "New PIN" : "PIN"} value={pin} onValueChange={setPinValue} />
       <FormError message={error} />
-      <Button type="submit" variant="outline" className="w-fit" disabled={pin.length !== 4 || pending}>
+      <Button type="submit" variant="outline" className="w-fit" disabled={pin.length !== 4} loading={pending}>
         {pending ? "Saving" : hasPin ? "Replace PIN" : "Set PIN"}
       </Button>
     </form>

@@ -60,7 +60,7 @@ export function WorkerPicker({ workers, pending, error, onAdd }: WorkerPickerPro
           {names.length === 0 ? "Nobody chosen yet" : `Chosen: ${names.join(", ")}`}
         </p>
         <FormError message={error} />
-        <Button className="w-fit" disabled={chosen.length === 0 || pending} onClick={() => onAdd(chosen)}>
+        <Button className="w-fit" disabled={chosen.length === 0} loading={pending} onClick={() => onAdd(chosen)}>
           {pending ? "Adding" : chosen.length === 0 ? "Add people" : `Add ${chosen.length} ${chosen.length === 1 ? "person" : "people"}`}
         </Button>
       </div>

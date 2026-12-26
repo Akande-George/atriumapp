@@ -37,7 +37,7 @@ export function TransferFamily({ familyId, campuses, transfer }: TransferFamilyP
         >
           <SelectField label="New campus" name="toCampusId" placeholder="Choose a campus" options={campuses} required />
           <FormError message={error} />
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" loading={pending}>
             {pending ? "Moving" : "Move family"}
           </Button>
         </form>

@@ -5,6 +5,7 @@ export type WorkerSummary = Pick<Worker, "id" | "fullName" | "photoFileId" | "ro
   initials: string;
   /** Present or late, out of every closed service that was not excused. */
   percentage: number | null;
+  hasAccount: boolean;
 };
 
 export type WorkerHistory = {
@@ -44,6 +45,8 @@ export interface WorkerRepository {
   createMany(actor: Actor, inputs: WorkerInput[]): Promise<number>;
   update(actor: Actor, id: Id, input: WorkerInput): Promise<void>;
   setStatus(actor: Actor, id: Id, status: Worker["status"]): Promise<void>;
+  /** Also deletes their attendance, duties and photo, and leaves their lessons without a teacher. Their account stays. */
+  deletePermanently(actor: Actor, id: Id): Promise<void>;
   /** Accounts in this campus that no other worker uses. */
   accountOptions(actor: Actor, workerId: Id | null): Promise<{ id: Id; name: string }[]>;
   /** The signed-in person's own attendance. Null when their account is not linked to a worker. */

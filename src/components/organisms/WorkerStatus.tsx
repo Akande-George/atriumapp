@@ -22,7 +22,7 @@ export function WorkerStatus({ workerId, status, setStatus }: WorkerStatusProps)
           : "This worker is not on the attendance list."}
       </p>
       <FormError message={error} />
-      <Button variant="outline" className="w-fit" disabled={pending} onClick={() => run({ id: workerId, status: isActive ? "inactive" : "active" })}>
+      <Button variant="outline" className="w-fit" loading={pending} onClick={() => run({ id: workerId, status: isActive ? "inactive" : "active" })}>
         {pending ? "Saving" : isActive ? "Make inactive" : "Make active"}
       </Button>
     </div>

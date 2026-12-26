@@ -44,7 +44,7 @@ export function LessonForm({ initial, classes, save }: LessonFormProps) {
       <TextAreaField label="Activity (optional)" rows={4} error={errors.activity?.message} {...register("activity")} />
       <TextAreaField label="Materials (optional)" rows={3} error={errors.materials?.message} {...register("materials")} />
       <FormError message={error} />
-      <Button type="submit" size="lg" className="w-fit" disabled={pending}>
+      <Button type="submit" size="lg" className="w-fit" loading={pending}>
         {pending ? "Saving" : "Save lesson"}
       </Button>
     </form>

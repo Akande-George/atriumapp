@@ -139,7 +139,7 @@ export function ChildList({ items, showCampus, exportCsv }: ChildListProps) {
           {exportCsv ? (
             <Button
               variant="outline"
-              disabled={shown.length === 0 || download.pending}
+              disabled={shown.length === 0} loading={download.pending}
               onClick={() => download.run({ childIds: shown.map((item) => item.id) })}
             >
               <DownloadIcon aria-hidden />

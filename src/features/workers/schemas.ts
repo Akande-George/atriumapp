@@ -37,6 +37,7 @@ export const workerSchema = z
 export type WorkerValues = z.input<typeof workerSchema>;
 
 export const workerUpdateSchema = z.object({ id: z.uuid(), worker: workerSchema });
+export const workerIdSchema = z.object({ id: z.uuid() });
 export const workerStatusSchema = z.object({ id: z.uuid(), status: z.enum(["active", "inactive"]) });
 export const workerPhotoSchema = z.object({ id: z.uuid(), photo: z.instanceof(File, { message: "Choose a photo." }).nullable() });
 

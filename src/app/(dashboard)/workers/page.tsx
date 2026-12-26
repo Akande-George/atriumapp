@@ -6,6 +6,7 @@ import { ListPageTemplate } from "@/components/templates/ListPageTemplate";
 import { Button } from "@/components/ui/button";
 import { data } from "@/data";
 import { requireCampusPage } from "@/features/session";
+import { deleteWorkerAction } from "@/features/workers/actions";
 import { can } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Workers" };
@@ -33,7 +34,7 @@ export default async function WorkersPage() {
       {workers.length === 0 ? (
         <EmptyState title="No workers yet" description="Add the people who serve in your campus." />
       ) : (
-        <WorkerList key={actor.campusId} items={workers} />
+        <WorkerList key={actor.campusId} items={workers} deleteWorker={can(actor, "workers.manage") ? deleteWorkerAction : undefined} />
       )}
     </ListPageTemplate>
   );

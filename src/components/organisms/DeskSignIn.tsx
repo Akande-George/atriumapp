@@ -89,7 +89,7 @@ export function DeskSignIn({ services, countryCode, searchFamilies, loadOptions,
               <FormError message={confirm.error} />
               <Button
                 size="lg"
-                disabled={chosen.length === 0 || confirm.pending}
+                disabled={chosen.length === 0} loading={confirm.pending}
                 onClick={() => confirm.run({ serviceId, familyId: family.id, childIds: chosen })}
               >
                 {confirm.pending ? "Signing in" : "Sign in"}

@@ -61,6 +61,50 @@ test("workers are imported from a CSV file after a check, and a second time nobo
   await expect(page.getByRole("heading", { name: "You do not have access to this page" })).toBeVisible();
 });
 
+test("a duplicate worker is deleted from the list, with a loader while it is saved", async ({ page }) => {
+  await signIn(page, "Ilorin", "Campus admin");
+  await page.goto("/workers/import");
+  const csv = "Full name,Role,Phone\nTwice Added,Helper,0800 555 0301\nTwice Added,Teacher,0800 555 0302";
+  await page.getByLabel("Choose a CSV file").setInputFiles({ name: "workers.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await page.getByRole("button", { name: "Import 2 workers" }).click();
+  await expect(page).toHaveURL(/\/workers$/);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.getByLabel("Search workers").fill("0800 555 0302");
+  const button = page.getByRole("button", { name: "Delete Twice Added" });
+  await expectNoOverflow(page);
+  await expectAccessible(page);
+  await button.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Teacher");
+  await expectNoOverflow(page);
+  await expectAccessible(page);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(button).toBeFocused();
+
+  await button.click();
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/workers", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
+  await dialog.getByRole("button", { name: "Delete worker" }).click();
+  const waiting = dialog.getByRole("button", { name: "Deleting" });
+  await expect(waiting).toBeDisabled();
+  await expect(waiting).toHaveAttribute("aria-busy", "true");
+  await expect(waiting.locator('[data-slot="spinner"]')).toBeVisible();
+  answer();
+  await expect(dialog).toHaveCount(0);
+  await page.getByLabel("Search workers").fill("twice added");
+  await expect(page.getByText("1 worker", { exact: true })).toBeVisible();
+  await expect(button).toHaveCount(1);
+
+  await signIn(page, "Ilorin", "Worker");
+  await page.goto("/workers");
+  await expect(page.getByRole("heading", { level: 1, name: "Workers" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Delete / })).toHaveCount(0);
+});
+
 test("a worker is added, marked late with a time, and shown as served", async ({ page }) => {
   await signIn(page, "Ilorin", "Campus admin");
   await page.goto("/workers/new");

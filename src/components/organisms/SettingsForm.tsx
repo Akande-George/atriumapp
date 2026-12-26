@@ -31,7 +31,7 @@ export function SettingsForm({ settings, save }: SettingsFormProps) {
         {...register("followUpAfterAbsences", { valueAsNumber: true })}
       />
       <FormError message={error} />
-      <Button type="submit" className="w-fit" disabled={pending}>
+      <Button type="submit" className="w-fit" loading={pending}>
         {pending ? "Saving" : "Save settings"}
       </Button>
     </form>

@@ -54,7 +54,7 @@ export function SeriesForm({ id, initial, hasImage, classes, save }: SeriesFormP
       <ImageField label="Cover picture (optional)" hasImage={hasImage} choice={cover} onChange={setCover} />
       <CheckboxGroupField legend="Classes" options={classes} error={errors.classIds?.message} {...register("classIds")} />
       <FormError message={error} />
-      <Button type="submit" size="lg" className="w-fit" disabled={pending}>
+      <Button type="submit" size="lg" className="w-fit" loading={pending}>
         {pending ? "Saving" : "Save series"}
       </Button>
     </form>

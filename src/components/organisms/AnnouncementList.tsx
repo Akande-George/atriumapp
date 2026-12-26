@@ -99,7 +99,7 @@ export function AnnouncementList({ items, archive }: AnnouncementListProps) {
         description="Nobody will see it any more, and it leaves this list."
       >
         <FormError message={error} />
-        <Button disabled={pending} onClick={() => archiving && run({ id: archiving.id })}>
+        <Button loading={pending} onClick={() => archiving && run({ id: archiving.id })}>
           {pending ? "Archiving" : "Archive announcement"}
         </Button>
       </FormDialog>

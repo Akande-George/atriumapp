@@ -59,7 +59,7 @@ export function WorkerForm({ initial, accounts, save }: WorkerFormProps) {
         />
       ) : null}
       <FormError message={error} />
-      <Button type="submit" size="lg" className="w-fit" disabled={pending}>
+      <Button type="submit" size="lg" className="w-fit" loading={pending}>
         {pending ? "Saving" : "Save worker"}
       </Button>
     </form>

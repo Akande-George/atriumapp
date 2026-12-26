@@ -52,7 +52,7 @@ export function ShareReport({ pdfUrl, fileName, message }: ShareReportProps) {
   return (
     <div className="grid gap-2 print:hidden">
       <div className="flex flex-wrap gap-3">
-        <Button disabled={pending} onClick={() => void share()}>
+        <Button loading={pending} onClick={() => void share()}>
           <Share2Icon aria-hidden />
           {pending ? "Preparing" : "Share"}
         </Button>

@@ -53,6 +53,31 @@ describe("worker profiles", () => {
     expect(await t.data.workers.list(admin)).toHaveLength(before + 2);
   });
 
+  it("can be deleted with their duties and attendance, while everyone else and their account stay", async () => {
+    const { serviceId, admin, one, ids } = await openWithPeople();
+    const [id, other] = ids;
+    await t.data.workerAttendance.mark(admin, serviceId, id, { status: "present" });
+    await t.data.workerAttendance.mark(admin, serviceId, other, { status: "present" });
+    const { teacherWorkerId, id: planId } = (await t.rows()).campus_lessons.find((item) => item.campusId === admin.campusId) ?? { teacherWorkerId: null, id: null };
+    const before = await t.rows();
+    await t.data.workers.deletePermanently(admin, id);
+
+    const after = await t.rows();
+    expect(after.workers).toHaveLength(before.workers.length - 1);
+    expect(after.staff_profiles).toHaveLength(before.staff_profiles.length);
+    for (const table of ["worker_attendance", "service_duties"] as const) {
+      expect(after[table].some((item) => item.workerId === id)).toBe(false);
+      expect(after[table]).toHaveLength(before[table].filter((item) => item.workerId !== id).length);
+    }
+    expect(after.campus_lessons.some((item) => item.teacherWorkerId === id)).toBe(false);
+    if (planId && teacherWorkerId !== id) expect(after.campus_lessons.find((item) => item.id === planId)?.teacherWorkerId).toBe(teacherWorkerId);
+    expect(after.audit_logs.at(-1)).toMatchObject({ action: "staff.updated", entityId: id, detail: "Worker permanently deleted" });
+    await expect(t.data.workers.get(admin, id)).rejects.toMatchObject(notFound);
+    const row = (await t.data.schedules.get(admin, serviceId)).rows.find((item) => item.classIds.includes(one.classIds[0]))!;
+    expect(row.people[0].workerId).toBe(other);
+    await t.data.services.close(admin, serviceId);
+  });
+
   it("reads birthdays the way people and Excel write them", () => {
     const march = { birthDay: "31", birthMonth: "3", birthYear: "" };
     for (const text of ["31/3", "31 March", "31-Mar", "31 mar"]) expect(readBirthday(text)).toEqual(march);
@@ -75,6 +100,7 @@ describe("worker profiles", () => {
       await expect(t.data.workers.createMany(actor, [input()])).rejects.toMatchObject(forbidden);
       await expect(t.data.workers.update(actor, id, input())).rejects.toMatchObject(forbidden);
       await expect(t.data.workers.setStatus(actor, id, "inactive")).rejects.toMatchObject(forbidden);
+      await expect(t.data.workers.deletePermanently(actor, id)).rejects.toMatchObject(forbidden);
       await expect(t.data.workers.accountOptions(actor, null)).rejects.toMatchObject(forbidden);
       await expect(t.data.files.setWorkerPhoto(actor, id, null)).rejects.toMatchObject(forbidden);
     }
@@ -85,6 +111,7 @@ describe("worker profiles", () => {
     await expect(t.data.workers.get(lagos, id)).rejects.toMatchObject(notFound);
     await expect(t.data.workers.update(lagos, id, input())).rejects.toMatchObject(notFound);
     await expect(t.data.workers.setStatus(lagos, id, "inactive")).rejects.toMatchObject(notFound);
+    await expect(t.data.workers.deletePermanently(lagos, id)).rejects.toMatchObject(notFound);
     await expect(t.data.files.setWorkerPhoto(lagos, id, null)).rejects.toMatchObject(notFound);
   });
 

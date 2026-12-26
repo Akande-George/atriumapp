@@ -50,7 +50,7 @@ export function StaffForm({ member, roles, save, onSaved }: StaffFormProps) {
         </p>
       ) : null}
       <FormError message={error} />
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" loading={pending}>
         {pending ? "Saving" : member ? "Save access" : "Invite"}
       </Button>
     </form>

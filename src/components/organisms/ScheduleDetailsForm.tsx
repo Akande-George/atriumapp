@@ -37,7 +37,7 @@ export function ScheduleDetailsForm({ serviceId, initial, save }: ScheduleDetail
       <TextField label="Dress code" autoComplete="off" error={errors.dressCode?.message} {...register("dressCode")} />
       <TextAreaField label="Note to the team" rows={2} error={errors.note?.message} {...register("note")} />
       <FormError message={error} />
-      <Button type="submit" className="w-fit" disabled={pending}>
+      <Button type="submit" className="w-fit" loading={pending}>
         {pending ? "Saving" : "Save details"}
       </Button>
     </form>

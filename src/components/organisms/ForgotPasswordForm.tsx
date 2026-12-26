@@ -27,7 +27,7 @@ export function ForgotPasswordForm({ requestLink }: ForgotPasswordFormProps) {
       <p role="status" className={asked && !error ? "rounded-lg border p-4" : "sr-only"}>
         {asked && !error ? "If that address has an account, a link is on its way. It works for 1 hour. Look in the spam folder too. You can get up to 3 links an hour." : ""}
       </p>
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" loading={pending}>
         {pending ? "Sending" : asked ? "Send again" : "Email me a link"}
       </Button>
     </form>

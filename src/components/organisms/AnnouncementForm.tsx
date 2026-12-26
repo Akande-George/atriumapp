@@ -28,6 +28,7 @@ type AnnouncementFormProps = {
 
 export function AnnouncementForm({ id, initial, hasImage, blocks, classes, campuses, save }: AnnouncementFormProps) {
   const [picture, setPicture] = useState<ImageChoice>({ file: null, remove: false });
+  const [asDraft, setAsDraft] = useState(false);
   const { run, pending, error } = useAction(save);
   const {
     register,
@@ -44,6 +45,7 @@ export function AnnouncementForm({ id, initial, hasImage, blocks, classes, campu
       form.set("announcement", JSON.stringify({ ...values, isDraft }));
       if (picture.file) form.set("image", picture.file);
       if (picture.remove) form.set("removeImage", "yes");
+      setAsDraft(isDraft);
       run(form);
     });
 
@@ -100,11 +102,11 @@ export function AnnouncementForm({ id, initial, hasImage, blocks, classes, campu
       </label>
       <FormError message={error} />
       <div className="flex flex-wrap gap-3">
-        <Button type="submit" size="lg" disabled={pending}>
-          {pending ? "Saving" : "Publish"}
+        <Button type="submit" size="lg" loading={pending && !asDraft} disabled={pending}>
+          {pending && !asDraft ? "Saving" : "Publish"}
         </Button>
-        <Button type="button" size="lg" variant="outline" disabled={pending} onClick={() => void submit(true)()}>
-          Save as draft
+        <Button type="button" size="lg" variant="outline" loading={pending && asDraft} disabled={pending} onClick={() => void submit(true)()}>
+          {pending && asDraft ? "Saving" : "Save as draft"}
         </Button>
       </div>
       <p className="text-sm text-muted-foreground">With a later publish date, it waits until that day.</p>

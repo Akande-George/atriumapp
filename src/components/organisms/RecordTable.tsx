@@ -19,6 +19,8 @@ export type RecordRow = {
   status?: ReactNode;
   /** A PDF that belongs to this row. */
   download?: string;
+  /** A button beside the link. */
+  action?: ReactNode;
 };
 type RecordTableProps = {
   /** The heading above the titles. */
@@ -40,10 +42,10 @@ export function RecordTable({ titleLabel, columns, rows, resetKey }: RecordTable
     <div className="grid grid-cols-1 gap-4">
       <ul className="divide-y rounded-xl border lg:hidden">
         {shown.map((row) => (
-          <li key={row.key}>
+          <li key={row.key} className="flex items-center">
             <Link
               href={row.href}
-              className="flex min-h-16 items-center gap-3 px-4 py-3 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring"
+              className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-4 py-3 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring"
             >
               {row.media}
               <span className="min-w-0 flex-1">
@@ -52,6 +54,7 @@ export function RecordTable({ titleLabel, columns, rows, resetKey }: RecordTable
               </span>
               {row.status}
             </Link>
+            {row.action}
           </li>
         ))}
       </ul>
@@ -85,7 +88,7 @@ export function RecordTable({ titleLabel, columns, rows, resetKey }: RecordTable
                 ))}
                 {hasStatus ? <TableCell>{row.status}</TableCell> : null}
                 <TableCell className="py-0 text-right">
-                  <span className="inline-flex gap-4">
+                  <span className="inline-flex items-center gap-4">
                     <Link href={row.href} aria-label={`View ${row.title}`} className={actionStyle}>
                       View
                     </Link>
@@ -94,6 +97,7 @@ export function RecordTable({ titleLabel, columns, rows, resetKey }: RecordTable
                         Download
                       </a>
                     ) : null}
+                    {row.action}
                   </span>
                 </TableCell>
               </TableRow>

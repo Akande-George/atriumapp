@@ -32,7 +32,7 @@ export function CorrectionForm({ labels, current, correct, onSaved }: Correction
       <SelectField label="Change to" name="status" options={options} />
       <TextField label="Reason" name="reason" description="Do not write names or health details." required maxLength={200} autoComplete="off" />
       <FormError message={error} />
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" loading={pending}>
         {pending ? "Saving" : "Save correction"}
       </Button>
     </form>

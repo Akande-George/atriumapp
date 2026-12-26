@@ -13,7 +13,7 @@ export function ExportButton<Input>({ input, fileName, exportCsv }: ExportButton
   const { run, pending, error } = useAction(exportCsv, { onSuccess: (csv) => downloadText(csv, fileName) });
   return (
     <div className="grid gap-2 print:hidden">
-      <Button variant="outline" disabled={pending} onClick={() => run(input)}>
+      <Button variant="outline" loading={pending} onClick={() => run(input)}>
         <DownloadIcon aria-hidden />
         {pending ? "Preparing" : "Export CSV"}
       </Button>

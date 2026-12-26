@@ -52,6 +52,7 @@ export function ScheduleRowCard({ row, workers, add, remove, makeLead, onEdit }:
                 {index > 0 ? (
                   <Button
                     variant="ghost"
+                    loading={leading.running?.workerId === person.workerId}
                     disabled={pending}
                     aria-label={`Make ${person.name} the lead of ${name}`}
                     onClick={() => leading.run({ postId, workerId: person.workerId })}
@@ -62,6 +63,7 @@ export function ScheduleRowCard({ row, workers, add, remove, makeLead, onEdit }:
                 <Button
                   variant="ghost"
                   size="icon"
+                  loading={removing.running?.workerId === person.workerId}
                   disabled={pending}
                   aria-label={`Take ${person.name} off ${name}`}
                   onClick={() => removing.run({ postId, workerId: person.workerId })}

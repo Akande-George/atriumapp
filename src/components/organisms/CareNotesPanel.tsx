@@ -36,7 +36,7 @@ export function CareNotesPanel({ childId, hasAlert, countryCode, view }: CareNot
           {hasAlert ? "This child has care notes. Read them before looking after or releasing this child." : "No allergies or care notes recorded."}
         </p>
         <FormError message={error} />
-        <Button variant="outline" className="w-fit" disabled={pending} onClick={() => run({ id: childId })}>
+        <Button variant="outline" className="w-fit" loading={pending} onClick={() => run({ id: childId })}>
           {pending ? "Opening" : "Show care notes"}
         </Button>
         <p className="text-sm text-muted-foreground">Each time someone opens these notes, it is recorded.</p>
