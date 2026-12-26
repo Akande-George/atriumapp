@@ -283,6 +283,7 @@ beforeEach(async () => {
       list: { nothingForeign: (a) => data.workers.list(a) },
       get: { refused: (a) => data.workers.get(a, worker.id) },
       create: { refused: (a) => data.workers.create(a, { ...workerInput, staffId }), as: "invalid" },
+      createMany: { refused: (a) => data.workers.createMany(a, [{ ...workerInput, staffId }]), as: "invalid" },
       update: { refused: (a) => data.workers.update(a, worker.id, workerInput) },
       setStatus: { refused: (a) => data.workers.setStatus(a, worker.id, "inactive") },
       accountOptions: { nothingForeign: (a) => data.workers.accountOptions(a, worker.id) },

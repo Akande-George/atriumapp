@@ -19,9 +19,14 @@ export default async function WorkersPage() {
       description="People who serve in children's church. Say where each one serves in the schedule of a service."
       action={
         can(actor, "workers.manage") ? (
-          <Button asChild>
-            <Link href="/workers/new">Add worker</Link>
-          </Button>
+          <div className="flex flex-wrap gap-3">
+            <Button asChild>
+              <Link href="/workers/new">Add worker</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/workers/import">Import</Link>
+            </Button>
+          </div>
         ) : undefined
       }
     >

@@ -17,6 +17,8 @@ for (const width of [360, 768, 1280]) {
     await check();
     await page.goto("/workers/new");
     await check();
+    await page.goto("/workers/import");
+    await check();
     await page.goto("/workers");
     await check();
     await page.getByRole("link", { name: /Ilorin Worker 1|^View Ilorin Worker 1$|^(View )?Masterpiece 1/ }).first().click();
@@ -24,6 +26,40 @@ for (const width of [360, 768, 1280]) {
     await check();
   });
 }
+
+test("workers are imported from a CSV file after a check, and a second time nobody is added twice", async ({ page }) => {
+  await signIn(page, "Ilorin", "Campus admin");
+  await page.goto("/workers");
+  await page.getByRole("link", { name: "Import" }).click();
+  const csv = [
+    "Full name,Role,Phone,Email,Birthday,Date joined",
+    "Ada Csvworker,Teacher,0800 555 0201,ada@example.com,29-Feb,31/01/2026",
+    "Ben Csvworker,Helper,8005550202,,,",
+    "Bad Phone,Helper,12,,,",
+    "Bad Birthday,Helper,0800 555 0203,,soon,",
+    "ada  csvworker,Teacher,+2348005550201,,,",
+  ].join("\n");
+  const choose = () => page.getByLabel("Choose a CSV file").setInputFiles({ name: "workers.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await choose();
+  await expect(page.getByText("3 rows will be left out")).toBeVisible();
+  await expect(page.getByText("This worker is in the file twice.")).toBeVisible();
+  await expect(page.getByText("Write the birthday as 31/03 or 31/03/1990.")).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Import 2 workers" }).click();
+  await expect(page).toHaveURL(/\/workers$/);
+  await page.getByLabel("Search workers").fill("csvworker");
+  await page.getByRole("link", { name: "View Ada Csvworker" }).click();
+  await expect(page.getByText("29 February")).toBeVisible();
+
+  await page.goto("/workers/import");
+  await choose();
+  await expect(page.getByText("This worker is already in this campus.").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Import 0 workers" })).toBeDisabled();
+
+  await signIn(page, "Ilorin", "Worker");
+  await page.goto("/workers/import");
+  await expect(page.getByRole("heading", { name: "You do not have access to this page" })).toBeVisible();
+});
 
 test("a worker is added, marked late with a time, and shown as served", async ({ page }) => {
   await signIn(page, "Ilorin", "Campus admin");

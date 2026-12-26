@@ -1,4 +1,6 @@
-/** The columns of the import file. The first row of the file must use these titles, in any order. */
+export type ImportColumn<Field extends string = string> = { field: Field; title: string; required: boolean };
+
+/** The columns of the import file for children. The first row of the file must use these titles, in any order. */
 export const IMPORT_COLUMNS = [
   { field: "firstName", title: "First name", required: true },
   { field: "lastName", title: "Last name", required: true },
@@ -18,6 +20,15 @@ export const IMPORT_COLUMNS = [
   { field: "photoConsent", title: "Photo consent", required: false },
 ] as const;
 
-export type ImportField = (typeof IMPORT_COLUMNS)[number]["field"];
+/** The same for workers. */
+export const WORKER_IMPORT_COLUMNS = [
+  { field: "fullName", title: "Full name", required: true },
+  { field: "roleTitle", title: "Role", required: true },
+  { field: "phone", title: "Phone", required: true },
+  { field: "email", title: "Email", required: false },
+  { field: "birthday", title: "Birthday", required: false },
+  { field: "dateJoined", title: "Date joined", required: false },
+] as const;
+
 export type ImportRow = { line: number; name: string; problem: string | null; note: string | null };
 export type ImportPreview = { rows: ImportRow[]; readyCount: number };

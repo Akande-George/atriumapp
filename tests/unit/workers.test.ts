@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { WorkerInput } from "@/data/contracts";
+import { readBirthday } from "@/features/workers/import";
 import { workerSchema } from "@/features/workers/schemas";
 import { countWorkers, workerPercentage } from "@/lib/attendance";
 import type { Actor, Role } from "@/types";
@@ -44,6 +45,23 @@ describe("worker profiles", () => {
     expect(worker).toMatchObject({ staffId: null, status: "active", phone: "+2348000000999", percentage: null });
   });
 
+  it("can be imported together, and nothing is saved if one fails", async () => {
+    const admin = t.actor("campus_admin");
+    const before = (await t.data.workers.list(admin)).length;
+    expect(await t.data.workers.createMany(admin, [input({ fullName: "One Sampleworker" }), input({ fullName: "Two Sampleworker" })])).toBe(2);
+    await expect(t.data.workers.createMany(admin, [input({ fullName: "Three Sampleworker" }), input({ phone: "12" })])).rejects.toMatchObject(invalid);
+    expect(await t.data.workers.list(admin)).toHaveLength(before + 2);
+  });
+
+  it("reads birthdays the way people and Excel write them", () => {
+    const march = { birthDay: "31", birthMonth: "3", birthYear: "" };
+    for (const text of ["31/3", "31 March", "31-Mar", "31 mar"]) expect(readBirthday(text)).toEqual(march);
+    expect(readBirthday("31/3/1990")).toEqual({ ...march, birthYear: "1990" });
+    expect(readBirthday("1990-3-31")).toEqual({ ...march, birthYear: "1990" });
+    expect(readBirthday("")).toEqual({ birthDay: "", birthMonth: "", birthYear: "" });
+    for (const text of ["March", "31 Foo", "soon"]) expect(readBirthday(text)).toBeNull();
+  });
+
   it("can be read by workers, changed only by leaders, and are hidden from other campuses and the kiosk", async () => {
     const admin = t.actor("campus_admin");
     const everyone = await t.data.workers.list(admin);
@@ -54,6 +72,7 @@ describe("worker profiles", () => {
     for (const role of ["worker", "kiosk"] as Role[]) {
       const actor = t.actor(role);
       await expect(t.data.workers.create(actor, input())).rejects.toMatchObject(forbidden);
+      await expect(t.data.workers.createMany(actor, [input()])).rejects.toMatchObject(forbidden);
       await expect(t.data.workers.update(actor, id, input())).rejects.toMatchObject(forbidden);
       await expect(t.data.workers.setStatus(actor, id, "inactive")).rejects.toMatchObject(forbidden);
       await expect(t.data.workers.accountOptions(actor, null)).rejects.toMatchObject(forbidden);

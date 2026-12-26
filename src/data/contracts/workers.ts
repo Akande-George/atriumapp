@@ -40,6 +40,8 @@ export interface WorkerRepository {
   list(actor: Actor): Promise<WorkerSummary[]>;
   get(actor: Actor, id: Id): Promise<WorkerDetails>;
   create(actor: Actor, input: WorkerInput): Promise<Id>;
+  /** Saves all of them or none, and says how many. */
+  createMany(actor: Actor, inputs: WorkerInput[]): Promise<number>;
   update(actor: Actor, id: Id, input: WorkerInput): Promise<void>;
   setStatus(actor: Actor, id: Id, status: Worker["status"]): Promise<void>;
   /** Accounts in this campus that no other worker uses. */

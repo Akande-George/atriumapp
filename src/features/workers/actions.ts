@@ -5,8 +5,11 @@ import type { z } from "zod";
 import { data } from "@/data";
 import type { WorkerMark, WorkerRegister } from "@/data/contracts";
 import { runAction } from "@/features/action";
+import { csvSchema } from "@/features/children/schemas";
 import { serviceIdSchema } from "@/features/services/schemas";
 import type { ActionResult } from "@/lib/action-result";
+import type { ImportPreview } from "@/lib/import-columns";
+import { checkWorkerImport } from "./import";
 import {
   workerCorrectionSchema,
   workerMarkSchema,
@@ -27,6 +30,25 @@ export async function createWorkerAction(input: WorkerValues): Promise<ActionRes
   });
   if (result.ok) redirect(`/workers/${result.data}`);
   return result;
+}
+
+export async function previewWorkerImportAction(input: z.input<typeof csvSchema>): Promise<ActionResult<ImportPreview>> {
+  return runAction({
+    permission: "workers.manage",
+    schema: csvSchema,
+    input,
+    changesPage: false,
+    run: async (actor, { csv }) => (await checkWorkerImport(actor, csv)).preview,
+  });
+}
+
+export async function importWorkersAction(input: z.input<typeof csvSchema>): Promise<ActionResult<number>> {
+  return runAction({
+    permission: "workers.manage",
+    schema: csvSchema,
+    input,
+    run: async (actor, { csv }) => data.workers.createMany(actor, (await checkWorkerImport(actor, csv)).ready),
+  });
 }
 
 export async function updateWorkerAction(id: string, worker: WorkerValues): Promise<ActionResult> {

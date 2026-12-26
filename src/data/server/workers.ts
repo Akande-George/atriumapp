@@ -90,6 +90,9 @@ export function createWorkerRepository(store: DataStore): WorkerRepository {
     return { ...details, phone: toPhone(tx.rows, campusId, details.phone), ...(staffId === undefined ? {} : { staffId }) };
   }
 
+  const add = (tx: Transaction, actor: Actor, campusId: Id, input: WorkerInput): Id =>
+    tx.insert("workers", { staffId: null, ...prepare(tx, actor, campusId, null, input), campusId, photoFileId: null, status: "active" }).id;
+
   return {
     async list(actor) {
       assertCan(actor, "workers.view");
@@ -123,10 +126,13 @@ export function createWorkerRepository(store: DataStore): WorkerRepository {
     async create(actor, input) {
       assertCan(actor, "workers.manage");
       const campusId = campusOf(actor);
-      return store.write(actor.staffId, (tx) => {
-        const values = prepare(tx, actor, campusId, null, input);
-        return tx.insert("workers", { staffId: null, ...values, campusId, photoFileId: null, status: "active" }).id;
-      });
+      return store.write(actor.staffId, (tx) => add(tx, actor, campusId, input));
+    },
+
+    async createMany(actor, inputs) {
+      assertCan(actor, "workers.manage");
+      const campusId = campusOf(actor);
+      return store.write(actor.staffId, (tx) => inputs.map((input) => add(tx, actor, campusId, input)).length);
     },
 
     async update(actor, id, input) {

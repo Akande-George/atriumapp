@@ -119,6 +119,7 @@
 - The export leaves out care notes.
 - Permanent delete also removes the child's attendance, sign-ins, consents and history, and the family if it was the last child.
 - A family can move only to a campus that is set up, and not while a child is signed in.
+- Workers can be imported from a CSV file too, by the people who may add them. Same name and phone in the campus counts as already there, whether active or not. A shared phone alone is only noted. An import makes no sign-in accounts. Both imports use `ImportFile` and `features/import-file.ts`.
 - An import takes up to 500 rows. Rows with the same phone number become one family. Rows with a problem are listed and left out.
 - A first-timer is a child who joined within 6 days of the service and has never been present before. An import without a "Date joined" counts as joining today.
 - Attendance percentage is days present out of days present plus absent. Excused days are left out, and do not break or add to a run of absences.
@@ -203,6 +204,7 @@ Use a test project, never the real one. There are no ready-made records, so firs
 35. Turn that account off while it is signed in. Its next page is the sign-in page
 
 To try the QR code: open a service for today, sign in as Kiosk on the computer, and scan the code with a phone on the same Wi-Fi. Sign in with that family's phone number and PIN. Scan again and choose "Collect my children". As a worker, open "Pickup" and see "Family is here".
+36. Import workers: open "Workers", then "Import". Download the empty file, fill in a few made-up rows (one with a bad phone), choose it, check that the bad row is listed, then import. Choose the same file again: everyone is "already in this campus".
 
 ## Open points
 

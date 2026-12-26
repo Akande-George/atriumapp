@@ -11,20 +11,31 @@ import { useAction } from "@/hooks/use-action";
 import type { ServerAction } from "@/lib/action-result";
 import { downloadText } from "@/lib/browser-files";
 import { toCsv } from "@/lib/csv";
-import { IMPORT_COLUMNS, type ImportPreview } from "@/lib/import-columns";
+import type { ImportColumn, ImportPreview } from "@/lib/import-columns";
 
-type ImportChildrenProps = {
+type ImportFileProps = {
+  columns: readonly ImportColumn[];
+  /** The name of the empty file to fill in. */
+  fileName: string;
+  /** What a row holds, such as "child" and "children". */
+  one: string;
+  many: string;
+  intro: string;
+  /** How to fill in the columns. Shown after the ones that are needed. */
+  hint: string;
+  doneHref: string;
   preview: ServerAction<{ csv: string }, ImportPreview>;
   importRows: ServerAction<{ csv: string }, number>;
 };
 
-export function ImportChildren({ preview, importRows }: ImportChildrenProps) {
+/** Checks a CSV file of people first, and saves only the good rows when asked. */
+export function ImportFile({ columns, fileName, one, many, intro, hint, doneHref, preview, importRows }: ImportFileProps) {
   const router = useRouter();
   const inputId = useId();
   const [csv, setCsv] = useState("");
   const [result, setResult] = useState<ImportPreview | null>(null);
   const check = useAction(preview, { onSuccess: setResult });
-  const save = useAction(importRows, { success: "Children imported", onSuccess: () => router.push("/children") });
+  const save = useAction(importRows, { success: `${many[0].toUpperCase()}${many.slice(1)} imported`, onSuccess: () => router.push(doneHref) });
   const problems = result?.rows.filter((row) => row.problem) ?? [];
   const ready = result?.rows.filter((row) => !row.problem) ?? [];
 
@@ -40,17 +51,16 @@ export function ImportChildren({ preview, importRows }: ImportChildrenProps) {
     <div className="grid grid-cols-1 gap-10">
       <PageSection
         title="1. Prepare the file"
-        description="Use one row for each child. Children with the same parent phone number become one family."
+        description={intro}
         action={
-          <Button variant="outline" onClick={() => downloadText(toCsv([IMPORT_COLUMNS.map((column) => column.title)]), "atrium-import.csv")}>
+          <Button variant="outline" onClick={() => downloadText(toCsv([columns.map((column) => column.title)]), fileName)}>
             <DownloadIcon aria-hidden />
             Download empty file
           </Button>
         }
       >
         <p className="text-sm text-muted-foreground">
-          These columns are needed: {IMPORT_COLUMNS.filter((column) => column.required).map((column) => column.title).join(", ")}. Write dates
-          as 2020-03-31 or 31/03/2020. Data consent must be yes. Without a date joined, a child counts as a first-timer at their next service.
+          These columns are needed: {columns.filter((column) => column.required).map((column) => column.title).join(", ")}. {hint}
         </p>
       </PageSection>
 
@@ -93,7 +103,7 @@ export function ImportChildren({ preview, importRows }: ImportChildrenProps) {
         {ready.length > 0 ? (
           <div className="grid grid-cols-1 gap-2">
             <h3 className="font-medium">
-              {ready.length} {ready.length === 1 ? "child is" : "children are"} ready
+              {ready.length} {ready.length === 1 ? `${one} is` : `${many} are`} ready
             </h3>
             <PagedItems className="divide-y rounded-xl border">
               {ready.map((row) => (
@@ -111,7 +121,7 @@ export function ImportChildren({ preview, importRows }: ImportChildrenProps) {
         <PageSection title="3. Import">
           <FormError message={save.error} />
           <Button className="w-fit" disabled={result.readyCount === 0 || save.pending} onClick={() => save.run({ csv })}>
-            {save.pending ? "Importing" : `Import ${result.readyCount} ${result.readyCount === 1 ? "child" : "children"}`}
+            {save.pending ? "Importing" : `Import ${result.readyCount} ${result.readyCount === 1 ? one : many}`}
           </Button>
         </PageSection>
       ) : null}

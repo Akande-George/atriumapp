@@ -1,17 +1,15 @@
 import "server-only";
 import { data } from "@/data";
 import type { NewChildInput } from "@/data/contracts";
+import { readDate, readImportFile } from "@/features/import-file";
 import { suggestClass } from "@/lib/class-ages";
-import { parseCsv } from "@/lib/csv";
 import { todayIn } from "@/lib/dates";
 import { AppError } from "@/lib/errors";
-import { IMPORT_COLUMNS, type ImportField, type ImportPreview, type ImportRow } from "@/lib/import-columns";
+import { IMPORT_COLUMNS, type ImportPreview, type ImportRow } from "@/lib/import-columns";
 import { campusOf } from "@/lib/permissions";
 import { normalisePhone } from "@/lib/phone";
 import type { Actor } from "@/types";
 import { newChildSchema, type NewChildOutput } from "./schemas";
-
-const MAX_ROWS = 500;
 
 export function toNewChild(values: NewChildOutput): NewChildInput {
   const { classId, familyId, parentName, relationship, phone, dataConsent, photoConsent, consentGivenBy, ...rest } = values;
@@ -25,12 +23,6 @@ export function toNewChild(values: NewChildOutput): NewChildInput {
     photoConsent: photoConsent === "" ? null : photoConsent === "yes",
     consentGivenBy: consentGivenBy || parentName,
   };
-}
-
-/** Reads 2020-03-31 and 31/03/2020. */
-function readDate(value: string): string {
-  const dayFirst = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(value);
-  return dayFirst ? `${dayFirst[3]}-${dayFirst[2].padStart(2, "0")}-${dayFirst[1].padStart(2, "0")}` : value;
 }
 
 function readYesNo(value: string): "yes" | "no" | "" {
@@ -47,44 +39,32 @@ function readGender(value: string): "male" | "female" | "" {
 
 /** Checks every row. Used for the preview, and again when saving, so the browser's copy is never trusted. */
 export async function checkImport(actor: Actor, csv: string): Promise<{ preview: ImportPreview; ready: NewChildInput[] }> {
-  const [header, ...lines] = parseCsv(csv);
-  if (!header || lines.length === 0) throw new AppError("invalid", "The file has no children in it.");
-  if (lines.length > MAX_ROWS) throw new AppError("invalid", `Import up to ${MAX_ROWS} children at a time.`);
-  const titles = header.map((title) => title.toLowerCase());
-  const missing = IMPORT_COLUMNS.filter((column) => column.required && !titles.includes(column.title.toLowerCase()));
-  if (missing.length > 0) {
-    throw new AppError("invalid", `The file is missing these columns: ${missing.map((column) => column.title).join(", ")}.`);
-  }
-
+  const lines = readImportFile(csv, IMPORT_COLUMNS, "children");
   const [campus, classes] = await Promise.all([data.campuses.get(actor, campusOf(actor)), data.classes.list()]);
   const today = todayIn(campus.timezone);
   const seen = new Set<string>();
 
   const checked = lines.map((cells): { name: string; input: NewChildInput | null; problem: string | null } => {
-    const cell = (field: ImportField) => {
-      const title = IMPORT_COLUMNS.find((column) => column.field === field)?.title.toLowerCase() ?? "";
-      return cells[titles.indexOf(title)] ?? "";
-    };
-    const name = `${cell("firstName")} ${cell("lastName")}`.trim() || "No name";
+    const name = `${cells.firstName} ${cells.lastName}`.trim() || "No name";
     const parsed = newChildSchema.safeParse({
-      firstName: cell("firstName"),
-      lastName: cell("lastName"),
-      otherName: cell("otherName"),
-      preferredName: cell("preferredName"),
-      gender: readGender(cell("gender")),
-      dateOfBirth: readDate(cell("dateOfBirth")),
-      homeAddress: cell("homeAddress"),
-      school: cell("school"),
-      dateJoined: readDate(cell("dateJoined")) || today,
-      allergies: cell("allergies"),
-      medicalNotes: cell("medicalNotes"),
+      firstName: cells.firstName,
+      lastName: cells.lastName,
+      otherName: cells.otherName,
+      preferredName: cells.preferredName,
+      gender: readGender(cells.gender),
+      dateOfBirth: readDate(cells.dateOfBirth),
+      homeAddress: cells.homeAddress,
+      school: cells.school,
+      dateJoined: readDate(cells.dateJoined) || today,
+      allergies: cells.allergies,
+      medicalNotes: cells.medicalNotes,
       classId: "",
       familyId: null,
-      parentName: cell("parentName"),
-      relationship: cell("relationship"),
-      phone: cell("phone"),
-      dataConsent: readYesNo(cell("dataConsent")) === "yes",
-      photoConsent: readYesNo(cell("photoConsent")),
+      parentName: cells.parentName,
+      relationship: cells.relationship,
+      phone: cells.phone,
+      dataConsent: readYesNo(cells.dataConsent) === "yes",
+      photoConsent: readYesNo(cells.photoConsent),
       consentGivenBy: "",
     });
     const fail = (problem: string) => ({ name, input: null, problem });
