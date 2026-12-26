@@ -73,6 +73,7 @@ export function describeChild(rows: Rows, child: Child, now: Date): ChildListIte
     missing,
     guardianName: guardian?.fullName ?? "",
     guardianPhone: guardian?.phone ?? "",
+    guardianPhoneText: guardian ? formatPhone(guardian.phone, campusRow(rows, child.campusId).phoneCountryCode) : "",
   };
 }
 
@@ -417,8 +418,7 @@ export function createChildRepository(store: DataStore, storage: FileStorage): C
         const header = ["Name", "Date of birth", "Age", "Gender", "Campus", "Block", "Class", "Status", "Date joined", "Parent", "Phone", "Home address", "School"];
         const rows = children.map((child) => {
           const item = describeChild(tx.rows, child, tx.now);
-          const phone = item.guardianPhone && formatPhone(item.guardianPhone, campusRow(tx.rows, child.campusId).phoneCountryCode);
-          return [item.name, item.dateOfBirth, item.ageYears, item.gender, item.campusName, item.blockName, item.className, item.status, child.dateJoined, item.guardianName, phone, child.homeAddress, child.school];
+          return [item.name, item.dateOfBirth, item.ageYears, item.gender, item.campusName, item.blockName, item.className, item.status, child.dateJoined, item.guardianName, item.guardianPhoneText, child.homeAddress, child.school];
         });
         return [header, ...rows.sort((a, b) => String(a[0]).localeCompare(String(b[0])))];
       });

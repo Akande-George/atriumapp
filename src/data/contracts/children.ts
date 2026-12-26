@@ -48,6 +48,8 @@ export type ChildListItem = {
   missing: string[];
   guardianName: string;
   guardianPhone: string;
+  /** The same number written the way people in that campus write it. */
+  guardianPhoneText: string;
 };
 
 export type ChildDetail = ChildListItem &

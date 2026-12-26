@@ -131,6 +131,13 @@ test("a CSV file is checked first, then only good rows are imported and exported
   await expect(page).toHaveURL(/\/children$/);
   await page.getByLabel("Search children").fill("csvsample");
   await expect(page.getByText("2 children", { exact: true })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Contact" })).toBeVisible();
+  const call = page.getByRole("link", { name: "Call Lee Csvsample on 0800 555 0101" });
+  await expect(call).toHaveCount(2);
+  await expect(call.first()).toHaveAttribute("href", "tel:+2348005550101");
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await expectNoOverflow(page);
+  await expectAccessible(page);
 
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export CSV" }).click();

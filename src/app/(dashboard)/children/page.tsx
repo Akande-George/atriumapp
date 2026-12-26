@@ -90,6 +90,7 @@ export default async function ChildrenPage() {
             missing: child.missing,
             guardianName: child.guardianName,
             guardianPhone: child.guardianPhone,
+            guardianPhoneText: child.guardianPhoneText,
           }))}
         />
       )}

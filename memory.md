@@ -120,6 +120,7 @@
 - Workers can set a family's first PIN. Only the HOD and admins can replace one.
 - A child kept in a class on purpose after a birthday stays off the move-up list.
 - The export leaves out care notes.
+- The children table shows the parent's phone number under "Contact", as a link to call. Phones show rows without it; the number is on the child's page.
 - Permanent delete also removes the child's attendance, sign-ins, consents and history, and the family if it was the last child.
 - A family can move only to a campus that is set up, and not while a child is signed in.
 - **Deleting a worker** (bin on the "Workers" list, for people who may add them) also deletes their attendance, duties and photo, and empties the teacher of their lessons. Past totals can change. Their sign-in account stays. "Make inactive" is for someone who only stopped serving.

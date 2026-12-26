@@ -130,7 +130,7 @@ describe("registering", () => {
     const result = await t.data.children.create(worker, newChild(), false);
     if (!result.saved) throw new Error("Not saved");
     const child = await t.data.children.get(worker, result.id);
-    expect(child).toMatchObject({ className: "Sparkling Stars 2", ageYears: 2, guardianPhone: "+2348005550001" });
+    expect(child).toMatchObject({ className: "Sparkling Stars 2", ageYears: 2, guardianPhone: "+2348005550001", guardianPhoneText: "0800 555 0001" });
     expect(child.missing).toEqual(["Gender", "Home address", "Emergency contact", "Photo consent answer"]);
     expect(child.consents).toEqual([
       { kind: "data", granted: true, givenBy: "Robin Samplechild", recordedOn: TODAY, recordedByName: worker.name },

@@ -47,6 +47,7 @@ export type ChildListEntry = {
   missing: string[];
   guardianName: string;
   guardianPhone: string;
+  guardianPhoneText: string;
 };
 type ChildListProps = {
   items: ChildListEntry[];
@@ -68,6 +69,7 @@ const columns = helper.columns([
   helper.accessor("ageYears", { header: "Age" }),
   helper.accessor("className", { header: "Class" }),
   helper.accessor("guardianName", { header: "Parent" }),
+  helper.accessor("guardianPhoneText", { header: "Contact" }),
   helper.accessor("status", { header: "Status" }),
 ]);
 
@@ -220,6 +222,19 @@ export function ChildList({ items, showCampus, exportCsv }: ChildListProps) {
                       {showCampus ? <span className="ml-2 text-muted-foreground">{item.campusName}</span> : null}
                     </TableCell>
                     <TableCell>{item.guardianName}</TableCell>
+                    <TableCell className="py-0">
+                      {item.guardianPhone ? (
+                        <a
+                          href={`tel:${item.guardianPhone}`}
+                          className="inline-flex min-h-11 items-center rounded-lg tabular-nums underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring"
+                        >
+                          <span className="sr-only">Call {item.guardianName} on </span>
+                          {item.guardianPhoneText}
+                        </a>
+                      ) : (
+                        <span className="text-muted-foreground">Not given</span>
+                      )}
+                    </TableCell>
                     <TableCell>
                       {item.status === "active" && item.missing.length > 0 ? (
                         <StatusDot tone="warning" label="Incomplete" />
