@@ -64,7 +64,7 @@ test("several people are searched for and added to a row together", async ({ pag
   await page.setViewportSize({ width: 360, height: 700 });
   await signIn(page, "Ilorin", "Campus admin");
   const service = await openService(page);
-  await putOnDuty(page, service, "Reception");
+  await putOnDuty(page, service, "Reception 1");
   await page.goto(`/schedule/${service.split("/").at(-1)}/edit`);
   const opener = page.getByRole("button", { name: "Add people to Masterpiece 1", exact: true });
   await opener.click();
@@ -133,12 +133,12 @@ test("someone serving at two services sees both duties, and today's are marked",
   await page.getByRole("dialog").getByLabel("Start time").fill("23:00");
   await page.getByRole("button", { name: "Open service", exact: true }).click();
   await page.waitForURL(/\/services\/[0-9a-f-]{36}$/);
-  await putOnDuty(page, page.url(), "Reception");
+  await putOnDuty(page, page.url(), "Reception 1");
 
   await signIn(page, "Ilorin", "Worker");
   const duties = page.getByRole("region", { name: "Your duties" });
   await expect(duties).toContainText("Masterpiece 1");
-  await expect(duties).toContainText("Reception");
+  await expect(duties).toContainText("Reception 1");
   await expect(duties.getByText("Today", { exact: true })).toHaveCount(2);
 });
 

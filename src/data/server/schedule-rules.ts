@@ -59,6 +59,17 @@ export function dutiesToday(rows: Rows, staffId: Id, campusId: Id, now: Date): D
   return openDuties(rows, staffId).filter(({ service }) => service.date === today);
 }
 
+type Plan = Pick<ServicePost, "kind" | "name" | "classIds" | "blockId">;
+
+const receptions = (blockId: Id | null): Plan[] => ["Reception 1", "Reception 2"].map((name) => ({ kind: "reception", name, classIds: [], blockId }));
+
+/** Schedules used to start with one row called "Reception". It becomes two. Rows that a campus named or removed itself stay as they are. */
+function withTwoReceptions(plan: Plan[]): Plan[] {
+  const [only, ...others] = plan.filter((item) => item.kind === "reception");
+  if (only?.name !== "Reception" || others.length > 0) return plan;
+  return plan.flatMap((item) => (item === only ? receptions(item.blockId) : [item]));
+}
+
 /** A new service starts with the rows of the one before it, without the people. The first one gets a row for each class and the usual jobs. */
 export function startSchedule(tx: Transaction, service: Service): ServicePost[] {
   const { rows } = tx;
@@ -70,11 +81,10 @@ export function startSchedule(tx: Transaction, service: Service): ServicePost[] 
     .filter((item) => item.campusId === campusId && item.id !== serviceId && rows.service_posts.some((post) => post.serviceId === item.id))
     .sort((a, b) => `${b.date}${b.startTime}`.localeCompare(`${a.date}${a.startTime}`))[0];
 
-  type Plan = Pick<ServicePost, "kind" | "name" | "classIds" | "blockId">;
   let plan: Plan[];
   if (before) {
     const kept = postsOf(rows, before.id)
-      .map(({ kind, name, classIds, blockId }) => ({
+      .map(({ kind, name, classIds, blockId }): Plan => ({
         kind,
         name,
         classIds: classIds.filter((id) => inUse.has(id)),
@@ -83,12 +93,12 @@ export function startSchedule(tx: Transaction, service: Service): ServicePost[] 
       .filter((item) => item.kind !== "class" || item.classIds.length > 0);
     const covered = new Set(kept.flatMap((item) => item.classIds));
     const added = classes.filter((item) => !covered.has(item.id)).map((item): Plan => ({ kind: "class", name: "", classIds: [item.id], blockId: null }));
-    plan = [...kept, ...added];
+    plan = withTwoReceptions([...kept, ...added]);
   } else {
     plan = [
       ...classes.map((item): Plan => ({ kind: "class", name: "", classIds: [item.id], blockId: null })),
       ...blocks.map((block): Plan => ({ kind: "door", name: blocks.length > 1 ? `${block.name} door manager` : "Door manager", classIds: [], blockId: block.id })),
-      { kind: "reception", name: "Reception", classIds: [], blockId: null },
+      ...receptions(null),
       { kind: "other", name: "Assistance and restroom", classIds: [], blockId: null },
     ];
   }

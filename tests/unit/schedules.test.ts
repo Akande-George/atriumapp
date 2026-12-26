@@ -118,6 +118,25 @@ describe("planning a schedule", () => {
     expect(await people()).toEqual([other, me.workerId, third]);
   });
 
+  it("starts with two receptions, and splits a single old one, but keeps what a campus chose itself", async () => {
+    const receptionsOf = async (id: Id) => (await rowsOf(id)).filter((row) => row.kind === "reception");
+    const names = async (id: Id) => (await receptionsOf(id)).map((row) => row.name);
+    const rename = (id: Id, postId: Id, name: string) => t.data.schedules.savePost(admin, id, postId, { kind: "reception", name, classIds: [], blockId: null });
+    const [first, second] = await receptionsOf(serviceId);
+    expect([first.name, second.name]).toEqual(["Reception 1", "Reception 2"]);
+
+    await t.data.schedules.removePost(admin, second.postId);
+    await rename(serviceId, first.postId, "Reception");
+    const next = await open("18:00");
+    expect(await names(next)).toEqual(["Reception 1", "Reception 2"]);
+
+    const [one, two] = await receptionsOf(next);
+    await t.data.schedules.removePost(admin, two.postId);
+    expect(await names(await open("19:00"))).toEqual(["Reception 1"]);
+    const last = (await receptionsOf(await open("20:00")))[0];
+    expect(last.name).toBe(one.name);
+  });
+
   it("keeps the first person as lead until another is chosen", async () => {
     const postId = await t.schedule(admin, serviceId, { classId: classes[0].id }, [me.workerId, other, other]);
     const people = async () => (await rowOf(classes[0].id)).people.map((item) => item.workerId);
