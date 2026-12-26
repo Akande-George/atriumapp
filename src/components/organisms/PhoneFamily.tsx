@@ -15,6 +15,8 @@ type PhoneFamilyProps = {
   /** Left out until the parent scans the code at the door again. */
   collect?: ServerAction<Record<string, never>, { firstNames: string[] }>;
   forget: () => Promise<void>;
+  /** Announcements to read once the teacher has been told. */
+  notices?: ReactNode;
   /** The first screen, for signing in someone else. */
   children: ReactNode;
 };
@@ -22,7 +24,7 @@ type PhoneFamilyProps = {
 const none = async () => ({ ok: false as const, message: "Please scan the code at the door again." });
 
 /** What a parent sees on their own phone while their children are signed in. */
-export function PhoneFamily({ code, items, pickupAsked, collect, forget, children }: PhoneFamilyProps) {
+export function PhoneFamily({ code, items, pickupAsked, collect, forget, notices, children }: PhoneFamilyProps) {
   const [addingMore, setAddingMore] = useState(false);
   const { run, pending, error } = useAction(collect ?? none);
 
@@ -61,6 +63,7 @@ export function PhoneFamily({ code, items, pickupAsked, collect, forget, childre
           {pending ? "Telling the teacher" : "Collect my children"}
         </Button>
       ) : null}
+      {pickupAsked ? notices : null}
       <PickupCode code={code} />
       {pickupAsked ? null : (
         <p className="text-center text-lg">

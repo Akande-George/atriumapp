@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { AutoRefresh } from "@/components/molecules/AutoRefresh";
+import { ParentNotices } from "@/components/molecules/ParentNotices";
 import { KioskHome } from "@/components/organisms/KioskHome";
 import { PhoneFamily } from "@/components/organisms/PhoneFamily";
 import { KioskTemplate } from "@/components/templates/KioskTemplate";
@@ -12,6 +13,7 @@ import {
   phoneRequestPickupAction,
   phoneSignInAction,
 } from "@/features/kiosk/phone-actions";
+import { campusSlug } from "@/lib/campus-link";
 
 export const metadata: Metadata = { title: "Sign in or collect", robots: { index: false } };
 
@@ -36,6 +38,9 @@ export default async function ScanPage() {
   }
 
   const [campus, services] = await Promise.all([data.campuses.get(actor, actor.campusId), visitor ? data.kiosk.openServices(visitor) : []]);
+  const slug = campusSlug(campus.name);
+  const { notices: items } = await data.announcements.publicNotices(slug);
+  const notices = items.length > 0 ? <ParentNotices slug={slug} items={items} /> : null;
   const home = visitor ? (
     <KioskHome
       ownPhone
@@ -43,6 +48,7 @@ export default async function ScanPage() {
       findChildren={phoneFindChildrenAction}
       signIn={phoneSignInAction}
       requestPickup={phoneRequestPickupAction}
+      notices={notices}
     />
   ) : null;
   return (
@@ -57,6 +63,7 @@ export default async function ScanPage() {
           pickupAsked={family.pickupAsked}
           collect={visitor ? phoneCollectAction : undefined}
           forget={forgetPhoneAction}
+          notices={notices}
         >
           {home}
         </PhoneFamily>

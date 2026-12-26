@@ -149,7 +149,7 @@
 - Motion is plain CSS in `globals.css`: `page-enter` for a new page or step, `late-enter` for loading shapes, `pop` for a new tick or number. Keep it at 260ms or less, and never hold up a tap. "Reduce motion" turns it off.
 - Password boxes use `PasswordField`, which starts hidden and has a "Show password" button. Family PINs have none, because the kiosk is in a public place.
 - **"Atrium Leaders"** is what the app calls everyone with an account, on request. It replaced "Staff" in everything people read. The address `/staff` and the names in the code did not change.
-- Parent announcements do not appear on the staff dashboard. They appear on the kiosk and the parents' page.
+- Parent announcements do not appear on the staff dashboard. They appear on the kiosk's first screen, on the "We have told the teacher" screen (kiosk and phone) and on the parents' page. There is no separate choice for sign-out only. With notices, that kiosk screen stays for 40 seconds, not 20, and a touch starts the time again.
 - A head admin on "All campuses" makes shared series. With one campus chosen, they make a series for that campus and can share it later.
 - The HOD and campus admins can edit every series of their campus. In a shared one, they set only dates, teachers and taught status.
 - A lesson cannot be marked taught before its day, and a taught lesson must be set back to planned before it is moved.
@@ -187,7 +187,7 @@ Use a test project, never the real one. There are no ready-made records, so firs
 17. Open "Workers" and add one. Put them on the schedule of an open service. Then choose "Worker attendance", mark someone late and change the arrival time
 18. Sign in as a worker and open "My attendance"
 19. Open "Birthdays", choose "Send wishes", change the words and open WhatsApp
-20. Open "Announcements" and publish one for parents with a picture. Look at "Parents' page" and the kiosk
+20. Open "Announcements" and publish one for parents with a picture. Look at "Parents' page" and the kiosk, also after typing a pickup code
 21. As head admin on "All campuses", publish one for two campuses
 22. Open "Lessons", try the list and calendar, open a lesson, add a file and move it with the later ones
 23. As head admin on "All campuses", make a series. Then sign in at another campus and set a teacher

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { FormError } from "@/components/molecules/FormError";
 import { PinInput } from "@/components/molecules/PinInput";
 import { Button } from "@/components/ui/button";
@@ -11,17 +11,21 @@ import type { ServerAction } from "@/lib/action-result";
 type CollectPanelProps = {
   requestPickup: ServerAction<{ code: string }, { firstNames: string[] }>;
   onDone: () => void;
+  /** Announcements to read once the teacher has been told. */
+  notices?: ReactNode;
   ownPhone?: boolean;
 };
 
 const names = new Intl.ListFormat("en-GB");
 
 /** Tells the teacher the family is here. The child is signed out only when the teacher confirms. */
-export function CollectPanel({ requestPickup, onDone, ownPhone = false }: CollectPanelProps) {
+export function CollectPanel({ requestPickup, onDone, notices, ownPhone = false }: CollectPanelProps) {
   const [code, setCode] = useState("");
   const [firstNames, setFirstNames] = useState<string[] | null>(null);
   const { run, pending, error } = useAction(requestPickup, { onSuccess: (result) => setFirstNames(result.firstNames) });
-  useIdleReset(ownPhone ? null : firstNames ? 20 : 60, onDone, !firstNames);
+  const hasNotices = Boolean(notices);
+  // Longer when there is something to read, and a touch to scroll starts the time again.
+  useIdleReset(ownPhone ? null : !firstNames ? 60 : hasNotices ? 40 : 20, onDone, !firstNames || hasNotices);
 
   if (firstNames) {
     return (
@@ -31,7 +35,8 @@ export function CollectPanel({ requestPickup, onDone, ownPhone = false }: Collec
           Please go to the classroom to collect {names.format(firstNames)}.
         </p>
         <p className="text-lg text-muted-foreground">A teacher will check who is collecting before your children leave.</p>
-        <Button size="kiosk" onClick={onDone}>
+        {notices}
+        <Button size="kiosk" className="sticky bottom-4" onClick={onDone}>
           Done
         </Button>
       </div>

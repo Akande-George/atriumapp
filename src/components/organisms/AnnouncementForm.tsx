@@ -80,7 +80,7 @@ export function AnnouncementForm({ id, initial, hasImage, blocks, classes, campu
         label="Message"
         rows={6}
         description={
-          audience === "parents" ? "Anyone can read this without signing in. Do not include a child's name, photo or details." : undefined
+          audience === "parents" ? "Shown on the kiosk, again when parents collect their children, and on the parents' page. Anyone can read this without signing in. Do not include a child's name, photo or details." : undefined
         }
         error={errors.message?.message}
         {...register("message")}

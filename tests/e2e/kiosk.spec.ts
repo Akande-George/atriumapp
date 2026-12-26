@@ -88,6 +88,45 @@ test("a family signs in, asks for pickup, and a teacher releases each child", as
   await expect(page.getByRole("heading", { name: "Everyone has been collected" })).toBeVisible();
 });
 
+test("a parent who is collecting sees the announcements for parents, at the kiosk and on their phone", async ({ page, browser }) => {
+  await signIn(page, "Ilorin", "Campus admin");
+  await openService(page);
+  for (const [audience, title] of [["parents", "Test parents meeting"], ["workers", "Test workers only"]]) {
+    await page.goto("/announcements/new");
+    await page.getByLabel("Who is it for?").selectOption(audience);
+    await page.getByLabel("Title").fill(title);
+    await page.getByLabel("Message").fill("Please stay behind for ten minutes.");
+    await page.getByRole("button", { name: "Publish" }).click();
+    await page.waitForURL(/\/announcements$/);
+  }
+  await change(page, "Kiosk");
+  const phone = await scan(page, browser);
+  await enterFamily(phone);
+  await chooseEveryone(phone);
+  await phone.getByRole("button", { name: "Sign in" }).click();
+  const code = await readCode(phone);
+
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.getByRole("button", { name: "Collect children" }).click();
+  await expect(page.getByText("Test parents meeting")).toHaveCount(0);
+  await page.getByLabel("Your pickup code").fill(code);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "We have told the teacher" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Test parents meeting" })).toBeVisible();
+  await expect(page.getByText("Test workers only")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Done" })).toBeInViewport();
+  await expectNoOverflow(page);
+  await expectAccessible(page);
+
+  await phone.reload();
+  await expect(phone.getByRole("heading", { name: "We have told the teacher" })).toBeVisible();
+  await expect(phone.getByRole("heading", { name: "Test parents meeting" })).toBeVisible();
+  await expect(phone.getByText("Test workers only")).toHaveCount(0);
+  await expectNoOverflow(phone);
+  await expectAccessible(phone);
+  await phone.context().close();
+});
+
 test("someone who may collect signs the children in with a new family PIN", async ({ page }) => {
   await signIn(page, "Ilorin", "Campus admin");
   await openService(page);
