@@ -14,7 +14,7 @@ type Row = CardProps["row"] & { kind: PostKind; classIds: string[]; blockId: str
 type SchedulePlannerProps = Pick<FormProps, "serviceId" | "classes" | "blocks"> &
   Pick<CardProps, "add" | "remove" | "makeLead"> & {
     rows: Row[];
-    workers: (CardProps["workers"][number] & { hasAccount: boolean })[];
+    workers: (Omit<CardProps["workers"][number], "blocked"> & { hasAccount: boolean })[];
     savePost: FormProps["save"];
     removePost: FormProps["remove"];
     /** Beside "Add a row". */
@@ -26,6 +26,9 @@ export function SchedulePlanner({ serviceId, rows, workers, classes, blocks, add
   const row = editing === "new" || !editing ? undefined : editing;
   const free = workers.filter((item) => !item.place);
   const noAccount = workers.filter((item) => item.place && !item.hasAccount);
+  const inKind = (kind: PostKind) => new Set(rows.filter((item) => item.kind === kind).flatMap((item) => item.people.map((person) => person.workerId)));
+  /** Nobody can be in a class and at reception at the same service. The server checks this too. */
+  const blockedFrom: Partial<Record<PostKind, Set<string>>> = { class: inKind("reception"), reception: inKind("class") };
   const names = (list: typeof workers) => list.map((item) => item.name).join(", ");
 
   return (
@@ -46,7 +49,7 @@ export function SchedulePlanner({ serviceId, rows, workers, classes, blocks, add
           <ScheduleRowCard
             key={item.postId}
             row={item}
-            workers={workers}
+            workers={workers.map((worker) => ({ ...worker, blocked: blockedFrom[item.kind]?.has(worker.workerId) ?? false }))}
             add={add}
             remove={remove}
             makeLead={makeLead}

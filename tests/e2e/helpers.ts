@@ -56,8 +56,11 @@ export const WORKER = "Ilorin Worker 1";
 export async function putOnDuty(page: Page, service: string, row: string, person = WORKER) {
   await page.goto(`/schedule/${service.split("/").at(-1)}/edit`);
   const card = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: row, exact: true }) });
-  const option = card.getByRole("combobox").locator("option", { hasText: person });
-  await card.getByRole("combobox").selectOption((await option.getAttribute("value"))!);
+  await card.getByRole("button", { name: `Add people to ${row}` }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Search workers").fill(person);
+  await dialog.getByRole("checkbox", { name: new RegExp(`^${person}(?!\\d)`) }).check();
+  await dialog.getByRole("button", { name: "Add 1 person" }).click();
   await expect(card.getByRole("button", { name: `Take ${person} off ${row}` })).toBeVisible();
   await page.goto(service);
 }

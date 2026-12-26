@@ -124,7 +124,7 @@ describe("PDFs", () => {
     const ids = (await t.data.workers.list(admin)).filter((item) => item.status === "active").map((item) => item.id);
     const { rows } = await t.data.schedules.get(admin, serviceId);
     for (const [index, row] of rows.entries()) {
-      for (const id of ids.slice(index * 2, index * 2 + 2)) await t.data.schedules.addPerson(admin, row.postId, id);
+      for (const id of ids.slice(index * 2, index * 2 + 2)) await t.data.schedules.addPeople(admin, row.postId, [id]);
     }
     await t.data.schedules.saveDetails(admin, serviceId, { team: "Team C", arrivalTime: "05:00", dressCode: "White top", note: "Thank you" });
     const schedule = await t.data.schedules.get(admin, serviceId);

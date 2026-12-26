@@ -252,12 +252,14 @@ export function createScheduleRepository(store: DataStore): ScheduleRepository {
       });
     },
 
-    async addPerson(actor, postId, workerId) {
+    async addPeople(actor, postId, workerIds) {
       await changePost(actor, postId, (tx, post, service) => {
-        const worker = findWorker(tx.rows, actor, workerId);
-        if (worker.campusId !== service.campusId) throw notFoundError();
-        if (!expectedAt(worker, service)) throw new AppError("invalid", "This worker is not active on that day.");
-        putOn(tx, actor, service, post, workerId);
+        for (const workerId of workerIds) {
+          const worker = findWorker(tx.rows, actor, workerId);
+          if (worker.campusId !== service.campusId) throw notFoundError();
+          if (!expectedAt(worker, service)) throw new AppError("invalid", `${worker.fullName} is not active on that day.`);
+          putOn(tx, actor, service, post, workerId);
+        }
       });
     },
 

@@ -71,7 +71,7 @@ describe("planning a schedule", () => {
     for (const role of ["worker", "kiosk"] as Role[]) {
       const actor = t.actor(role);
       await expect(t.data.schedules.plan(actor, serviceId)).rejects.toMatchObject(forbidden);
-      await expect(t.data.schedules.addPerson(actor, postId, me.workerId)).rejects.toMatchObject(forbidden);
+      await expect(t.data.schedules.addPeople(actor, postId, [me.workerId])).rejects.toMatchObject(forbidden);
       await expect(t.data.schedules.removePerson(actor, postId, me.workerId)).rejects.toMatchObject(forbidden);
       await expect(t.data.schedules.makeLead(actor, postId, me.workerId)).rejects.toMatchObject(forbidden);
       await expect(t.data.schedules.removePost(actor, postId)).rejects.toMatchObject(forbidden);
@@ -103,6 +103,19 @@ describe("planning a schedule", () => {
     const { workers } = await t.data.schedules.plan(admin, serviceId);
     expect(workers.find((item) => item.workerId === me.workerId)?.place).toContain(classes[0].name);
     expect(workers.find((item) => item.workerId === me.workerId)?.place).toContain("door manager");
+  });
+
+  it("takes several people at once, in order, or nobody when one of them cannot serve there", async () => {
+    const { workers } = await t.data.schedules.plan(admin, serviceId);
+    const [third, fourth] = workers.map((item) => item.workerId).filter((id) => id !== me.workerId && id !== other);
+    const people = async () => (await rowOf(classes[0].id)).people.map((item) => item.workerId);
+    const { postId } = await rowOf(classes[0].id);
+    await t.schedule(admin, serviceId, { kind: "reception" }, [fourth]);
+    await expect(t.data.schedules.addPeople(admin, postId, [me.workerId, fourth])).rejects.toMatchObject(invalid);
+    expect(await people()).toEqual([]);
+    await t.data.schedules.addPeople(admin, postId, [other, me.workerId]);
+    await t.data.schedules.addPeople(admin, postId, [me.workerId, third]);
+    expect(await people()).toEqual([other, me.workerId, third]);
   });
 
   it("keeps the first person as lead until another is chosen", async () => {
@@ -138,7 +151,7 @@ describe("planning a schedule", () => {
     await t.data.workerAttendance.mark(admin, serviceId, me.workerId, { status: "present" });
     await expect(t.data.schedules.removePerson(admin, postId, me.workerId)).rejects.toMatchObject(conflict);
     await t.data.services.close(admin, serviceId);
-    await expect(t.data.schedules.addPerson(admin, postId, other)).rejects.toMatchObject(conflict);
+    await expect(t.data.schedules.addPeople(admin, postId, [other])).rejects.toMatchObject(conflict);
     await expect(t.data.schedules.removePost(admin, postId)).rejects.toMatchObject(conflict);
     await expect(t.data.schedules.saveDetails(admin, serviceId, noDetails)).rejects.toMatchObject(conflict);
   });
@@ -160,8 +173,8 @@ describe("one schedule for several services", () => {
     const [first, joined] = classes;
     const { postId } = await rowOf(first.id);
     await t.data.schedules.savePost(admin, serviceId, postId, { kind: "class", name: "", classIds: [first.id, joined.id], blockId: null });
-    await t.data.schedules.addPerson(admin, postId, me.workerId);
-    await t.data.schedules.addPerson(admin, postId, other);
+    await t.data.schedules.addPeople(admin, postId, [me.workerId]);
+    await t.data.schedules.addPeople(admin, postId, [other]);
     await t.data.schedules.makeLead(admin, postId, other);
     await t.data.schedules.saveDetails(admin, serviceId, { team: "Team C", arrivalTime: "15:00", dressCode: "White", note: null });
     await t.data.schedules.saveDetails(admin, second, { team: null, arrivalTime: "18:00", dressCode: null, note: "Bring keys" });

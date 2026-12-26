@@ -30,6 +30,7 @@ export type PostValues = z.input<typeof postSchema>;
 export const savePostSchema = z.object({ serviceId: z.uuid(), postId: z.uuid().nullable(), post: postSchema });
 
 export const postIdSchema = z.object({ postId: z.uuid() });
+export const peopleSchema = z.object({ postId: z.uuid(), workerIds: z.array(z.uuid()).min(1, "Choose at least one person.").max(200, "Choose 200 people or fewer.") });
 export const personSchema = z.object({ postId: z.uuid(), workerId: z.uuid() });
 
 export const copySchema = z.object({ targetIds: z.array(z.uuid()).min(1, "Choose at least one service.").max(30, "Choose 30 services or fewer.") });

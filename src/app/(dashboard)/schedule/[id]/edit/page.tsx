@@ -8,7 +8,7 @@ import { DetailPageTemplate } from "@/components/templates/DetailPageTemplate";
 import { Button } from "@/components/ui/button";
 import { data } from "@/data";
 import {
-  addPersonAction,
+  addPeopleAction,
   copyScheduleAction,
   makeLeadAction,
   removePersonAction,
@@ -48,7 +48,7 @@ export default async function EditSchedulePage({ params }: PageProps<"/schedule/
         workers={workers}
         classes={options(classes)}
         blocks={options(blocks)}
-        add={addPersonAction}
+        add={addPeopleAction}
         remove={removePersonAction}
         makeLead={makeLeadAction}
         savePost={savePostAction}

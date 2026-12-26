@@ -60,6 +60,37 @@ test("an admin plans a service, joins two classes, and everyone can download it"
   expect(pdf.headers()).toMatchObject({ "content-type": "application/pdf", "cache-control": "private, no-store" });
 });
 
+test("several people are searched for and added to a row together", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 700 });
+  await signIn(page, "Ilorin", "Campus admin");
+  const service = await openService(page);
+  await putOnDuty(page, service, "Reception");
+  await page.goto(`/schedule/${service.split("/").at(-1)}/edit`);
+  const opener = page.getByRole("button", { name: "Add people to Masterpiece 1", exact: true });
+  await opener.click();
+  const dialog = page.getByRole("dialog");
+  const search = dialog.getByLabel("Search workers");
+  const person = (name: string) => dialog.getByRole("checkbox", { name: new RegExp(`^${name}(?!\\d)`) });
+  await search.fill(WORKER);
+  await expect(person(WORKER)).toBeDisabled();
+  await search.fill("worker 3");
+  await person("Ilorin Worker 3").check();
+  await search.fill("worker 2");
+  await person("Ilorin Worker 2").check();
+  await expect(dialog.getByText("Chosen: Ilorin Worker 3, Ilorin Worker 2")).toBeVisible();
+  await search.fill("nobody at all");
+  await expect(dialog.getByText("Nobody has that name.")).toBeVisible();
+  await search.fill("");
+  await expect(dialog.getByRole("button", { name: "Add 2 people" })).toBeInViewport();
+  await expectNoOverflow(page);
+  await expectAccessible(page);
+  await dialog.getByRole("button", { name: "Add 2 people" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeVisible();
+  await expect(page.getByRole("button", { name: "Take Ilorin Worker 3 off Masterpiece 1" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Make Ilorin Worker 2 the lead of Masterpiece 1" })).toBeVisible();
+});
+
 test("one schedule is used for several services in one step", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await signIn(page, "Ilorin", "Campus admin");

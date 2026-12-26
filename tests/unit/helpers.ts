@@ -84,7 +84,7 @@ export async function createTestData() {
     const { rows: posts } = await data.schedules.get(admin, serviceId);
     const post = posts.find((item) => ("classId" in place ? item.classIds.includes(place.classId) : item.kind === place.kind));
     if (!post) throw new Error("No such row");
-    for (const workerId of workerIds) await data.schedules.addPerson(admin, post.postId, workerId);
+    for (const workerId of workerIds) await data.schedules.addPeople(admin, post.postId, [workerId]);
     return post.postId;
   };
 

@@ -1,8 +1,10 @@
 "use client";
 
-import { XIcon } from "lucide-react";
+import { PlusIcon, XIcon } from "lucide-react";
+import { useState } from "react";
+import { FormDialog } from "@/components/molecules/FormDialog";
 import { FormError } from "@/components/molecules/FormError";
-import { SelectField } from "@/components/molecules/SelectField";
+import { WorkerPicker, type PickableWorker } from "@/components/molecules/WorkerPicker";
 import { Button } from "@/components/ui/button";
 import { useAction } from "@/hooks/use-action";
 import type { ServerAction } from "@/lib/action-result";
@@ -10,9 +12,9 @@ import type { ServerAction } from "@/lib/action-result";
 type PersonAction = ServerAction<{ postId: string; workerId: string }>;
 type ScheduleRowCardProps = {
   row: { postId: string; name: string; people: { workerId: string; name: string }[] };
-  /** Everyone active in the campus, with what they already do at this service. */
-  workers: { workerId: string; name: string; place: string | null }[];
-  add: PersonAction;
+  /** Everyone active in the campus. */
+  workers: PickableWorker[];
+  add: ServerAction<{ postId: string; workerIds: string[] }>;
   remove: PersonAction;
   makeLead: PersonAction;
   onEdit: () => void;
@@ -20,7 +22,8 @@ type ScheduleRowCardProps = {
 
 /** One row of the schedule. Every change is saved straight away. */
 export function ScheduleRowCard({ row, workers, add, remove, makeLead, onEdit }: ScheduleRowCardProps) {
-  const adding = useAction(add);
+  const [picking, setPicking] = useState(false);
+  const adding = useAction(add, { onSuccess: () => setPicking(false) });
   const removing = useAction(remove);
   const leading = useAction(makeLead);
   const pending = adding.pending || removing.pending || leading.pending;
@@ -70,18 +73,19 @@ export function ScheduleRowCard({ row, workers, add, remove, makeLead, onEdit }:
           ))}
         </ul>
       )}
-      <SelectField
-        label={`Add someone to ${name}`}
-        hideLabel
-        placeholder={adding.pending ? "Saving" : "Add someone"}
-        value=""
-        disabled={pending}
-        options={workers
-          .filter((item) => !here.has(item.workerId))
-          .map((item) => ({ value: item.workerId, label: item.place ? `${item.name} (${item.place})` : item.name }))}
-        onChange={(event) => event.target.value && adding.run({ postId, workerId: event.target.value })}
-      />
-      <FormError message={adding.error ?? removing.error ?? leading.error} />
+      <Button variant="outline" className="w-fit" disabled={pending} aria-label={`Add people to ${name}`} onClick={() => setPicking(true)}>
+        <PlusIcon aria-hidden />
+        Add people
+      </Button>
+      <FormError message={removing.error ?? leading.error} />
+      <FormDialog open={picking} onClose={() => setPicking(false)} title={`Add people to ${name}`} description="Choose as many as you need.">
+        <WorkerPicker
+          workers={workers.filter((item) => !here.has(item.workerId))}
+          pending={adding.pending}
+          error={adding.error}
+          onAdd={(workerIds) => adding.run({ postId, workerIds })}
+        />
+      </FormDialog>
     </li>
   );
 }

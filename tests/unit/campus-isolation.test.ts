@@ -104,7 +104,7 @@ beforeEach(async () => {
     (await data.schedules.get(actor, serviceId)).rows.find((row) => row.classIds.includes(foreignChild.classId))!.postId;
   const postId = await classPost(ilorin, openService);
   const ownPostId = await classPost(lagos, ownService);
-  await data.schedules.addPerson(ilorin, postId, foreignWorker);
+  await data.schedules.addPeople(ilorin, postId, [foreignWorker]);
   const classTexts = { lesson: MARKER, response: null, observations: null, challenges: null, suggestions: null, itemsToReplace: null };
   await data.classReports.save(ilorin, openService, foreignChild.classId, classTexts);
   const seriesId = await data.series.create(ilorin, seriesInput);
@@ -241,7 +241,7 @@ beforeEach(async () => {
       saveDetails: { refused: (a) => data.schedules.saveDetails(a, openService, { team: "Changed", arrivalTime: null, dressCode: null, note: null }) },
       savePost: { refused: (a) => data.schedules.savePost(a, openService, postId, { kind: "class", name: "", classIds: [foreignChild.classId], blockId: null }) },
       removePost: { refused: (a) => data.schedules.removePost(a, postId) },
-      addPerson: { refused: (a) => data.schedules.addPerson(a, postId, own("workers")) },
+      addPeople: { refused: (a) => data.schedules.addPeople(a, postId, [own("workers")]) },
       removePerson: { refused: (a) => data.schedules.removePerson(a, postId, foreignWorker) },
       makeLead: { refused: (a) => data.schedules.makeLead(a, postId, foreignWorker) },
       copyTo: { refused: (a) => data.schedules.copyTo(a, ownService, [openService]) },
@@ -348,7 +348,7 @@ beforeEach(async () => {
   };
 
   mixed = {
-    "own schedule, their worker": (a) => data.schedules.addPerson(a, ownPostId, foreignWorker),
+    "own schedule, their worker": (a) => data.schedules.addPeople(a, ownPostId, [foreignWorker]),
     "own schedule, their row": (a) => data.schedules.savePost(a, ownService, postId, { kind: "class", name: "", classIds: [foreignChild.classId], blockId: null }),
     "own schedule, their block": (a) => data.schedules.savePost(a, ownService, null, { kind: "door", name: "Door", classIds: [], blockId }),
     "own service, their child": (a) => data.attendance.mark(a, ownService, foreignChild.id, "present"),

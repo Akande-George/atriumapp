@@ -5,7 +5,7 @@ import { data } from "@/data";
 import type { CopySkip } from "@/data/contracts";
 import { runAction } from "@/features/action";
 import type { ActionResult } from "@/lib/action-result";
-import { copyScheduleSchema, personSchema, postIdSchema, saveDetailsSchema, savePostSchema } from "./schemas";
+import { copyScheduleSchema, peopleSchema, personSchema, postIdSchema, saveDetailsSchema, savePostSchema } from "./schemas";
 
 export async function saveScheduleDetailsAction(input: z.input<typeof saveDetailsSchema>): Promise<ActionResult> {
   return runAction({
@@ -34,12 +34,12 @@ export async function removePostAction(input: z.input<typeof postIdSchema>): Pro
   });
 }
 
-export async function addPersonAction(input: z.input<typeof personSchema>): Promise<ActionResult> {
+export async function addPeopleAction(input: z.input<typeof peopleSchema>): Promise<ActionResult> {
   return runAction({
     permission: "schedules.manage",
-    schema: personSchema,
+    schema: peopleSchema,
     input,
-    run: (actor, { postId, workerId }) => data.schedules.addPerson(actor, postId, workerId),
+    run: (actor, { postId, workerIds }) => data.schedules.addPeople(actor, postId, workerIds),
   });
 }
 

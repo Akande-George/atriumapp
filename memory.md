@@ -28,6 +28,7 @@
 - **This replaced the limits per class and per block.** Before, a worker saw one class at one service. Now every worker in a campus can open every child's record there, care notes included. Each opening of care notes is still logged.
 - **Nobody belongs to a class.** The schedule of each service (`service_posts`, `service_duties`) says who serves where. It decides who is expected, whose announcements someone gets and what shows under "Your duties". It gives no extra access.
 - **Schedule:** a row is a class or joined classes, a door manager, reception, or another job. The first person leads. One person can hold several rows, but never a class and reception at the same service. Each class sits in one row. Changes are written to the audit log without names.
+- **Adding people to a row:** "Add people" opens a list to search and tick, and adds everyone ticked in one save, or nobody (`schedules.addPeople`). The first one ticked leads an empty row. People whose other duty clashes (class and reception) are shown but cannot be ticked.
 - **One schedule for several services:** "Use for other services" on the change schedule page copies the rows, people, team, dress code and note to any open services, all or none (`schedules.copyTo`). Afterwards each schedule is its own. It replaces what was there. The resumption time goes only to services with the same start time. Someone already marked present cannot be dropped this way.
 - **Class reports** follow the church's paper form, one for each class at each service. Children's names come from the register each time and are never saved in the report. Each PDF download is written to the audit log. Campus and overall reports still hold numbers only.
 - **PDFs that can change** (schedule, class report) are sent with `no-store`, so nobody opens an old one.
@@ -194,7 +195,7 @@ Use a test project, never the real one. There are no ready-made records, so firs
 27. At the kiosk, enter a wrong PIN 5 times. It locks for 10 minutes
 28. Open a register and mark a child using only the Tab and Enter keys
 
-29. As campus admin, open a service, choose "Schedule", then "Change schedule". Put one worker in Masterpiece 1 and another at reception. Fill in the team and dress code, then "Download PDF"
+29. As campus admin, open a service, choose "Schedule", then "Change schedule". Choose "Add people" on Masterpiece 1, search, tick two workers and add them together. Put another at reception. Fill in the team and dress code, then "Download PDF"
 30. Sign in as the first worker. "Your duties" shows Masterpiece 1. Mark children, open "Class reports", write one and download it
 31. Sign in as a worker who has no duty. They see every child, worker, report and register too. There is no "Open a service", "Close service", "Change schedule", "Add worker", "Announcements" or "Atrium Leaders"
 32. Sign in as HOD of Atrium. The menu matches the campus admin's. Under "Atrium Leaders", only workers and the kiosk can be changed

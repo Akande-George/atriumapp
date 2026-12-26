@@ -53,7 +53,8 @@ export interface ScheduleRepository {
   /** Null adds a row. A class picked here leaves the row it was in. The kind of a row never changes. */
   savePost(actor: Actor, serviceId: Id, postId: Id | null, input: PostInput): Promise<void>;
   removePost(actor: Actor, postId: Id): Promise<void>;
-  addPerson(actor: Actor, postId: Id, workerId: Id): Promise<void>;
+  /** Adds everyone or nobody, in this order. People already in the row stay where they are. */
+  addPeople(actor: Actor, postId: Id, workerIds: Id[]): Promise<void>;
   removePerson(actor: Actor, postId: Id, workerId: Id): Promise<void>;
   makeLead(actor: Actor, postId: Id, workerId: Id): Promise<void>;
   /**
