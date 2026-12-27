@@ -8,6 +8,7 @@ export type ListedCollector = Collector & { isUnchecked: boolean };
 export type SignedInChild = {
   checkInId: Id;
   childId: Id;
+  familyId: Id;
   name: string;
   initials: string;
   photoFileId: Id | null;
@@ -16,8 +17,6 @@ export type SignedInChild = {
   signedInAt: ClockTime;
   /** Set once the family has asked for the child. */
   requestedAt: ClockTime | null;
-  /** They asked with a phone number only, which does not show who they are. */
-  askedByPhone: boolean;
   /** The family has a pickup code, so they must ask for the child before release. */
   needsCode: boolean;
   /** There is a "do not release to" note. Read it with `viewWarning`. */
@@ -25,6 +24,9 @@ export type SignedInChild = {
   /** Parents first, then the authorised pickup list. */
   collectors: ListedCollector[];
 };
+
+/** `identityChecked` is the worker's word that they checked the person. */
+export type ReleaseInput = { checkInId: Id; collectorId: Id; identityChecked: boolean };
 
 export type ManualReleaseInput = {
   /** Null for someone who is not on the list. */
@@ -43,6 +45,8 @@ export interface PickupRepository {
    * they checked the person. It is refused without that when the collector is unchecked.
    */
   release(actor: Actor, checkInId: Id, collectorId: Id, identityChecked?: boolean): Promise<void>;
-  /** For a lost code, after checking who the person is. The reason goes in the audit log. */
+  /** The same for several children, also from different families. All are signed out, or none. */
+  releaseMany(actor: Actor, items: ReleaseInput[]): Promise<void>;
+  /** For someone not on the list, after checking who the person is. The reason goes in the audit log. */
   releaseManually(actor: Actor, checkInId: Id, input: ManualReleaseInput): Promise<void>;
 }

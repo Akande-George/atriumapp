@@ -87,11 +87,14 @@
 - **Security review in phase 10** found nothing critical and no way to another campus's records. Its six smaller findings were fixed, each with a test except the greeting in the worker's WhatsApp link.
 - **Family PIN guessing:** 5 wrong tries lock for 10 minutes. 15 in a day lock that phone number, and the family whichever of its numbers was used, until the next day, or until the HOD or an admin sets a new PIN. PINs such as 0000 and 1234 are refused.
 - **A parent can set the first family PIN** (`kiosk.setFirstPin`, `FirstPinPanel`) at the kiosk or on their phone, with their own number and the pickup code from the desk. The code shows that a worker has met the family. It must be from a service that is open today, with a child still signed in. It never replaces a PIN. Wrong tries share the pickup code limits, with 10 a day for each phone number on top (then staff set the PIN). After 60 wrong codes in a campus in a day, from any screen and collecting included, first PINs are off there until the next day. Collecting is not affected. Also, a wrong number and a wrong code give one answer. It is in the audit log as "family.updated". No migration was needed.
-- **The kiosk's QR code** is a large orange panel on the right of the first screen (`side` on `KioskHome`), and under the buttons on narrow screens. It is never taller than the screen, so the whole code can be scanned.
-- **Collecting with a phone number** (`kiosk.requestPickupByPhone`) is the main way, asked for on 27 December 2026. The pickup code still works, as a second choice. The number may be a parent's or that of someone on the pickup list. The screen shows no children's names, because anyone can type someone else's number. It only tells the teacher: a worker still releases each child. So the worker's check is now the only one, and `ASKED_BY_PHONE` in `releaseReason` keeps the record from saying that a code was used.
-- **Registering at pickup** (`kiosk.registerForPickup`, `PickupRegisterForm`): a new number gets a form for up to 8 children. Only a mother or father can add up to 5 people who may collect (the user's choice). A guardian cannot, and the server action drops any that are sent. Someone the parent sent gives the parent's name and number, and cannot add others. The children are saved, marked present as first-timers and asked for in one step. No migration was needed.
+- **The kiosk shows only the QR code** (`ScanCard`), asked for on 27 December 2026 after the first round of testing. It is never taller than the screen. Everything else happens on the parent's phone (`/scan`, `PhoneHome`, `PhoneChildren`) or at the desk.
+- **Phone number only:** the parent types a number, sees the children, and gets "Sign in" for those who are not in and "Receive children" for those who are. One family can have both. The user chose this knowing that anyone who scanned the code and knows a number sees the first names. The number may be a parent's or that of someone on the pickup list. "Receive children" only tells the teacher, so the worker's check is the only one. `ASKED_BY_PHONE` in `releaseReason` records it.
+- **The PIN and pickup code have no screens now.** The user said "for now", so the repository methods and their tests are kept (`findChildren`, `signIn`, `requestPickup`, `setFirstPin`, `family`, `families.setPin`). Notes below about PINs and codes describe those methods. The desk gives no code either, because there is nowhere to type one.
+- **Limits on numbers:** 60 uses for one phone in 5 minutes. For all phones in a campus, 150 unknown numbers in 5 minutes and 1000 a day, and 400 registrations a day. They are high because on a first Sunday almost every family is new.
+- **Signing out several children** (`pickups.releaseMany`): tick children on the pickup page. Each family needs its own collector, warnings and check. All are signed out, or none.
+- **Registering on the phone** (`kiosk.registerFamily`, `FamilyRegisterForm`): a new number gets a form for up to 8 children. Only a mother or father can add up to 5 people who may collect (the user's choice). A guardian cannot, and the server action drops any that are sent. Someone the parent sent gives the parent's name and number, and cannot add others. The children are saved, and then signed in as a second step, so it works on arrival and at pickup. No migration was needed.
 - **Limits on registering at pickup:** a known number can add children to its family but never people. A child whose name is already in the campus, or a parent's number that is known, sends them to the desk, so nobody can put themselves on the list of a family that is here already.
-- **"Not checked by a worker yet"** (`isUnchecked`) shows beside a person whose record was made by a kiosk account, until a worker has released a child to them. It shows beside everyone for a child who was added there, until that child's first release, because a known family could add a child who is not theirs. The worker must tick that they checked, and `pickups.release` refuses without it. "Phone number only, no code" shows on the pickup list. The same number may be on the pickup lists of several families, for example a grandparent's, so that is not refused.
+- **"Not checked by a worker yet"** (`isUnchecked`) shows beside a person whose record was made by a kiosk account, until a worker has released a child to them. It shows beside everyone for a child who was added there, until that child's first release, because a known family could add a child who is not theirs. The worker must tick that they checked, and `pickups.release` refuses without it. The same number may be on the pickup lists of several families, for example a grandparent's, so that is not refused.
 - **Report downloads** use `download`, which writes to the audit log. Service names and lesson topics are checked for children's names when a report is submitted.
 - **Campus names** that would share one parents' page address are refused.
 - **No logo picture for now:** the orange arch was removed on request on 23 December 2026, from the app and the PDFs. The name "Atrium" stays. To add a logo later, change `Logo.tsx` and `PdfPage.tsx`.
@@ -142,9 +145,8 @@
 - One code covers the whole family for a service. A brother or sister who arrives later uses the same code, which is not shown again.
 - A code can be shown again only within 2 minutes, in case the reply was lost. After that it counts as a lost code.
 - A kiosk signs children in only for a service open today. If several are open, the parent chooses.
-- Kiosk entry screens clear themselves after 60 seconds without a touch.
-- The form for registering at pickup clears after 180 seconds without a touch.
-- "Instead of the PIN" was read as signing out only. Signing in at the kiosk still needs the phone number and family PIN, and "Set my family PIN" stays.
+- With several services open, the parent chooses one. A child who is still signed in to one service is received before being signed in to the next.
+- Parents' notices show on the phone after "Receive children", not on the kiosk, because it shows only the code.
 - A manual release can be to someone who is not on the list. The name is saved with the sign-in, and only the reason goes in the audit log.
 - "Close kiosk" signs the kiosk out, which leads to the sign-in page.
 - The HOD and admins mark worker attendance and link sign-in accounts.
@@ -159,7 +161,7 @@
 - Motion is plain CSS in `globals.css`: `page-enter` for a new page or step, `late-enter` for loading shapes, `pop` for a new tick or number. Keep it at 260ms or less, and never hold up a tap. "Reduce motion" turns it off.
 - Password boxes use `PasswordField`, which starts hidden and has a "Show password" button. Family PINs have none, because the kiosk is in a public place.
 - **"Atrium Leaders"** is what the app calls everyone with an account, on request. It replaced "Staff" in everything people read. The address `/staff` and the names in the code did not change.
-- Parent announcements do not appear on the staff dashboard. They appear on the kiosk's first screen, on the "We have told the teacher" screen (kiosk and phone) and on the parents' page. There is no separate choice for sign-out only. With notices, that kiosk screen stays for 40 seconds, not 20, and a touch starts the time again.
+- Parent announcements do not appear on the staff dashboard. They appear on the parent's phone after "Receive children", and on the parents' page. There is no separate choice for sign-out only.
 - A head admin on "All campuses" makes shared series. With one campus chosen, they make a series for that campus and can share it later.
 - The HOD and campus admins can edit every series of their campus. In a shared one, they set only dates, teachers and taught status.
 - A lesson cannot be marked taught before its day, and a taught lesson must be set back to planned before it is moved.
@@ -191,13 +193,13 @@ Use a test project, never the real one. There are no ready-made records, so firs
 11. Open "Services", choose "Open a service" and mark a few children present. Then turn off your Wi-Fi, mark one more, and turn it back on. The failed mark is sent by itself
 12. Choose "Close service". It refuses until each pickup is recorded under "Pickup"
 13. On the closed service, choose "Correct" beside a child and give a reason
-14. Open a service, sign out, and sign in as Kiosk. Use a phone and PIN of a family you made, sign in the children and note the code
-15. Choose "Collect children" and enter the code. Sign in as campus admin and open the service. A banner says who is waiting
+14. Open a service, sign out, and sign in as Kiosk. It shows only the QR code. Scan it with a phone on the same Wi-Fi, type the phone number of a family you made and sign in the children
+15. Scan again, type the number and choose "Receive children". Sign in as campus admin and open the service. A banner says who is waiting. Under "Pickup", tick two children and sign them out together
 16. As a worker, open "Sign-in" to sign in a family without the kiosk
 17. Open "Workers" and add one. Put them on the schedule of an open service. Then choose "Worker attendance", mark someone late and change the arrival time
 18. Sign in as a worker and open "My attendance"
 19. Open "Birthdays", choose "Send wishes", change the words and open WhatsApp
-20. Open "Announcements" and publish one for parents with a picture. Look at "Parents' page" and the kiosk, also after typing a pickup code
+20. Open "Announcements" and publish one for parents with a picture. Look at "Parents' page" and the phone after "Receive children"
 21. As head admin on "All campuses", publish one for two campuses
 22. Open "Lessons", try the list and calendar, open a lesson, add a file and move it with the later ones
 23. As head admin on "All campuses", make a series. Then sign in at another campus and set a teacher
@@ -205,9 +207,8 @@ Use a test project, never the real one. There are no ready-made records, so firs
 25. As Manchester campus admin, open "Reports" and the newest service's report. Write remarks, submit it, download the PDF, then choose "Correct this report"
 26. As head admin on "All campuses", open "Reports", then "Overall report". Start it for last week, finish it and choose "Share"
 
-27. At the kiosk, enter a wrong PIN 5 times. It locks for 10 minutes
-    - Register a first-timer with a new phone number, sign them in under "Sign-in" and note the code. At the kiosk, choose "Set my family PIN" and use that number and code. Then choose "Sign in" with the new PIN
-    - At the kiosk, choose "Collect children" and type a number nobody has. Add two children and someone who may collect. As a worker, open "Pickup": both show "Family is here", and the people show "Not checked by a worker yet"
+27. (Removed with the PIN screens)
+    - After scanning, type a number nobody has. Add two children and someone who may collect, sign them in, then receive them. As a worker, open "Pickup": the people show "Not checked by a worker yet"
 28. Open a register and mark a child using only the Tab and Enter keys
 
 29. As campus admin, open a service, choose "Schedule", then "Change schedule". Choose "Add people" on Masterpiece 1, search, tick two workers and add them together. Put another at reception. Fill in the team and dress code, then "Download PDF"
@@ -219,7 +220,7 @@ Use a test project, never the real one. There are no ready-made records, so firs
 34. Under "Atrium Leaders", make a "Password link" and open it in a private window. Choose a password. Open the link again: it no longer works
 35. Turn that account off while it is signed in. Its next page is the sign-in page
 
-To try the QR code: open a service for today, sign in as Kiosk on the computer, and scan the code with a phone on the same Wi-Fi. Sign in with that family's phone number and PIN. Scan again and choose "Collect my children". As a worker, open "Pickup" and see "Family is here".
+To try the QR code: open a service for today, sign in as Kiosk on the computer, and scan the code with a phone on the same Wi-Fi.
 36. Import workers: open "Workers", then "Import". Download the empty file, fill in a few made-up rows (one with a bad phone), choose it, check that the bad row is listed, then import. Choose the same file again: everyone is "already in this campus".
 
 ## Open points

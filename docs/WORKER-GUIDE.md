@@ -9,10 +9,10 @@
 
 ## When a family arrives
 
-1. At the kiosk, the parent enters their phone number and family PIN, then chooses the children.
-   - No PIN yet? Sign the family in under "Sign-in" and give the parent the pickup code. They can then choose "Set my family PIN" at the kiosk, or on their phone after scanning the QR code.
-2. A **pickup code** appears. The parent must keep it. A photo of the screen is fine.
-3. **First visit, or no PIN?** Send them to reception, where a worker opens "Sign-in". Search first, in case the family is already there. If not, choose "Register first-timer".
+1. The kiosk shows only a QR code. The parent scans it with their phone and types their phone number.
+2. Their children appear. They choose who is here, then "Sign in". There is no PIN and no pickup code.
+3. **New number?** A short form opens on their phone. After saving it, they sign the children in.
+4. **No phone, or the phone does not work?** Send them to reception, where a worker opens "Sign-in". Search first, in case the family is already there. If not, choose "Register first-timer".
 
 ## In class (teachers)
 
@@ -23,12 +23,12 @@
 
 ## When a parent collects a child
 
-1. At the kiosk, or on their phone after scanning the QR code, the person chooses "Collect children" and types their phone number. A pickup code works too. You then see that they are waiting.
-   - **Child not registered yet?** The person fills in a short form there, and the child then appears under "Pickup". Check that this child really is in your class.
+1. The person scans the code at the door again, types their phone number and chooses "Receive children". You then see "Family is here". A parent without a phone can come straight to you.
 2. Open "Pickup" in the service. Read any warning first.
 3. Look at the person. Check that they are on the list, choose their name, then "Confirm pickup".
+   - **Several children?** Tick them in the list and choose "Sign out". Say who is collecting for each family.
    - **"Family is here" only means that someone typed the phone number.** It does not show who they are. You do that check.
-   - **"Not checked by a worker yet"** means that the person or the child was registered at the kiosk or on a phone, not by a worker. Make sure the child knows them. If they say the parent sent them, call the parent first.
+   - **"Not checked by a worker yet"** means that the person or the child was registered on a phone, not by a worker. Make sure the child knows them. If they say the parent sent them, call the parent first.
 4. Hand over the child only after the screen says it is done.
 
 **Not sure, or a person not on the list?** Do not release the child. Call the HOD, who checks who the person is and writes the reason.
@@ -42,7 +42,7 @@
 ## Always
 
 - You can open every child's record in your campus. Open only what you need today. Each time someone opens care notes, the app records it.
-- Never share your sign-in, a family's PIN or a pickup code.
+- Never share your sign-in.
 - Never take a photo of a child's record, or send one on WhatsApp.
 - Never type a child's name in a report or announcement. The class report fills in the names itself, so share its PDF only with people who work in your campus.
 - Sign out on a shared phone.

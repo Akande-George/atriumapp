@@ -14,7 +14,7 @@ export default async function SignInPage() {
   const [campus, open] = await Promise.all([data.campuses.get(actor, actor.campusId), data.signIns.openServices(actor)]);
   const services = open.filter((service) => service.canSignIn);
   return (
-    <ListPageTemplate title="Sign in children" description="Help a parent who cannot use the kiosk.">
+    <ListPageTemplate title="Sign in children" description="Help a parent who cannot use their own phone.">
       {services.length === 0 ? (
         <EmptyState title="No service is open today" description="The HOD or an admin opens one under Services." />
       ) : (

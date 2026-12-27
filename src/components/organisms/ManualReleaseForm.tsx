@@ -28,7 +28,7 @@ type ManualReleaseFormProps = {
 
 const OTHER = "other";
 
-/** For a lost code, or someone who is not on the list. The HOD and admins only. */
+/** For someone who is not on the list, or a family that cannot ask by phone. The HOD and admins only. */
 export function ManualReleaseForm({ checkInId, childName, collectors, hasWarning, viewWarning, release, onReleased }: ManualReleaseFormProps) {
   const [collector, setCollector] = useState("");
   const [ready, setReady] = useState(!hasWarning);
@@ -64,7 +64,7 @@ export function ManualReleaseForm({ checkInId, childName, collectors, hasWarning
       <TextField
         label="Reason"
         name="reason"
-        description="For example, lost code. Do not write names here."
+        description="For example, the parent called. Do not write names here."
         required
         maxLength={200}
         autoComplete="off"
@@ -74,7 +74,7 @@ export function ManualReleaseForm({ checkInId, childName, collectors, hasWarning
       </label>
       <FormError message={error} />
       <Button type="submit" size="lg" disabled={!collector || !ready} loading={pending}>
-        {pending ? "Waiting for confirmation" : "Release without a code"}
+        {pending ? "Waiting for confirmation" : "Release child"}
       </Button>
     </form>
   );

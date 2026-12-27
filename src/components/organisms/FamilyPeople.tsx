@@ -36,14 +36,14 @@ type FamilyPeopleProps = {
 };
 
 const TEXT = {
-  parent: { title: "Parents and guardians", add: "Add parent", description: "Any parent here can use the kiosk with their phone number." },
-  pickup: { title: "Authorised pickup list", add: "Add pickup person", description: "Other people who may collect the children." },
+  parent: { title: "Parents and guardians", add: "Add parent", description: "Any parent here can sign in and receive the children with their phone number." },
+  pickup: { title: "Authorised pickup list", add: "Add pickup person", description: "Other people who may bring or collect the children, with their own phone number." },
 };
 const none = async () => ({ ok: false as const, message: "" });
 
 export function FamilyPeople({ familyId, kind, people, countryCode, actions }: FamilyPeopleProps) {
   const [editing, setEditing] = useState<Person | "new" | null>(null);
-  const removal = useAction(actions?.remove ?? none, { success: "Removed. Set a new family PIN, because they may know it." });
+  const removal = useAction(actions?.remove ?? none, { success: "Removed" });
   const person = editing === "new" || !editing ? undefined : editing;
   const text = TEXT[kind];
 

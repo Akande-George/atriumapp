@@ -1,4 +1,4 @@
-import type { ListedCollector, PickupRepository } from "@/data/contracts";
+import type { ListedCollector, PickupRepository, ReleaseInput } from "@/data/contracts";
 import { clockIn } from "@/lib/dates";
 import { AppError, notFoundError } from "@/lib/errors";
 import { assertCan } from "@/lib/permissions";
@@ -8,7 +8,7 @@ import { ASKED_BY_PHONE, endCodeIfDone } from "./attendance";
 import { audit } from "./audit";
 import { describeChild } from "./children";
 import { findService } from "./services";
-import type { DataStore } from "./store";
+import type { DataStore, Transaction } from "./store";
 import type { Rows } from "./tables";
 
 const NOT_LISTED = "Not on the list";
@@ -64,6 +64,33 @@ function assertWarningSeen(rows: Rows, actor: Actor, checkIn: CheckIn): void {
   if (!seen) throw new AppError("conflict", "Read the pickup warning for this child first. Close this window and open it again.");
 }
 
+function releaseOne(tx: Transaction, actor: Actor, { checkInId, collectorId, identityChecked }: ReleaseInput): void {
+  const checkIn = findCheckIn(tx.rows, actor, checkInId);
+  const collector = collectorsFor(tx.rows, checkIn).find((item) => item.id === collectorId);
+  if (!collector) throw new AppError("invalid", "Choose someone from the pickup list.");
+  if (checkIn.signedOutAt) {
+    // A second tap after a lost reply is fine. A different collector is not.
+    if (checkIn.collectedByName === collector.fullName && checkIn.releasedByStaffId === actor.staffId) return;
+    throw new AppError("conflict", "A child you chose has already been collected. Close this window and look at the list again.");
+  }
+  if (checkIn.pickupCodeId && !checkIn.pickupRequestedAt) {
+    throw new AppError("conflict", "Ask the family to scan the code at the door and choose \"Receive children\" first.");
+  }
+  assertWarningSeen(tx.rows, actor, checkIn);
+  if (collector.isUnchecked && !identityChecked) {
+    throw new AppError("conflict", "Check who this person is first, then tick that you have checked.");
+  }
+  tx.update("check_ins", checkInId, {
+    signedOutAt: tx.now.toISOString(),
+    collectedByName: collector.fullName,
+    collectedByRelationship: collector.relationship,
+    releasedByStaffId: actor.staffId,
+    releasedByName: actor.name,
+    releaseMethod: checkIn.pickupCodeId && checkIn.releaseReason !== ASKED_BY_PHONE ? "code" : "register",
+  });
+  endCodeIfDone(tx, checkIn.pickupCodeId);
+}
+
 export function createPickupRepository(store: DataStore): PickupRepository {
   return {
     async listSignedIn(actor, serviceId) {
@@ -82,6 +109,7 @@ export function createPickupRepository(store: DataStore): PickupRepository {
               {
                 checkInId: checkIn.id,
                 childId: child.id,
+                familyId: checkIn.familyId,
                 name,
                 initials,
                 photoFileId,
@@ -89,7 +117,6 @@ export function createPickupRepository(store: DataStore): PickupRepository {
                 classGroup,
                 signedInAt: clock(checkIn.signedInAt),
                 requestedAt: checkIn.pickupRequestedAt && clock(checkIn.pickupRequestedAt),
-                askedByPhone: checkIn.releaseReason === ASKED_BY_PHONE,
                 needsCode: checkIn.pickupCodeId !== null,
                 hasWarning: warningFor(rows, child.id) !== null,
                 collectors: collectorsFor(rows, checkIn),
@@ -111,31 +138,13 @@ export function createPickupRepository(store: DataStore): PickupRepository {
 
     async release(actor, checkInId, collectorId, identityChecked = false) {
       assertCan(actor, "pickup.confirm");
+      await store.write(actor.staffId, (tx) => releaseOne(tx, actor, { checkInId, collectorId, identityChecked }));
+    },
+
+    async releaseMany(actor, items) {
+      assertCan(actor, "pickup.confirm");
       await store.write(actor.staffId, (tx) => {
-        const checkIn = findCheckIn(tx.rows, actor, checkInId);
-        const collector = collectorsFor(tx.rows, checkIn).find((item) => item.id === collectorId);
-        if (!collector) throw new AppError("invalid", "Choose someone from the pickup list.");
-        if (checkIn.signedOutAt) {
-          // A second tap after a lost reply is fine. A different collector is not.
-          if (checkIn.collectedByName === collector.fullName && checkIn.releasedByStaffId === actor.staffId) return;
-          throw new AppError("conflict", "This child has already been collected.");
-        }
-        if (checkIn.pickupCodeId && !checkIn.pickupRequestedAt) {
-          throw new AppError("conflict", "Ask the family to choose \"Collect children\" at the kiosk first.");
-        }
-        assertWarningSeen(tx.rows, actor, checkIn);
-        if (collector.isUnchecked && !identityChecked) {
-          throw new AppError("conflict", "Check who this person is first, then tick that you have checked.");
-        }
-        tx.update("check_ins", checkInId, {
-          signedOutAt: tx.now.toISOString(),
-          collectedByName: collector.fullName,
-          collectedByRelationship: collector.relationship,
-          releasedByStaffId: actor.staffId,
-          releasedByName: actor.name,
-          releaseMethod: checkIn.pickupCodeId && checkIn.releaseReason !== ASKED_BY_PHONE ? "code" : "register",
-        });
-        endCodeIfDone(tx, checkIn.pickupCodeId);
+        for (const item of items) releaseOne(tx, actor, item);
       });
     },
 

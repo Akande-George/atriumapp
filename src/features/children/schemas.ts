@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { EASY_PIN_MESSAGE, isEasyPin } from "@/lib/easy-pin";
 import { isRealDate } from "@/lib/dates";
 
 const required = (label: string, max = 80) => z.string().trim().min(1, `Enter ${label}.`).max(max, `Keep this under ${max} characters.`);
@@ -102,11 +101,6 @@ export const personSchema = z.object({
 export type PersonValues = z.input<typeof personSchema>;
 export const savePersonSchema = z.object({ familyId: z.uuid(), personId: z.uuid().nullable(), person: personSchema });
 export const personIdSchema = z.object({ personId: z.uuid() });
-export const newPinSchema = z
-  .string()
-  .regex(/^\d{4}$/, "Enter 4 digits.")
-  .refine((pin) => !isEasyPin(pin), EASY_PIN_MESSAGE);
-export const familyPinSchema = z.object({ familyId: z.uuid(), pin: newPinSchema });
 export const transferSchema = z.object({ familyId: z.uuid(), toCampusId: z.uuid("Choose a campus.") });
 export const photoSchema = z.object({
   target: z.enum(["child", "pickup"]),

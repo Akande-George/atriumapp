@@ -62,7 +62,7 @@ beforeEach(async () => {
   const foreignChild = before.children.find((item) => item.campusId === ilorin.campusId && item.status === "active")!;
   const { familyId } = foreignChild;
   await data.children.update(ilorin, foreignChild.id, { ...child, firstName: MARKER, dateOfBirth: foreignChild.dateOfBirth }, care);
-  const { code } = await data.signIns.signIn(ilorin, openService, familyId, [foreignChild.id]);
+  const { code } = await data.signIns.signIn(ilorin, openService, familyId, [foreignChild.id], true);
   const collector = before.guardians.find((item) => item.familyId === familyId)!;
   const phone = collector.phone;
   await data.families.savePickup(ilorin, familyId, null, { fullName: "Uncle Sample", relationship: "Uncle", phone: "+2348000008888" });
@@ -264,6 +264,7 @@ beforeEach(async () => {
       listSignedIn: { refused: (a) => data.pickups.listSignedIn(a, openService) },
       viewWarning: { refused: (a) => data.pickups.viewWarning(a, checkInId) },
       release: { refused: (a) => data.pickups.release(a, checkInId, collector.id) },
+      releaseMany: { refused: (a) => data.pickups.releaseMany(a, [{ checkInId, collectorId: collector.id, identityChecked: true }]) },
       releaseManually: { refused: (a) => data.pickups.releaseManually(a, checkInId, { collectorId: collector.id, otherName: "", reason: "No" }) },
     },
     kiosk: {
@@ -271,10 +272,12 @@ beforeEach(async () => {
       findChildren: { refused: (a) => data.kiosk.findChildren(a, openService, { phone, pin: "1200" }) },
       signIn: { refused: (a) => data.kiosk.signIn(a, openService, { phone, pin: "1200" }, [foreignChild.id]) },
       family: { nothingForeign: (a) => data.kiosk.family(a, { pickupCodeId: foreignCode.id, code: foreignCode.code }) },
-      requestPickupByPhone: { nothingForeign: (a) => data.kiosk.requestPickupByPhone(a, phone) },
-      registerForPickup: {
-        refused: (a) =>
-          data.kiosk.registerForPickup(a, openService, {
+      familyByPhone: { nothingForeign: (a) => data.kiosk.familyByPhone(a, phone) },
+      signInByPhone: { refused: (a) => data.kiosk.signInByPhone(a, openService, phone, [foreignChild.id]) },
+      receiveByPhone: { refused: (a) => data.kiosk.receiveByPhone(a, phone), as: "conflict" },
+      registerFamily: {
+        nothingForeign: (a) =>
+          data.kiosk.registerFamily(a, {
             phone: "+2348000005555",
             name: "Changed Bylagos",
             children: [{ firstName: "Changed", lastName: "Bylagos", gender: null, dateOfBirth: "2020-01-01", allergies: null }],
@@ -365,6 +368,7 @@ beforeEach(async () => {
     "own schedule, their block": (a) => data.schedules.savePost(a, ownService, null, { kind: "door", name: "Door", classIds: [], blockId }),
     "own service, their child": (a) => data.attendance.mark(a, ownService, foreignChild.id, "present"),
     "own service, their worker": (a) => data.workerAttendance.mark(a, ownService, worker.id, { status: "present" }),
+    "own service, their child, by phone": (a) => data.kiosk.signInByPhone(a, ownService, phone, [foreignChild.id]),
     "own service, their family": (a) => data.signIns.signIn(a, ownService, familyId, [foreignChild.id]),
     "own family, their child": (a) => data.signIns.signIn(a, ownService, own("families"), [foreignChild.id]),
     "own family, their guardian": (a) => data.families.saveGuardian(a, own("families"), collector.id, guardian),

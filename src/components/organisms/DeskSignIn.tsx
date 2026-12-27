@@ -1,10 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { ChildPicker, type PickableChild } from "@/components/molecules/ChildPicker";
 import { FormError } from "@/components/molecules/FormError";
-import { PickupCode } from "@/components/molecules/PickupCode";
 import { SelectField } from "@/components/molecules/SelectField";
 import { FamilyPicker, type FamilyOption } from "@/components/organisms/FamilyPicker";
 import { Button } from "@/components/ui/button";
@@ -15,38 +13,31 @@ type DeskSignInProps = {
   services: { id: string; name: string; startTime: string }[];
   countryCode: string;
   searchFamilies: ServerAction<{ query: string }, FamilyOption[]>;
-  loadOptions: ServerAction<{ serviceId: string; familyId: string }, { hasPin: boolean; children: PickableChild[] }>;
-  signIn: ServerAction<{ serviceId: string; familyId: string; childIds: string[] }, { code: string | null }>;
+  loadOptions: ServerAction<{ serviceId: string; familyId: string }, PickableChild[]>;
+  signIn: ServerAction<{ serviceId: string; familyId: string; childIds: string[] }>;
 };
 
-/** For staff signing children in when a parent cannot use the kiosk. */
+/** For staff signing children in when a parent cannot use their own phone. */
 export function DeskSignIn({ services, countryCode, searchFamilies, loadOptions, signIn }: DeskSignInProps) {
   const [serviceId, setServiceId] = useState(services[0].id);
   const [family, setFamily] = useState<FamilyOption | null>(null);
-  const [options, setOptions] = useState<{ hasPin: boolean; children: PickableChild[] } | null>(null);
+  const [options, setOptions] = useState<PickableChild[] | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
-  const [signedIn, setSignedIn] = useState<{ code: string | null } | null>(null);
+  const [signedIn, setSignedIn] = useState(false);
   const load = useAction(loadOptions, { onSuccess: setOptions });
-  const confirm = useAction(signIn, { onSuccess: setSignedIn });
+  const confirm = useAction(signIn, { onSuccess: () => setSignedIn(true) });
 
   function reset() {
     setFamily(null);
     setOptions(null);
     setChosen([]);
-    setSignedIn(null);
+    setSignedIn(false);
   }
 
   if (signedIn) {
     return (
       <div className="grid max-w-xl gap-6">
-        {signedIn.code ? (
-          <>
-            <PickupCode code={signedIn.code} />
-            <p>Give this code to the parent now. It cannot be shown again later.</p>
-          </>
-        ) : (
-          <p role="status">Signed in. The parent uses the pickup code they already have.</p>
-        )}
+        <p role="status">Signed in. To collect, the parent scans the code at the door, or comes to the teacher.</p>
         <Button className="w-fit" onClick={reset}>
           Next family
         </Button>
@@ -77,15 +68,7 @@ export function DeskSignIn({ services, countryCode, searchFamilies, loadOptions,
           <FormError message={load.error} />
           {options ? (
             <>
-              <ChildPicker items={options.children} chosen={chosen} onChange={setChosen} />
-              {options.hasPin ? null : (
-                <p className="text-sm text-muted-foreground">
-                  This family has no kiosk PIN yet. The parent can choose one at the kiosk with the pickup code, or you can help them now.{" "}
-                  <Link href={`/families/${family.id}`} className="font-medium text-foreground underline underline-offset-4">
-                    Set a PIN
-                  </Link>
-                </p>
-              )}
+              <ChildPicker items={options} chosen={chosen} onChange={setChosen} />
               <FormError message={confirm.error} />
               <Button
                 size="lg"

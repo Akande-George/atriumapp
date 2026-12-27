@@ -2,34 +2,20 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { AutoRefresh } from "@/components/molecules/AutoRefresh";
 import { ParentNotices } from "@/components/molecules/ParentNotices";
-import { KioskHome } from "@/components/organisms/KioskHome";
-import { PhoneFamily } from "@/components/organisms/PhoneFamily";
+import { PhoneHome } from "@/components/organisms/PhoneHome";
 import { KioskTemplate } from "@/components/templates/KioskTemplate";
 import { data } from "@/data";
-import {
-  forgetPhoneAction,
-  phoneCollectAction,
-  phoneCollectByPhoneAction,
-  phoneRegisterForPickupAction,
-  phoneFindChildrenAction,
-  phoneRequestPickupAction,
-  phoneSetFirstPinAction,
-  phoneSignInAction,
-} from "@/features/kiosk/phone-actions";
+import { phoneFindFamilyAction, phoneReceiveAction, phoneRegisterAction, phoneSignInAction } from "@/features/kiosk/phone-actions";
 import { campusSlug } from "@/lib/campus-link";
 import { todayIn } from "@/lib/dates";
 
-export const metadata: Metadata = { title: "Sign in or collect", robots: { index: false } };
+export const metadata: Metadata = { title: "Sign in or receive children", robots: { index: false } };
 
-/** The kiosk on a parent's own phone, after scanning the code at the door. */
+/** On a parent's own phone, after scanning the code at the door. */
 export default async function ScanPage() {
   await connection();
-  const [visitor, saved] = await Promise.all([data.visits.getVisitor(), data.visits.getPass()]);
-  // A phone that signed in at one campus and then scanned a code at another is at the other campus now.
-  const pass = saved && (!visitor || visitor.campusId === saved.actor.campusId) ? saved : null;
-  const family = pass ? await data.kiosk.family(pass.actor, pass.pass) : null;
-  const actor = visitor ?? (family ? pass?.actor : null);
-  if (!actor?.campusId) {
+  const visitor = await data.visits.getVisitor();
+  if (!visitor?.campusId) {
     return (
       <KioskTemplate>
         <h1 className="font-display text-5xl leading-none">Scan the code at the door</h1>
@@ -41,43 +27,21 @@ export default async function ScanPage() {
     );
   }
 
-  const [campus, services] = await Promise.all([data.campuses.get(actor, actor.campusId), visitor ? data.kiosk.openServices(visitor) : []]);
+  const [campus, services] = await Promise.all([data.campuses.get(visitor, visitor.campusId), data.kiosk.openServices(visitor)]);
   const slug = campusSlug(campus.name);
-  const { notices: items } = await data.announcements.publicNotices(slug);
-  const notices = items.length > 0 ? <ParentNotices slug={slug} items={items} /> : null;
-  const home = visitor ? (
-    <KioskHome
-      ownPhone
-      services={services}
-      findChildren={phoneFindChildrenAction}
-      signIn={phoneSignInAction}
-      todayDate={todayIn(campus.timezone)}
-      collectByPhone={phoneCollectByPhoneAction}
-      registerForPickup={phoneRegisterForPickupAction}
-      requestPickup={phoneRequestPickupAction}
-      setFirstPin={phoneSetFirstPinAction}
-      notices={notices}
-    />
-  ) : null;
+  const { notices } = await data.announcements.publicNotices(slug);
   return (
     <KioskTemplate campusText={campus.logoText}>
       <AutoRefresh seconds={30} />
-      {family && pass ? (
-        <PhoneFamily
-          // Signing in another child goes back to the first view.
-          key={`${pass.pass.pickupCodeId}-${pass.pass.code}-${family.children.length}`}
-          code={pass.pass.code}
-          items={family.children}
-          pickupAsked={family.pickupAsked}
-          collect={visitor ? phoneCollectAction : undefined}
-          forget={forgetPhoneAction}
-          notices={notices}
-        >
-          {home}
-        </PhoneFamily>
-      ) : (
-        home
-      )}
+      <PhoneHome
+        services={services}
+        today={todayIn(campus.timezone)}
+        find={phoneFindFamilyAction}
+        signIn={phoneSignInAction}
+        receive={phoneReceiveAction}
+        register={phoneRegisterAction}
+        notices={notices.length > 0 ? <ParentNotices slug={slug} items={notices} /> : null}
+      />
     </KioskTemplate>
   );
 }

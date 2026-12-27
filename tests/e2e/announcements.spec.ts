@@ -13,7 +13,7 @@ for (const width of [360, 768, 1280]) {
   });
 }
 
-test("a notice for parents reaches the public page and the kiosk", async ({ page }) => {
+test("a notice for parents reaches the public page", async ({ page }) => {
   await signIn(page, "Ilorin", "Campus admin");
   await page.goto("/announcements/new");
   await page.getByRole("button", { name: "Publish" }).click();
@@ -37,8 +37,9 @@ test("a notice for parents reaches the public page and the kiosk", async ({ page
   await expect(page.getByRole("heading", { name: "Test picnic" })).toBeVisible();
   const picture = page.getByRole("img", { name: "Picture for Test picnic" });
   await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  // The kiosk shows only the code. Parents read notices on their phone, tested in kiosk.spec.ts.
   await signIn(page, "Ilorin", "Kiosk");
-  await expect(page.getByRole("heading", { name: "Test picnic" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Test picnic" })).toHaveCount(0);
   await page.goto("/notices/lagos-maryland");
   await expect(page.getByRole("heading", { name: "Test picnic" })).toHaveCount(0);
 });

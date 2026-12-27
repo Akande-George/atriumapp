@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { PickupRegistration } from "@/data/contracts";
-import { toPickupRegistration } from "@/features/kiosk/schemas";
+import type { FamilyRegistration } from "@/data/contracts";
+import { toFamilyRegistration } from "@/features/kiosk/schemas";
 import type { Actor, Id, Role } from "@/types";
 import { createTestData, forbidden, notFound, TODAY, type TestData } from "./helpers";
 
@@ -148,7 +148,7 @@ describe("a family's first PIN, set by a parent", () => {
   const deskCode = async (service = serviceId) => {
     const worker = t.actor("worker");
     const { children } = await t.data.signIns.options(worker, service, familyId);
-    return (await t.data.signIns.signIn(worker, service, familyId, children.map((child) => child.id))).code!;
+    return (await t.data.signIns.signIn(worker, service, familyId, children.map((child) => child.id), true)).code!;
   };
   const setPin = (code: string, more = {}, actor = kiosk) => t.data.kiosk.setFirstPin(actor, { ...mine, code, ...more });
 
@@ -382,7 +382,7 @@ describe("signing in", () => {
     const [family] = await t.data.families.search(worker, login.phone);
     const { hasPin, children } = await t.data.signIns.options(worker, serviceId, family.id);
     expect(hasPin).toBe(true);
-    const { code } = await t.data.signIns.signIn(worker, serviceId, family.id, [children[0].id]);
+    const { code } = await t.data.signIns.signIn(worker, serviceId, family.id, [children[0].id], true);
     expect(code).toMatch(/^\d{4}$/);
     const lagosWorker = t.actor("worker", "Lagos");
     await expect(t.data.signIns.signIn(lagosWorker, serviceId, family.id, [children[1].id])).rejects.toMatchObject(notFound);
@@ -422,67 +422,173 @@ describe("collecting", () => {
   });
 });
 
-describe("collecting with a phone number", () => {
-  const ask = (phone: string, actor = kiosk) => t.data.kiosk.requestPickupByPhone(actor, phone);
+describe("a parent's phone, with a phone number only", () => {
+  const find = (phone: string, actor = kiosk) => t.data.kiosk.familyByPhone(actor, phone);
+  const receive = (phone: string, actor = kiosk) => t.data.kiosk.receiveByPhone(actor, phone);
+  const signInWith = (phone: string, childIds: Id[], actor = kiosk, service = serviceId) => t.data.kiosk.signInByPhone(actor, service, phone, childIds);
+  const states = async (phone = login.phone) => (await find(phone)).children.map((child) => child.state);
   const asked = async () => (await checkIns()).filter((item) => item.pickupRequestedAt).length;
 
-  it("tells the teacher, says no names, and still needs a worker to release each child", async () => {
-    await signInAll();
-    expect(await ask(login.phone)).toEqual({ status: "asked" });
-    expect(await asked()).toBe(2);
-    expect((await checkIns()).every((item) => item.signedOutAt === null)).toBe(true);
+  it("shows first names and what can be done, from signing in to being collected", async () => {
+    const { isKnown, children } = await find(login.phone);
+    expect(isKnown).toBe(true);
+    expect(children).toHaveLength(2);
+    for (const child of children) {
+      expect(Object.keys(child).sort()).toEqual(["className", "firstName", "id", "signInTo", "state"]);
+      expect(child).toMatchObject({ state: "ready", signInTo: [serviceId] });
+    }
+    await signInWith(login.phone, [children[0].id]);
+    // A second tap changes nothing.
+    await signInWith(login.phone, [children[0].id]);
+    expect(await states()).toEqual(["signed_in", "ready"]);
+    expect(await checkIns()).toMatchObject([{ childId: children[0].id, pickupCodeId: null }]);
+    await receive(login.phone);
+    expect(await states()).toEqual(["asked", "ready"]);
+
     const admin = t.actor("campus_admin");
-    const [child] = await waiting();
-    await t.data.pickups.release(admin, child.checkInId, child.collectors[0].id);
-    // A code was given out, but it is not what was used.
-    expect((await checkIns()).find((item) => item.id === child.checkInId)).toMatchObject({ releaseMethod: "register" });
+    const [item] = await waiting();
+    expect((await checkIns())[0].signedOutAt).toBeNull();
+    await t.data.pickups.release(admin, item.checkInId, item.collectors[0].id);
+    expect((await checkIns())[0]).toMatchObject({ releaseMethod: "register" });
+    expect(await states()).toEqual(["collected", "ready"]);
+    await expect(signInWith(login.phone, [children[0].id])).rejects.toMatchObject(conflict);
   });
 
-  it("works for someone on the pickup list, and for children a teacher marked by hand", async () => {
+  it("offers another service later the same day, after the first pickup", async () => {
+    const admin = t.actor("campus_admin");
+    const evening = await t.data.services.create(admin, { name: "Evening service", date: TODAY, startTime: "19:00" });
+    const { children } = await find(login.phone);
+    expect(children[0].signInTo.sort()).toEqual([serviceId, evening].sort());
+    await signInWith(login.phone, [children[0].id]);
+    expect((await find(login.phone)).children[0]).toMatchObject({ state: "signed_in", signInTo: [] });
+    const [item] = await waiting();
+    await t.data.pickups.release(admin, item.checkInId, item.collectors[0].id);
+    expect((await find(login.phone)).children[0]).toMatchObject({ state: "ready", signInTo: [evening] });
+  });
+
+  it("works for someone on the pickup list, for a code from the desk, and for children marked by hand", async () => {
     const admin = t.actor("campus_admin");
     const [family] = await t.data.families.search(admin, login.phone);
     const { children, pickups } = await t.data.families.get(admin, family.id);
     await t.data.attendance.mark(admin, serviceId, children[0].id, "present");
-    expect(await ask(pickups[0].phone)).toEqual({ status: "asked" });
-    expect(await asked()).toBe(1);
+    await t.data.signIns.signIn(admin, serviceId, family.id, [children[1].id], true);
+    expect((await receive(pickups[0].phone)).children.map((child) => child.state)).toEqual(["asked", "asked"]);
+    const [item] = await waiting();
+    await t.data.pickups.release(admin, item.checkInId, item.collectors[0].id);
+    // A code was given out, but it is not what was used.
+    expect((await checkIns()).find((checkIn) => checkIn.id === item.checkInId)).toMatchObject({ releaseMethod: "register" });
   });
 
-  it("touches no other family or campus, and tells a known number from a new one", async () => {
+  it("touches no other family, campus or role", async () => {
     await signInAll();
-    expect(await ask(second.phone)).toEqual({ status: "not_signed_in" });
-    expect(await ask("0800 555 9999")).toEqual({ status: "unknown" });
-    await expect(ask("12")).rejects.toMatchObject({ code: "invalid" });
-    await ask(login.phone, t.actor("kiosk", "Lagos"));
+    await expect(receive(second.phone)).rejects.toMatchObject(conflict);
+    expect(await find("0800 555 9999")).toEqual({ isKnown: false, children: [] });
+    await expect(find("12")).rejects.toMatchObject({ code: "invalid" });
+    const { children } = await find(login.phone);
+    await expect(signInWith(second.phone, [children[0].id])).rejects.toMatchObject(notFound);
+    const lagos = t.actor("kiosk", "Lagos");
+    expect((await find(login.phone, lagos)).children.some((child) => children.some((item) => item.id === child.id))).toBe(false);
+    await expect(signInWith(login.phone, [children[0].id], lagos)).rejects.toMatchObject(notFound);
     expect(await asked()).toBe(0);
     for (const role of ["church_admin", "campus_admin", "hod", "worker"] as Role[]) {
-      await expect(ask(login.phone, t.actor(role))).rejects.toMatchObject(forbidden);
+      const actor = t.actor(role);
+      for (const attempt of [find(login.phone, actor), receive(login.phone, actor), signInWith(login.phone, [children[0].id], actor)]) {
+        await expect(attempt).rejects.toMatchObject(forbidden);
+      }
     }
   });
 
-  it("stops searching for known numbers on phones, without stopping the kiosk", async () => {
-    await signInAll();
-    for (let index = 0; index < 60; index++) await ask("0800 555 9999", { ...kiosk, deviceId: `phone:${index}` });
-    await expect(ask(login.phone, { ...kiosk, deviceId: "phone:fresh" })).rejects.toMatchObject({ code: "rate_limited" });
-    expect(await ask(login.phone)).toEqual({ status: "asked" });
+  it("does not sign in to a closed service", async () => {
+    const { children } = await find(login.phone);
+    await t.data.services.close(t.actor("campus_admin"), serviceId);
+    await expect(signInWith(login.phone, [children[0].id])).rejects.toMatchObject(conflict);
+    expect((await find(login.phone)).children[0].signInTo).toEqual([]);
+  });
+
+  it("stops one phone after 60 numbers, and all phones after 150 that nobody has", async () => {
+    const one = { ...kiosk, deviceId: "phone:one" };
+    for (let index = 0; index < 60; index++) await find(login.phone, one);
+    await expect(find(login.phone, one)).rejects.toMatchObject({ code: "rate_limited" });
+    for (let index = 0; index < 150; index++) await find("0800 555 9999", { ...kiosk, deviceId: `phone:${index}` });
+    const fresh = { ...kiosk, deviceId: "phone:fresh" };
+    await expect(find(login.phone, fresh)).rejects.toMatchObject({ code: "rate_limited" });
+    inMinutes(6);
+    expect((await find(login.phone, fresh)).isKnown).toBe(true);
   });
 });
 
-describe("children nobody has registered, at pickup", () => {
+describe("signing out several children together", () => {
+  const items = (list: Awaited<ReturnType<typeof waiting>>, identityChecked = false) =>
+    list.map((item) => ({ checkInId: item.checkInId, collectorId: item.collectors[0].id, identityChecked }));
+  const left = async () => (await waiting()).length;
+
+  it("works for two families at once, each with its own collector", async () => {
+    await signInAll();
+    await signInAll(second);
+    await t.data.kiosk.receiveByPhone(kiosk, login.phone);
+    await t.data.kiosk.receiveByPhone(kiosk, second.phone);
+    const list = await waiting();
+    expect(new Set(list.map((item) => item.familyId)).size).toBe(2);
+    const worker = t.actor("worker");
+    await t.data.pickups.releaseMany(worker, items(list));
+    expect(await left()).toBe(0);
+    for (const item of list) {
+      const checkIn = (await checkIns()).find((row) => row.id === item.checkInId);
+      expect(checkIn).toMatchObject({ collectedByName: item.collectors[0].fullName, releasedByStaffId: worker.staffId });
+    }
+    // A second tap after a lost reply is fine.
+    await expect(t.data.pickups.releaseMany(worker, items(list))).resolves.toBeUndefined();
+  });
+
+  it("signs nobody out when one of them has a problem", async () => {
+    await signInAll();
+    await signInAll(second);
+    await t.data.kiosk.receiveByPhone(kiosk, login.phone);
+    const worker = t.actor("worker");
+    const before = await waiting();
+    // The second family has not asked yet.
+    await expect(t.data.pickups.releaseMany(worker, items(before))).rejects.toMatchObject(conflict);
+    expect(await left()).toBe(before.length);
+    await t.data.kiosk.receiveByPhone(kiosk, second.phone);
+    // Someone from another family cannot collect.
+    const mixed = items(before).map((item) => ({ ...item, collectorId: before[0].collectors[0].id }));
+    await expect(t.data.pickups.releaseMany(worker, mixed)).rejects.toMatchObject({ code: "invalid" });
+    await expect(t.data.pickups.releaseMany(t.actor("worker", "Lagos"), items(before))).rejects.toMatchObject(notFound);
+    await expect(t.data.pickups.releaseMany(kiosk, items(before))).rejects.toMatchObject(forbidden);
+    expect(await left()).toBe(before.length);
+  });
+});
+
+describe("children nobody has registered", () => {
   const PHONE = "0800 555 0021";
   const child = (firstName: string, more = {}) => ({ firstName, lastName: "Mockperson", gender: null, dateOfBirth: "2020-01-01", allergies: null, ...more });
-  const input = (more: Partial<PickupRegistration> = {}): PickupRegistration => ({
+  const input = (more: Partial<FamilyRegistration> = {}): FamilyRegistration => ({
     phone: PHONE,
     name: "Robin Mockperson",
     children: [child("Zuri", { allergies: "Peanuts" }), child("Kito", { dateOfBirth: "2022-01-01" })],
     family: { relationship: "Mother", parent: null, pickups: [{ fullName: "Sam Example", relationship: "Uncle", phone: "0800 555 0022" }] },
     ...more,
   });
-  const save = (more: Partial<PickupRegistration> = {}, actor = kiosk) => t.data.kiosk.registerForPickup(actor, serviceId, input(more));
+  const save = (more: Partial<FamilyRegistration> = {}, actor = kiosk) => t.data.kiosk.registerFamily(actor, input(more));
+  /** Registered, signed in and asked for, as on a parent's phone. */
+  const saveAndReceive = async (more: Partial<FamilyRegistration> = {}) => {
+    const { children } = await save(more);
+    const phone = more.phone ?? PHONE;
+    const ready = children.filter((item) => item.state === "ready").map((item) => item.id);
+    await t.data.kiosk.signInByPhone(kiosk, serviceId, phone, ready);
+    await t.data.kiosk.receiveByPhone(kiosk, phone);
+  };
   const desk = { code: "conflict", message: "We cannot do this here. Please ask someone at the desk to help you." };
   const count = async () => (await t.rows()).children.length;
 
-  it("are saved as one family, signed in as first-timers and asked for, with the people who may collect", async () => {
-    await save();
+  it("are saved as one family with the people who may collect, and are first-timers once signed in", async () => {
+    expect((await save()).children).toMatchObject([
+      { firstName: "Zuri", state: "ready", signInTo: [serviceId] },
+      { firstName: "Kito", state: "ready", signInTo: [serviceId] },
+    ]);
+    // Registering is not signing in.
+    expect(await checkIns()).toEqual([]);
+    await saveAndReceive();
     const list = await waiting();
     expect(list.map((item) => item.name).sort()).toEqual(["Kito Mockperson", "Zuri Mockperson"]);
     for (const item of list) {
@@ -501,11 +607,11 @@ describe("children nobody has registered, at pickup", () => {
     expect(consents.at(-1)).toMatchObject({ kind: "data", granted: true, givenBy: "Robin Mockperson" });
     expect(families.at(-1)!.pinHash).toBeNull();
     expect(await t.data.children.viewCareNotes(t.actor("worker"), list[1].childId)).toMatchObject({ allergies: "Peanuts" });
-    expect(await t.data.kiosk.requestPickupByPhone(kiosk, "0800 555 0022")).toEqual({ status: "asked" });
+    expect((await t.data.kiosk.familyByPhone(kiosk, "0800 555 0022")).children.map((item) => item.state)).toEqual(["asked", "asked"]);
   });
 
   it("are marked as brought by unchecked people until a worker has released a child to them", async () => {
-    await save();
+    await saveAndReceive();
     const worker = t.actor("worker");
     const [first, other] = await waiting();
     const release = (checked?: boolean) => t.data.pickups.release(worker, first.checkInId, first.collectors[0].id, checked);
@@ -529,17 +635,17 @@ describe("children nobody has registered, at pickup", () => {
   });
 
   it("take other people who may collect from a mother or father only", () => {
-    const answers = { serviceId, phone: PHONE, isKnown: false, name: "Robin", relationship: "", parentName: "", parentPhone: "", consent: true };
+    const answers = { phone: PHONE, isKnown: false, name: "Robin", relationship: "", parentName: "", parentPhone: "", consent: true };
     const pickups = input().family!.pickups;
     const added = (relation: "Mother" | "Father" | "Guardian" | "pickup") =>
-      toPickupRegistration({ ...answers, relation, children: input().children, pickups }).family!.pickups.length;
+      toFamilyRegistration({ ...answers, relation, children: input().children, pickups }).family!.pickups.length;
     expect([added("Mother"), added("Father"), added("Guardian"), added("pickup")]).toEqual([1, 1, 0, 0]);
   });
 
   it("stay unchecked after a manual release to someone who is not on the list", async () => {
-    await save({ phone: login.phone });
+    await saveAndReceive({ phone: login.phone });
     const admin = t.actor("campus_admin");
-    const [item] = await waiting();
+    const item = (await waiting()).find((row) => row.name === "Zuri Mockperson")!;
     await t.data.pickups.releaseManually(admin, item.checkInId, { collectorId: null, otherName: "Pat Example", reason: "Aunt, parent called" });
     const evening = await t.data.services.create(admin, { name: "Evening service", date: TODAY, startTime: "19:00" });
     await t.data.attendance.mark(admin, evening, item.childId, "present");
@@ -550,7 +656,7 @@ describe("children nobody has registered, at pickup", () => {
   it("can be collected by someone the parent sent, who gives the parent's number", async () => {
     const parent = { name: "Robin Mockperson", phone: "0800 555 0023" };
     const family = { relationship: "Driver", parent, pickups: [] };
-    await save({ name: "Sam Example", family });
+    await saveAndReceive({ name: "Sam Example", family });
     const [item] = await waiting();
     expect(item.collectors).toMatchObject([
       { fullName: "Robin Mockperson", relationship: "Parent", phone: "+2348005550023" },
@@ -578,11 +684,10 @@ describe("children nobody has registered, at pickup", () => {
       return guardians.length + authorised_pickups.length;
     };
     const before = await people();
-    await save({ phone: login.phone });
+    await saveAndReceive({ phone: login.phone });
     expect(await people()).toBe(before);
-    const [item] = await waiting();
+    const item = (await waiting()).find((row) => row.name === "Zuri Mockperson")!;
     // The number may be known, but nobody has checked that these children belong to it.
-    expect(item).toMatchObject({ askedByPhone: true });
     expect(item.collectors.every((person) => person.isUnchecked)).toBe(true);
     await expect(t.data.pickups.release(t.actor("worker"), item.checkInId, item.collectors[0].id)).rejects.toMatchObject(conflict);
     const [family] = await t.data.families.search(t.actor("worker"), login.phone);
@@ -592,7 +697,7 @@ describe("children nobody has registered, at pickup", () => {
   it("are saved once when the form is sent twice", async () => {
     await save();
     const before = await count();
-    await expect(save()).resolves.toBeUndefined();
+    expect((await save()).children).toHaveLength(2);
     expect(await count()).toBe(before);
   });
 
@@ -619,7 +724,8 @@ describe("children nobody has registered, at pickup", () => {
     for (const role of ["church_admin", "campus_admin", "hod", "worker"] as Role[]) {
       await expect(save({}, t.actor(role))).rejects.toMatchObject(forbidden);
     }
-    await expect(save({}, t.actor("kiosk", "Lagos"))).rejects.toMatchObject(notFound);
+    // Nothing is open in Lagos.
+    await expect(save({}, t.actor("kiosk", "Lagos"))).rejects.toMatchObject(conflict);
     for (let index = 0; index < 10; index++) await save({ family: null }).catch(() => undefined);
     await expect(save()).rejects.toMatchObject({ code: "rate_limited" });
     await t.data.services.close(t.actor("campus_admin"), serviceId);

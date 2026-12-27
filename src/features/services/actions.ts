@@ -85,12 +85,12 @@ export async function viewPickupWarningAction(input: z.input<typeof checkInIdSch
   });
 }
 
-export async function releaseChildAction(input: z.input<typeof releaseSchema>): Promise<ActionResult> {
+export async function releaseChildrenAction(input: z.input<typeof releaseSchema>): Promise<ActionResult> {
   return runAction({
     permission: "pickup.confirm",
     schema: releaseSchema,
     input,
-    run: (actor, { checkInId, collectorId, identityChecked }) => data.pickups.release(actor, checkInId, collectorId, identityChecked),
+    run: (actor, { items }) => data.pickups.releaseMany(actor, items),
   });
 }
 

@@ -8,19 +8,17 @@ import { SelectField } from "@/components/molecules/SelectField";
 import { TextField } from "@/components/molecules/TextField";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
-import { isParent, pickupRegistrationSchema, type PickupRegistrationOutput, type PickupRegistrationValues } from "@/features/kiosk/schemas";
+import { isParent, familyRegistrationSchema, type FamilyRegistrationOutput, type FamilyRegistrationValues } from "@/features/kiosk/schemas";
 import { useAction } from "@/hooks/use-action";
 import type { ServerAction } from "@/lib/action-result";
 
-type PickupRegisterFormProps = {
+type FamilyRegisterFormProps<Family> = {
   phone: string;
   /** The number belongs to a family already. Only children can be added to it here, never people. */
   isKnown: boolean;
-  /** Services open today. */
-  services: { id: string; name: string; startTime: string }[];
   today: string;
-  register: ServerAction<PickupRegistrationValues>;
-  onSaved: () => void;
+  register: ServerAction<FamilyRegistrationValues, Family>;
+  onSaved: (family: Family) => void;
   onBack: () => void;
 };
 
@@ -33,8 +31,8 @@ const RELATIONS = [
   { value: "pickup", label: "Someone the parent sent" },
 ];
 
-/** For children who came to class before anyone registered them. The person collecting fills it in. */
-export function PickupRegisterForm({ phone, isKnown, services, today, register: save, onSaved, onBack }: PickupRegisterFormProps) {
+/** For children nobody has registered yet. The parent, or the person with them, fills it in on their own phone. */
+export function FamilyRegisterForm<Family>({ phone, isKnown, today, register: save, onSaved, onBack }: FamilyRegisterFormProps<Family>) {
   const { run, pending, error } = useAction(save, { onSuccess: onSaved });
   const {
     register,
@@ -42,10 +40,9 @@ export function PickupRegisterForm({ phone, isKnown, services, today, register: 
     handleSubmit,
     getValues,
     formState: { errors },
-  } = useForm<PickupRegistrationValues, unknown, PickupRegistrationOutput>({
-    resolver: zodResolver(pickupRegistrationSchema),
+  } = useForm<FamilyRegistrationValues, unknown, FamilyRegistrationOutput>({
+    resolver: zodResolver(familyRegistrationSchema),
     defaultValues: {
-      serviceId: services[0]?.id ?? "",
       phone,
       isKnown,
       name: "",
@@ -69,19 +66,10 @@ export function PickupRegisterForm({ phone, isKnown, services, today, register: 
         <h1 className="font-display text-5xl leading-none">{isKnown ? "Add a child" : "Tell us about your children"}</h1>
         <p className="mt-4 text-lg text-muted-foreground">
           {isKnown
-            ? "For a child who is in class today and is not registered yet."
-            : "This phone number is new to us. Fill this in once, and we will tell the teacher you are here."}
+            ? "For a child who is not registered yet."
+            : "This phone number is new to us. Fill this in once. Then you can sign your children in."}
         </p>
       </div>
-
-      {services.length > 1 ? (
-        <SelectField
-          label="Which service did they attend?"
-          options={services.map((service) => ({ value: service.id, label: `${service.name}, ${service.startTime}` }))}
-          error={errors.serviceId?.message}
-          {...register("serviceId")}
-        />
-      ) : null}
 
       {children.fields.map((field, index) => {
         const problems = errors.children?.[index];
@@ -208,7 +196,7 @@ export function PickupRegisterForm({ phone, isKnown, services, today, register: 
       </div>
       <FormError message={error} />
       <Button type="submit" size="kiosk" loading={pending}>
-        {pending ? "Saving" : "Save and collect"}
+        {pending ? "Saving" : "Save and continue"}
       </Button>
       <Button type="button" size="kiosk" variant="outline" onClick={onBack}>
         Use another number

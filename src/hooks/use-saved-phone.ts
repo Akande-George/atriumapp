@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 const KEY = "atrium-phone";
 
@@ -12,14 +12,19 @@ function quietly<Result>(run: () => Result): Result | null {
     return null;
   }
 }
+const subscribe = () => () => {};
+const read = () => quietly(() => localStorage.getItem(KEY)) ?? "";
 
-export const forgetPhoneNumber = () => quietly(() => localStorage.removeItem(KEY));
-
-/** Keeps a parent's number on their own phone, and never on a shared kiosk. Use only in parts shown after a tap. */
-export function useSavedPhone(ownPhone: boolean) {
-  const [phone, setPhone] = useState(() => (ownPhone && typeof window !== "undefined" ? (quietly(() => localStorage.getItem(KEY)) ?? "") : ""));
-  const remember = () => {
-    if (ownPhone) quietly(() => localStorage.setItem(KEY, phone));
+/** Keeps a parent's number on their own phone. Never use it on a shared screen. */
+export function useSavedPhone() {
+  const saved = useSyncExternalStore(subscribe, read, () => "");
+  const [typed, setPhone] = useState<string | null>(null);
+  const phone = typed ?? saved;
+  const remember = () => quietly(() => localStorage.setItem(KEY, phone));
+  /** For a borrowed phone, or a number typed wrongly. */
+  const forget = () => {
+    quietly(() => localStorage.removeItem(KEY));
+    setPhone("");
   };
-  return { phone, setPhone, remember };
+  return { phone, setPhone, remember, forget };
 }

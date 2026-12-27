@@ -19,7 +19,6 @@ import {
   createChildSchema,
   csvSchema,
   deleteChildSchema,
-  familyPinSchema,
   familySearchSchema,
   newChildSchema,
   personIdSchema,
@@ -186,15 +185,6 @@ export async function removePickupAction(input: z.input<typeof personIdSchema>):
     schema: personIdSchema,
     input,
     run: (actor, { personId }) => data.families.removePickup(actor, personId),
-  });
-}
-
-export async function setFamilyPinAction(input: z.input<typeof familyPinSchema>): Promise<ActionResult> {
-  return runAction({
-    permission: "children.register",
-    schema: familyPinSchema,
-    input,
-    run: (actor, { familyId, pin }) => data.families.setPin(actor, familyId, pin),
   });
 }
 

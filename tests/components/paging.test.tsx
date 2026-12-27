@@ -78,6 +78,7 @@ describe("lists of more than 20", () => {
   it("go back to page 1 of pickup when another family arrives", async () => {
     const child = (number: number, requestedAt: string | null = null) => ({
       checkInId: String(number),
+      familyId: String(number),
       name: `Child ${number}`,
       initials: "C",
       photoFileId: null,
@@ -85,7 +86,6 @@ describe("lists of more than 20", () => {
       classGroup: "toddlers" as never,
       signedInAt: "09:00",
       requestedAt,
-      askedByPhone: false,
       needsCode: true,
       hasWarning: false,
       collectors: [],
