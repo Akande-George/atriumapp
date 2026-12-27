@@ -21,6 +21,12 @@ const PIN_TRIES_PER_DAY = 15;
 const DAY_MINUTES = 24 * 60;
 /** Wrong pickup codes for one phone number when setting a first PIN. The short limits alone would let someone guess all service long. */
 const FIRST_PIN_TRIES_PER_DAY = 10;
+/**
+ * Wrong pickup codes in a campus in a day, from every screen and phone, collecting included. A code found by guessing there could
+ * otherwise be used to set a PIN. Reaching it stops only first PINs, never collecting.
+ */
+const WRONG_CODES_BEFORE_NO_FIRST_PIN = 60;
+const wrongCodesDayKey = (campusId: Id) => `code-day:${campusId}`;
 const DEVICE_WINDOW_MINUTES = 5;
 /** Finding a family and then signing in uses two, so this is 30 families. */
 const LOGINS_PER_DEVICE = 60;
@@ -186,6 +192,7 @@ function checkCode(tx: Transaction, actor: Actor, campusId: Id, code: string, wr
   if (found && fits(found)) return found;
   addTry(tx, key, DEVICE_WINDOW_MINUTES);
   addTry(tx, campusKey, DEVICE_WINDOW_MINUTES);
+  addTry(tx, wrongCodesDayKey(campusId), DAY_MINUTES);
   return new AppError("invalid", wrongCode);
 }
 
@@ -250,6 +257,9 @@ export function createKioskRepository(store: DataStore): KioskRepository {
         // Counted the same way for numbers nobody has, so the limit does not show which ones exist.
         const dayKey = `first-pin-day:${campusId}:${phone ?? typed.replace(/\D/g, "")}`;
         if (triesUsed(rows, dayKey, tx.now) >= FIRST_PIN_TRIES_PER_DAY) return lockedForToday();
+        if (triesUsed(rows, wrongCodesDayKey(campusId), tx.now) >= WRONG_CODES_BEFORE_NO_FIRST_PIN) {
+          return new AppError("locked", "A PIN cannot be set here today. Ask someone at the desk to set it for you.");
+        }
         // One answer for a wrong number, a wrong code and an old code, so none of them can be checked alone here.
         const found = checkCode(
           tx,

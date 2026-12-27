@@ -228,6 +228,22 @@ describe("a family's first PIN, set by a parent", () => {
     await expect(familyChildren(mine)).resolves.toHaveLength(2);
   });
 
+  it("is turned off for the day after many wrong codes in the campus, even ones typed to collect, while collecting still works", async () => {
+    const code = await deskCode();
+    const guess = code === "0000" ? "0001" : "0000";
+    for (let index = 0; index < 60; index++) {
+      inMinutes(Math.floor(index / 10) * 6);
+      const guesser = { ...kiosk, deviceId: `${index % 2 ? "phone:" : ""}session-${index}` };
+      await expect(t.data.kiosk.requestPickup(guesser, guess)).rejects.toMatchObject({ code: "invalid" });
+    }
+    inMinutes(90);
+    for (const deviceId of ["fresh", "phone:fresh"]) {
+      await expect(setPin(code, {}, { ...kiosk, deviceId })).rejects.toMatchObject({ code: "locked" });
+      expect((await t.data.kiosk.requestPickup({ ...kiosk, deviceId }, code)).firstNames).toHaveLength(2);
+    }
+    expect((await familyRow()).pinHash).toBeNull();
+  });
+
   it("needs a code from today, while a child is still here", async () => {
     const admin = t.actor("campus_admin");
     const code = await deskCode();
