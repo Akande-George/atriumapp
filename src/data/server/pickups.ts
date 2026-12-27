@@ -17,14 +17,17 @@ const NOT_LISTED = "Not on the list";
 export function collectorsFor(rows: Rows, { familyId, childId }: Pick<CheckIn, "familyId" | "childId">): ListedCollector[] {
   const fromKiosk = (staffId: Id | null) => rows.staff_profiles.some((item) => item.id === staffId && item.role === "kiosk");
   const people = [...rows.guardians, ...rows.authorised_pickups].filter((item) => item.familyId === familyId);
-  const released = rows.check_ins.filter((item) => item.familyId === familyId && item.signedOutAt !== null);
+  // A manual release to someone who is not on the list says nothing about the people who are.
+  const released = rows.check_ins.filter(
+    (item) => item.familyId === familyId && item.signedOutAt !== null && item.collectedByRelationship !== NOT_LISTED,
+  );
   // A child added at the kiosk may be in the wrong family, so nobody there is taken as checked until the first pickup.
   const child = rows.children.find((item) => item.id === childId);
   const isNewChild = fromKiosk(child?.createdBy ?? null) && !released.some((item) => item.childId === childId);
   // Releases keep a name, not an id. So the name must be this person's alone, and the release must be later than their record.
   const hasCollected = ({ fullName, createdAt }: Guardian | AuthorisedPickup) =>
     people.filter((item) => item.fullName === fullName).length === 1 &&
-    released.some((item) => item.collectedByName === fullName && item.collectedByRelationship !== NOT_LISTED && item.signedOutAt! >= createdAt);
+    released.some((item) => item.collectedByName === fullName && item.signedOutAt! >= createdAt);
   const pick = (person: Guardian | AuthorisedPickup) => ({
     id: person.id,
     fullName: person.fullName,

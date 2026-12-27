@@ -527,6 +527,17 @@ describe("children nobody has registered, at pickup", () => {
     expect((await waiting()).at(-1)!.collectors.some((person) => person.isUnchecked)).toBe(false);
   });
 
+  it("stay unchecked after a manual release to someone who is not on the list", async () => {
+    await save({ phone: login.phone });
+    const admin = t.actor("campus_admin");
+    const [item] = await waiting();
+    await t.data.pickups.releaseManually(admin, item.checkInId, { collectorId: null, otherName: "Pat Example", reason: "Aunt, parent called" });
+    const evening = await t.data.services.create(admin, { name: "Evening service", date: TODAY, startTime: "19:00" });
+    await t.data.attendance.mark(admin, evening, item.childId, "present");
+    const [again] = await t.data.pickups.listSignedIn(admin, evening);
+    expect(again.collectors.every((person) => person.isUnchecked)).toBe(true);
+  });
+
   it("can be collected by someone the parent sent, who gives the parent's number", async () => {
     const parent = { name: "Robin Mockperson", phone: "0800 555 0023" };
     const family = { relationship: "Driver", parent, pickups: [] };
