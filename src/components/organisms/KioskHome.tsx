@@ -3,15 +3,16 @@
 import { KeyRoundIcon, LogInIcon, LogOutIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { CheckInPanel, type CheckInActions } from "@/components/organisms/CheckInPanel";
-import { CollectPanel } from "@/components/organisms/CollectPanel";
+import { CollectPanel, type CollectActions } from "@/components/organisms/CollectPanel";
 import { FirstPinPanel } from "@/components/organisms/FirstPinPanel";
 import { Button } from "@/components/ui/button";
 import type { ServerAction } from "@/lib/action-result";
 
 type KioskService = { id: string; name: string; startTime: string; canSignIn: boolean };
-type KioskHomeProps = CheckInActions & {
+type KioskHomeProps = CheckInActions & CollectActions & {
   services: KioskService[];
-  requestPickup: ServerAction<{ code: string }, { firstNames: string[] }>;
+  /** The date at the campus. */
+  todayDate: string;
   setFirstPin: ServerAction<{ phone: string; code: string; pin: string }>;
   /** True on a parent's own phone. */
   ownPhone?: boolean;
@@ -21,7 +22,8 @@ type KioskHomeProps = CheckInActions & {
   children?: ReactNode;
 };
 
-export function KioskHome({ services, findChildren, signIn, requestPickup, setFirstPin, ownPhone, notices, children }: KioskHomeProps) {
+export function KioskHome({ services, findChildren, signIn, ownPhone, notices, children, ...props }: KioskHomeProps) {
+  const { collectByPhone, registerForPickup, requestPickup, setFirstPin, todayDate } = props;
   const [screen, setScreen] = useState<{ name: "start" | "choose" | "collect" | "firstPin" } | { name: "signIn"; serviceId: string }>({ name: "start" });
   const start = () => setScreen({ name: "start" });
   const today = services.filter((service) => service.canSignIn);
@@ -29,7 +31,10 @@ export function KioskHome({ services, findChildren, signIn, requestPickup, setFi
   if (screen.name === "signIn") {
     return <CheckInPanel serviceId={screen.serviceId} findChildren={findChildren} signIn={signIn} onDone={start} ownPhone={ownPhone} />;
   }
-  if (screen.name === "collect") return <CollectPanel requestPickup={requestPickup} onDone={start} ownPhone={ownPhone} notices={notices} />;
+  if (screen.name === "collect") {
+    const actions = { collectByPhone, registerForPickup, requestPickup };
+    return <CollectPanel {...actions} services={today} today={todayDate} onDone={start} ownPhone={ownPhone} notices={notices} />;
+  }
   if (screen.name === "firstPin") return <FirstPinPanel setFirstPin={setFirstPin} onDone={start} ownPhone={ownPhone} />;
   if (screen.name === "choose") {
     return (

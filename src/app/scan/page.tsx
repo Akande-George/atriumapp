@@ -9,12 +9,15 @@ import { data } from "@/data";
 import {
   forgetPhoneAction,
   phoneCollectAction,
+  phoneCollectByPhoneAction,
+  phoneRegisterForPickupAction,
   phoneFindChildrenAction,
   phoneRequestPickupAction,
   phoneSetFirstPinAction,
   phoneSignInAction,
 } from "@/features/kiosk/phone-actions";
 import { campusSlug } from "@/lib/campus-link";
+import { todayIn } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Sign in or collect", robots: { index: false } };
 
@@ -48,6 +51,9 @@ export default async function ScanPage() {
       services={services}
       findChildren={phoneFindChildrenAction}
       signIn={phoneSignInAction}
+      todayDate={todayIn(campus.timezone)}
+      collectByPhone={phoneCollectByPhoneAction}
+      registerForPickup={phoneRegisterForPickupAction}
       requestPickup={phoneRequestPickupAction}
       setFirstPin={phoneSetFirstPinAction}
       notices={notices}

@@ -78,7 +78,7 @@ export function PickupList({ items, countryCode, viewWarning, release, releaseMa
               </div>
               <div className="flex flex-wrap gap-2">
                 {waitingForCode ? (
-                  <p className="self-center text-sm text-muted-foreground">Waiting for the pickup code</p>
+                  <p className="self-center text-sm text-muted-foreground">Waiting for the family</p>
                 ) : (
                   <Button
                     variant={item.requestedAt ? "default" : "outline"}

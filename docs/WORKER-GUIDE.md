@@ -23,12 +23,15 @@
 
 ## When a parent collects a child
 
-1. The parent enters the code at the kiosk. You then see that they are waiting.
+1. At the kiosk, or on their phone after scanning the QR code, the person chooses "Collect children" and types their phone number. A pickup code works too. You then see that they are waiting.
+   - **Child not registered yet?** The person fills in a short form there, and the child then appears under "Pickup". Check that this child really is in your class.
 2. Open "Pickup" in the service. Read any warning first.
 3. Look at the person. Check that they are on the list, choose their name, then "Confirm pickup".
+   - **"Family is here" only means that someone typed the phone number.** It does not show who they are. You do that check.
+   - **"Not checked by a worker yet"** means the person typed in their own details. Make sure the child knows them. If they say the parent sent them, call the parent first.
 4. Hand over the child only after the screen says it is done.
 
-**Lost code, or a person not on the list?** Do not release the child. Call the HOD, who checks who the person is and writes the reason.
+**Not sure, or a person not on the list?** Do not release the child. Call the HOD, who checks who the person is and writes the reason.
 
 ## At the end
 

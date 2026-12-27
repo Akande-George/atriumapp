@@ -11,6 +11,8 @@ import { findService, summarise } from "./services";
 import type { DataStore, Transaction } from "./store";
 import type { Rows } from "./tables";
 
+/** Kept with the sign-in, so the record does not say that a code was used. */
+export const ASKED_BY_PHONE = "Asked for with a phone number";
 const NEW_WITHIN_DAYS = 6;
 const byTime = (a: Service, b: Service) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`);
 

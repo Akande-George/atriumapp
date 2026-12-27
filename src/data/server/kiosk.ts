@@ -6,8 +6,9 @@ import { assertCan, campusOf } from "@/lib/permissions";
 import { normalisePhone } from "@/lib/phone";
 import { hashPin, verifyPin } from "@/lib/pin";
 import type { Actor, AttendanceSource, Child, Family, Id, PickupCode, Service } from "@/types";
-import { campusRow, canSeeChild, childName, findFamily, todayAt } from "./access";
-import { signIn } from "./attendance";
+import { campusRow, canSeeChild, childName, findFamily, todayAt, toPhone } from "./access";
+import { ASKED_BY_PHONE, signIn } from "./attendance";
+import { addChild, plain } from "./children";
 import { savePin } from "./families";
 import { addTry, dailyFamilyKey, dailyLoginKey, PHONE_DEVICE, triesUsed } from "./limits";
 import { findService } from "./services";
@@ -37,6 +38,14 @@ const WRONG_CODES_PER_DEVICE = 10;
 const WRONG_CODES_PER_CAMPUS = 40;
 /** Phones are counted apart from the kiosk, so someone guessing on a phone cannot stop pickup at the kiosk. */
 const WRONG_CODES_ALL_PHONES = 20;
+/** Phone numbers typed to collect, on one screen. */
+const PICKUP_PHONES_PER_DEVICE = 60;
+/** Numbers that found nobody to collect, on all phones in a campus. The first stops a burst, the second slow searching for known numbers. */
+const EMPTY_LOOKUPS_ALL_PHONES = 60;
+const EMPTY_LOOKUPS_ALL_PHONES_PER_DAY = 200;
+const REGISTRATIONS_PER_DEVICE = 10;
+/** Counted apart for the kiosk and for phones, so filling in forms on a phone cannot stop the kiosk. */
+const REGISTRATIONS_PER_DAY = 150;
 /** A lost reply can be asked for again within this time. After that, a code cannot be shown a second time. */
 const REPEAT_WINDOW_MS = 2 * 60_000;
 
@@ -196,6 +205,29 @@ function checkCode(tx: Transaction, actor: Actor, campusId: Id, code: string, wr
   return new AppError("invalid", wrongCode);
 }
 
+/** Families this number may collect for: as a parent, or as someone on the pickup list. */
+function familiesWith(rows: Rows, campusId: Id, phone: string): Id[] {
+  const people = [...rows.guardians, ...rows.authorised_pickups];
+  return [...new Set(people.filter((item) => item.campusId === campusId && item.phone === phone).map((item) => item.familyId))];
+}
+
+/** Tells the teacher that these families are here. Returns how many children are waiting. */
+function askByPhone(tx: Transaction, campusId: Id, familyIds: Id[]): number {
+  const { rows } = tx;
+  const open = new Set(rows.services.filter((item) => item.campusId === campusId && item.status === "open").map((item) => item.id));
+  const waiting = rows.check_ins.filter((item) => open.has(item.serviceId) && familyIds.includes(item.familyId) && !item.signedOutAt);
+  for (const checkIn of waiting) {
+    if (!checkIn.pickupRequestedAt) {
+      tx.update("check_ins", checkIn.id, { pickupRequestedAt: tx.now.toISOString(), releaseReason: ASKED_BY_PHONE });
+    }
+  }
+  return waiting.length;
+}
+
+const NO_CARE = { medicalNotes: null, specialNeeds: null, emergencyContactName: null, emergencyContactPhone: null, doNotReleaseTo: null };
+/** Never says why, so nobody learns here who is registered. */
+const askDesk = () => new AppError("conflict", "We cannot do this here. Please ask someone at the desk to help you.");
+
 export function createKioskRepository(store: DataStore): KioskRepository {
   /** Saves counts of wrong tries first, then reports the problem. */
   async function attempt<Result>(actor: Actor, run: (tx: Transaction, campusId: Id) => Result | AppError): Promise<Result> {
@@ -247,6 +279,90 @@ export function createKioskRepository(store: DataStore): KioskRepository {
           return child?.preferredName ?? child?.firstName ?? "";
         };
         return { firstNames: waiting.map((item) => firstName(item.childId)) };
+      }),
+
+    requestPickupByPhone: async (actor, typed) =>
+      attempt(actor, (tx, campusId) => {
+        const { rows } = tx;
+        const isPhone = actor.deviceId.startsWith(PHONE_DEVICE);
+        const [burstKey, dayKey] = [`collect-phones:${campusId}`, `collect-phones-day:${campusId}`];
+        if (addTry(tx, `collect:${actor.deviceId}`, DEVICE_WINDOW_MINUTES) > PICKUP_PHONES_PER_DEVICE) return deviceLimit();
+        if (
+          isPhone &&
+          (triesUsed(rows, burstKey, tx.now) >= EMPTY_LOOKUPS_ALL_PHONES || triesUsed(rows, dayKey, tx.now) >= EMPTY_LOOKUPS_ALL_PHONES_PER_DAY)
+        ) {
+          return phonesLimit();
+        }
+        const phone = normalisePhone(typed, campusRow(rows, campusId).phoneCountryCode);
+        if (!phone) return new AppError("invalid", "Enter a valid phone number.");
+        const familyIds = familiesWith(rows, campusId, phone);
+        if (askByPhone(tx, campusId, familyIds) > 0) return { status: "asked" as const };
+        if (isPhone) {
+          addTry(tx, burstKey, DEVICE_WINDOW_MINUTES);
+          addTry(tx, dayKey, DAY_MINUTES);
+        }
+        return { status: familyIds.length > 0 ? ("not_signed_in" as const) : ("unknown" as const) };
+      }),
+
+    registerForPickup: async (actor, serviceId, { phone: typed, name, children, family }) =>
+      attempt(actor, (tx, campusId) => {
+        const { rows } = tx;
+        const service = serviceForSignIn(tx, actor, serviceId);
+        const kind = actor.deviceId.startsWith(PHONE_DEVICE) ? "phones" : "kiosk";
+        if (addTry(tx, `register:${actor.deviceId}`, DEVICE_WINDOW_MINUTES) > REGISTRATIONS_PER_DEVICE) return deviceLimit();
+        if (addTry(tx, `register-day:${kind}:${campusId}`, DAY_MINUTES) > REGISTRATIONS_PER_DAY) return askDesk();
+
+        // Everything is checked before anything is saved.
+        const phone = toPhone(rows, campusId, typed);
+        const known = familiesWith(rows, campusId, phone);
+        if (known.length > 1 || (known.length === 0 && !family) || children.length === 0) return askDesk();
+        const fullName = (child: { firstName: string; lastName: string }) => `${plain(child.firstName)} ${plain(child.lastName)}`;
+        const names = children.map(fullName);
+        if (new Set(names).size !== names.length) return new AppError("invalid", "Two of the children have the same name. Enter each child once.");
+        // Sent twice, because the first reply was lost. The children are already saved and asked for.
+        const saved = rows.children.filter((child) => child.familyId === known[0] && names.includes(fullName(child)));
+        if (saved.length === names.length && saved.every((child) => stateOf(rows, service.id, child.id) === "signed_in")) {
+          askByPhone(tx, campusId, known);
+          return;
+        }
+        // A child who is here already belongs to a family. Entering them again must not give someone else a way to collect them.
+        const taken = rows.children
+          .filter((child) => child.campusId === campusId)
+          .flatMap((child) => [fullName(child), fullName({ ...child, firstName: child.preferredName ?? child.firstName })]);
+        if (names.some((item) => taken.includes(item))) return askDesk();
+        const parent = known.length === 0 && family?.parent ? { name: family.parent.name, phone: toPhone(rows, campusId, family.parent.phone) } : null;
+        if (parent?.phone === phone) return new AppError("invalid", "Enter the parent's own phone number, not yours.");
+        if (parent && familiesWith(rows, campusId, parent.phone).length > 0) return askDesk();
+
+        let familyId = known[0];
+        const today = todayAt(rows, campusId, tx.now);
+        for (const { allergies, ...child } of children) {
+          const added = addChild(tx, actor, campusId, {
+            ...child,
+            otherName: null,
+            preferredName: null,
+            homeAddress: null,
+            school: null,
+            dateJoined: today,
+            classId: null,
+            classReason: null,
+            care: { ...NO_CARE, allergies },
+            family: familyId
+              ? { familyId }
+              : { parentName: parent?.name ?? name, relationship: parent ? "Parent" : family!.relationship, phone: parent?.phone ?? phone },
+            photoConsent: null,
+            consentGivenBy: parent ? `${name}, for ${parent.name}` : name,
+          });
+          familyId = added.familyId;
+          signIn(tx, service, added, "kiosk", null);
+        }
+        if (known.length === 0 && family) {
+          const people = parent ? [{ fullName: name, relationship: family.relationship, phone }] : family.pickups;
+          for (const person of people) {
+            tx.insert("authorised_pickups", { ...person, phone: toPhone(rows, campusId, person.phone), campusId, familyId, photoFileId: null });
+          }
+        }
+        askByPhone(tx, campusId, [familyId]);
       }),
 
     setFirstPin: async (actor, { phone: typed, code, pin }) =>

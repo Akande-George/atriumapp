@@ -69,6 +69,7 @@ test("a family signs in, asks for pickup, and a teacher releases each child", as
   await page.getByRole("button", { name: "Done" }).click();
 
   await page.getByRole("button", { name: "Collect children" }).click();
+  await page.getByRole("button", { name: "Use a pickup code" }).click();
   await page.getByLabel("Your pickup code").fill(code);
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: "We have told the teacher" })).toBeVisible();
@@ -109,6 +110,7 @@ test("a parent who is collecting sees the announcements for parents, at the kios
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.getByRole("button", { name: "Collect children" }).click();
   await expect(page.getByText("Test parents meeting")).toHaveCount(0);
+  await page.getByRole("button", { name: "Use a pickup code" }).click();
   await page.getByLabel("Your pickup code").fill(code);
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: "We have told the teacher" })).toBeVisible();
@@ -190,6 +192,102 @@ test("a new family sets its own first PIN with the code from the desk, then sign
   await phone.context().close();
 });
 
+test("a first-time parent signs children out with a phone number, and registers them on the way", async ({ page, browser }) => {
+  await signIn(page, "Ilorin", "Campus admin");
+  const service = await openService(page);
+  await change(page, "Kiosk");
+  const enterPhone = async (screen: Page, number: string) => {
+    await screen.getByRole("button", { name: "Collect children" }).click();
+    await screen.getByLabel("Your phone number").fill(number);
+    await screen.getByRole("button", { name: "Continue" }).click();
+  };
+  const fillChild = async (screen: Page, group: string, firstName: string) => {
+    const box = screen.getByRole("group", { name: group, exact: true });
+    await box.getByLabel("First name").fill(firstName);
+    await box.getByLabel("Last name").fill("Mockperson");
+    await box.getByLabel("Date of birth").fill(`${new Date().getFullYear() - 5}-01-01`);
+  };
+  const told = (screen: Page) => expect(screen.getByRole("heading", { name: "We have told the teacher" })).toBeVisible();
+
+  await enterPhone(page, "0800 555 0021");
+  await expect(page.getByRole("heading", { name: "Tell us about your children" })).toBeVisible();
+  await page.getByRole("button", { name: "Save and collect" }).click();
+  for (const message of ["Enter a first name.", "Enter your name.", "Choose who you are.", "We cannot save the details without this."]) {
+    await expect(page.getByText(message)).toBeVisible();
+  }
+  await expectAccessible(page);
+  await fillChild(page, "Child", "Zuri");
+  await page.getByRole("button", { name: "Add another child" }).click();
+  await fillChild(page, "Child 2", "Kito");
+  await page.getByLabel("Your full name").fill("Robin Mockperson");
+  await page.getByLabel("Who are you to them?").selectOption("Mother");
+  await page.getByRole("button", { name: "Add someone who may collect" }).click();
+  const person = page.getByRole("group", { name: "Person 1" });
+  await person.getByLabel("Full name").fill("Sam Example");
+  await person.getByLabel("Relationship to the children").fill("Uncle");
+  await person.getByLabel("Phone number").fill("0800 555 0022");
+  await page.getByLabel(/I agree that the church/).check();
+  await expectNoOverflow(page);
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Save and collect" }).click();
+  await told(page);
+  expect(page.url()).toMatch(/\/kiosk$/);
+  await page.getByRole("button", { name: "Done" }).click();
+
+  // On a phone: someone the parent sent, for another family.
+  const phone = await scan(page, browser);
+  await enterPhone(phone, "0800 555 0024");
+  await fillChild(phone, "Child", "Nia");
+  await phone.getByLabel("Your full name").fill("Lee Example");
+  await phone.getByLabel("Who are you to them?").selectOption("pickup");
+  await expect(phone.getByText("Who else may collect them?")).toHaveCount(0);
+  await phone.getByLabel("How do you know the family?").fill("Driver");
+  await phone.getByLabel("Parent's full name").fill("Alex Mockperson");
+  await phone.getByLabel("Parent's phone number").fill("0800 555 0025");
+  await phone.getByLabel(/The parent agrees/).check();
+  await expectNoOverflow(phone);
+  await expectAccessible(phone);
+  await phone.getByRole("button", { name: "Save and collect" }).click();
+  await told(phone);
+  await phone.context().close();
+
+  // The number is known now, so the form does not come back. No names are shown.
+  await enterPhone(page, "0800 555 0022");
+  await told(page);
+  await expect(page.getByText("Zuri")).toHaveCount(0);
+
+  await change(page, "Worker");
+  await page.goto(`${service}/pickup`);
+  await expect(page.getByText(/Family is here/)).toHaveCount(3);
+  await page.getByRole("button", { name: "Record pickup for Zuri Mockperson" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio", { name: /Robin Mockperson/ }).check();
+  const confirm = dialog.getByRole("button", { name: "Confirm pickup" });
+  await expect(confirm).toBeDisabled();
+  await expectAccessible(page);
+  await dialog.getByLabel("I have checked who this person is").check();
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText(/Family is here/)).toHaveCount(2);
+});
+
+test("a known family with nobody signed in can add a child, but not a person", async ({ page }) => {
+  await signIn(page, "Ilorin", "Campus admin");
+  await openService(page);
+  await change(page, "Kiosk");
+  await page.getByRole("button", { name: "Collect children" }).click();
+  await page.getByLabel("Your phone number").fill("0800 000 0001");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Nobody is waiting" })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "My child is not registered yet" }).click();
+  await expect(page.getByRole("heading", { name: "Add a child" })).toBeVisible();
+  await expect(page.getByLabel("Who are you to them?")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add someone who may collect" })).toHaveCount(0);
+  await expectNoOverflow(page);
+  await expectAccessible(page);
+});
+
 test("someone who may collect signs the children in with a new family PIN", async ({ page }) => {
   await signIn(page, "Ilorin", "Campus admin");
   await openService(page);
@@ -226,12 +324,12 @@ test("a worker signs in for a parent, and only a leader can release without the 
   await expect(page.getByText("Your pickup code")).toBeVisible();
 
   await page.goto(`${service}/pickup`);
-  await expect(page.getByText("Waiting for the pickup code")).toHaveCount(2);
+  await expect(page.getByText("Waiting for the family")).toHaveCount(2);
   await expect(page.getByRole("button", { name: /without a code$/ })).toHaveCount(0);
 
   await change(page, "HOD");
   await page.goto(`${service}/pickup`);
-  await expect(page.getByText("Waiting for the pickup code")).toHaveCount(2);
+  await expect(page.getByText("Waiting for the family")).toHaveCount(2);
   await expect(page.getByRole("button", { name: /^Record pickup for/ })).toHaveCount(0);
   await page.getByRole("button", { name: /without a code$/ }).first().click();
   const dialog = page.getByRole("dialog");
@@ -241,7 +339,7 @@ test("a worker signs in for a parent, and only a leader can release without the 
   await dialog.getByLabel("I have checked who this person is").check();
   await dialog.getByRole("button", { name: "Release without a code" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByText("Waiting for the pickup code")).toHaveCount(1);
+  await expect(page.getByText("Waiting for the family")).toHaveCount(1);
 });
 
 test("a pickup warning must be read before release", async ({ page }) => {

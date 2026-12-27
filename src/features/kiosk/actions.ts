@@ -2,10 +2,20 @@
 
 import type { z } from "zod";
 import { data } from "@/data";
-import type { KioskChild, SignInOption } from "@/data/contracts";
+import type { KioskChild, PhonePickup, SignInOption } from "@/data/contracts";
 import { runAction } from "@/features/action";
 import type { ActionResult } from "@/lib/action-result";
-import { deskSignInSchema, familyLoginSchema, firstPinSchema, kioskSignInSchema, pickupCodeSchema, signInOptionsSchema } from "./schemas";
+import {
+  collectPhoneSchema,
+  deskSignInSchema,
+  familyLoginSchema,
+  firstPinSchema,
+  kioskSignInSchema,
+  pickupCodeSchema,
+  pickupRegistrationSchema,
+  signInOptionsSchema,
+  toPickupRegistration,
+} from "./schemas";
 
 export async function findChildrenAction(input: z.input<typeof familyLoginSchema>): Promise<ActionResult<KioskChild[]>> {
   return runAction({
@@ -37,6 +47,26 @@ export async function requestPickupAction(input: z.input<typeof pickupCodeSchema
     input,
     changesPage: false,
     run: (actor, { code }) => data.kiosk.requestPickup(actor, code),
+  });
+}
+
+export async function collectByPhoneAction(input: z.input<typeof collectPhoneSchema>): Promise<ActionResult<PhonePickup>> {
+  return runAction({
+    permission: "kiosk.use",
+    schema: collectPhoneSchema,
+    input,
+    changesPage: false,
+    run: (actor, { phone }) => data.kiosk.requestPickupByPhone(actor, phone),
+  });
+}
+
+export async function registerForPickupAction(input: z.input<typeof pickupRegistrationSchema>): Promise<ActionResult> {
+  return runAction({
+    permission: "kiosk.use",
+    schema: pickupRegistrationSchema,
+    input,
+    changesPage: false,
+    run: (actor, details) => data.kiosk.registerForPickup(actor, details.serviceId, toPickupRegistration(details)),
   });
 }
 

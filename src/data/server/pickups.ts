@@ -1,10 +1,10 @@
-import type { Collector, PickupRepository } from "@/data/contracts";
+import type { ListedCollector, PickupRepository } from "@/data/contracts";
 import { clockIn } from "@/lib/dates";
 import { AppError, notFoundError } from "@/lib/errors";
 import { assertCan } from "@/lib/permissions";
-import type { Actor, CheckIn, Id } from "@/types";
+import type { Actor, AuthorisedPickup, CheckIn, Guardian, Id } from "@/types";
 import { campusRow, canSeeChild, findChild } from "./access";
-import { endCodeIfDone } from "./attendance";
+import { ASKED_BY_PHONE, endCodeIfDone } from "./attendance";
 import { audit } from "./audit";
 import { describeChild } from "./children";
 import { findService } from "./services";
@@ -12,8 +12,17 @@ import type { DataStore } from "./store";
 import type { Rows } from "./tables";
 
 /** Parents and the authorised pickup list. Nobody else can be picked as the collector. */
-export function collectorsFor(rows: Rows, familyId: Id): Collector[] {
-  const pick = ({ id, fullName, relationship, phone }: Omit<Collector, "photoFileId">) => ({ id, fullName, relationship, phone });
+export function collectorsFor(rows: Rows, familyId: Id): ListedCollector[] {
+  const fromKiosk = (staffId: Id | null) => rows.staff_profiles.some((item) => item.id === staffId && item.role === "kiosk");
+  const hasCollected = (name: string) =>
+    rows.check_ins.some((item) => item.familyId === familyId && item.signedOutAt !== null && item.collectedByName === name);
+  const pick = ({ id, fullName, relationship, phone, createdBy }: Guardian | AuthorisedPickup) => ({
+    id,
+    fullName,
+    relationship,
+    phone,
+    isUnchecked: fromKiosk(createdBy) && !hasCollected(fullName),
+  });
   return [
     ...rows.guardians.filter((item) => item.familyId === familyId).map((item) => ({ ...pick(item), photoFileId: null })),
     ...rows.authorised_pickups.filter((item) => item.familyId === familyId).map((item) => ({ ...pick(item), photoFileId: item.photoFileId })),
@@ -99,7 +108,7 @@ export function createPickupRepository(store: DataStore): PickupRepository {
           throw new AppError("conflict", "This child has already been collected.");
         }
         if (checkIn.pickupCodeId && !checkIn.pickupRequestedAt) {
-          throw new AppError("conflict", "Ask the family to enter their pickup code at the kiosk first.");
+          throw new AppError("conflict", "Ask the family to choose \"Collect children\" at the kiosk first.");
         }
         assertWarningSeen(tx.rows, actor, checkIn);
         tx.update("check_ins", checkInId, {
@@ -108,7 +117,7 @@ export function createPickupRepository(store: DataStore): PickupRepository {
           collectedByRelationship: collector.relationship,
           releasedByStaffId: actor.staffId,
           releasedByName: actor.name,
-          releaseMethod: checkIn.pickupCodeId ? "code" : "register",
+          releaseMethod: checkIn.pickupCodeId && checkIn.releaseReason !== ASKED_BY_PHONE ? "code" : "register",
         });
         endCodeIfDone(tx, checkIn.pickupCodeId);
       });

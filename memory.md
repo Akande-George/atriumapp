@@ -87,6 +87,10 @@
 - **Security review in phase 10** found nothing critical and no way to another campus's records. Its six smaller findings were fixed, each with a test except the greeting in the worker's WhatsApp link.
 - **Family PIN guessing:** 5 wrong tries lock for 10 minutes. 15 in a day lock that phone number, and the family whichever of its numbers was used, until the next day, or until the HOD or an admin sets a new PIN. PINs such as 0000 and 1234 are refused.
 - **A parent can set the first family PIN** (`kiosk.setFirstPin`, `FirstPinPanel`) at the kiosk or on their phone, with their own number and the pickup code from the desk. The code shows that a worker has met the family. It must be from a service that is open today, with a child still signed in. It never replaces a PIN. Wrong tries share the pickup code limits, with 10 a day for each phone number on top (then staff set the PIN). After 60 wrong codes in a campus in a day, from any screen and collecting included, first PINs are off there until the next day. Collecting is not affected. Also, a wrong number and a wrong code give one answer. It is in the audit log as "family.updated". No migration was needed.
+- **Collecting with a phone number** (`kiosk.requestPickupByPhone`) is the main way, asked for on 27 December 2026. The pickup code still works, as a second choice. The number may be a parent's or that of someone on the pickup list. The screen shows no children's names, because anyone can type someone else's number. It only tells the teacher: a worker still releases each child. So the worker's check is now the only one, and `ASKED_BY_PHONE` in `releaseReason` keeps the record from saying that a code was used.
+- **Registering at pickup** (`kiosk.registerForPickup`, `PickupRegisterForm`): a new number gets a form for up to 8 children. A parent or guardian can add up to 5 people who may collect. Someone the parent sent gives the parent's name and number, and cannot add others. The children are saved, marked present as first-timers and asked for in one step. No migration was needed.
+- **Limits on registering at pickup:** a known number can add children to its family but never people. A child whose name is already in the campus, or a parent's number that is known, sends them to the desk, so nobody can put themselves on the list of a family that is here already.
+- **"Not checked by a worker yet"** (`isUnchecked`) shows beside a person whose record was made by a kiosk account, until a worker has released a child to them. The worker must tick that they checked. This tick is on the screen only, not enforced by the server.
 - **Report downloads** use `download`, which writes to the audit log. Service names and lesson topics are checked for children's names when a report is submitted.
 - **Campus names** that would share one parents' page address are refused.
 - **No logo picture for now:** the orange arch was removed on request on 23 December 2026, from the app and the PDFs. The name "Atrium" stays. To add a logo later, change `Logo.tsx` and `PdfPage.tsx`.
@@ -138,6 +142,8 @@
 - A code can be shown again only within 2 minutes, in case the reply was lost. After that it counts as a lost code.
 - A kiosk signs children in only for a service open today. If several are open, the parent chooses.
 - Kiosk entry screens clear themselves after 60 seconds without a touch.
+- The form for registering at pickup clears after 180 seconds without a touch.
+- "Instead of the PIN" was read as signing out only. Signing in at the kiosk still needs the phone number and family PIN, and "Set my family PIN" stays.
 - A manual release can be to someone who is not on the list. The name is saved with the sign-in, and only the reason goes in the audit log.
 - "Close kiosk" signs the kiosk out, which leads to the sign-in page.
 - The HOD and admins mark worker attendance and link sign-in accounts.
@@ -200,6 +206,7 @@ Use a test project, never the real one. There are no ready-made records, so firs
 
 27. At the kiosk, enter a wrong PIN 5 times. It locks for 10 minutes
     - Register a first-timer with a new phone number, sign them in under "Sign-in" and note the code. At the kiosk, choose "Set my family PIN" and use that number and code. Then choose "Sign in" with the new PIN
+    - At the kiosk, choose "Collect children" and type a number nobody has. Add two children and someone who may collect. As a worker, open "Pickup": both show "Family is here", and the people show "Not checked by a worker yet"
 28. Open a register and mark a child using only the Tab and Enter keys
 
 29. As campus admin, open a service, choose "Schedule", then "Change schedule". Choose "Add people" on Masterpiece 1, search, tick two workers and add them together. Put another at reception. Fill in the team and dress code, then "Download PDF"

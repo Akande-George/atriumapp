@@ -28,7 +28,7 @@ const EMPTY_CARE: CareNotes = {
   doNotReleaseTo: null,
 };
 
-const plain = (value: string) => value.trim().toLowerCase().replace(/\s+/g, " ");
+export const plain = (value: string) => value.trim().toLowerCase().replace(/\s+/g, " ");
 const classOrder = (rows: Rows): SchoolClass[] => [...rows.classes].sort((a, b) => a.position - b.position);
 
 export function latestConsent(rows: Rows, childId: Id, kind: ConsentKind): Consent | undefined {
@@ -150,7 +150,8 @@ function assertDates(rows: Rows, campusId: Id, now: Date, details: Pick<ChildDet
   if (details.dateJoined < details.dateOfBirth) throw new AppError("invalid", "The date joined cannot be before the date of birth.");
 }
 
-function addChild(tx: Transaction, actor: Actor, campusId: Id, input: NewChildInput): Child {
+/** The caller has checked permission and looked for duplicates. */
+export function addChild(tx: Transaction, actor: Actor, campusId: Id, input: NewChildInput): Child {
   const { classId, classReason, care, family, photoConsent, consentGivenBy, ...details } = input;
   const { rows } = tx;
   if (!campusRow(rows, campusId).setupComplete) throw new AppError("invalid", "Finish the block setup before adding children.");

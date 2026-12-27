@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { StatusDot } from "@/components/atoms/StatusDot";
 import { FormError } from "@/components/molecules/FormError";
 import { PickupWarning, type ViewWarning } from "@/components/organisms/PickupWarning";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -9,7 +10,7 @@ import { useAction } from "@/hooks/use-action";
 import type { ServerAction } from "@/lib/action-result";
 import { formatPhone } from "@/lib/phone";
 
-export type CollectorOption = { id: string; fullName: string; relationship: string; phone: string; photoFileId: string | null };
+export type CollectorOption = { id: string; fullName: string; relationship: string; phone: string; photoFileId: string | null; isUnchecked: boolean };
 type ReleaseFormProps = {
   checkInId: string;
   childName: string;
@@ -24,6 +25,8 @@ type ReleaseFormProps = {
 /** Nobody is chosen at first, and a warning must be on screen before the child can be released. */
 export function ReleaseForm({ checkInId, childName, countryCode, collectors, hasWarning, viewWarning, release, onReleased }: ReleaseFormProps) {
   const [collectorId, setCollectorId] = useState("");
+  const [checked, setChecked] = useState(false);
+  const needsCheck = collectors.some((person) => person.id === collectorId && person.isUnchecked);
   const [ready, setReady] = useState(!hasWarning);
   const { run, pending, error } = useAction(release, { success: `${childName} has been signed out`, onSuccess: onReleased });
 
@@ -46,7 +49,10 @@ export function ReleaseForm({ checkInId, childName, countryCode, collectors, has
                 name="collector"
                 value={person.id}
                 checked={collectorId === person.id}
-                onChange={() => setCollectorId(person.id)}
+                onChange={() => {
+                  setCollectorId(person.id);
+                  setChecked(false);
+                }}
                 className="size-5 shrink-0 accent-primary"
               />
               <Avatar size="lg">
@@ -58,14 +64,32 @@ export function ReleaseForm({ checkInId, childName, countryCode, collectors, has
                 <span className="block text-sm text-muted-foreground">
                   {person.relationship}, {formatPhone(person.phone, countryCode)}
                 </span>
+                {person.isUnchecked ? <StatusDot tone="warning" label="Not checked by a worker yet" className="text-sm" /> : null}
               </span>
             </label>
           ))}
         </div>
       </fieldset>
+      {needsCheck ? (
+        <div className="grid gap-2 rounded-xl bg-warning-soft p-4 text-warning">
+          <p>
+            This person&apos;s details were typed in at the kiosk or on a phone. Make sure the child knows them. If the parent sent them, call the
+            parent first. If you are not sure, do not release the child. Ask the HOD.
+          </p>
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 font-medium">
+            <input
+              type="checkbox"
+              checked={checked}
+              onChange={(event) => setChecked(event.target.checked)}
+              className="size-5 shrink-0 accent-primary"
+            />
+            I have checked who this person is
+          </label>
+        </div>
+      ) : null}
       <p className="text-sm text-muted-foreground">If the person is not listed, do not release the child. Ask the HOD.</p>
       <FormError message={error} />
-      <Button type="submit" size="lg" disabled={!collectorId || !ready} loading={pending}>
+      <Button type="submit" size="lg" disabled={!collectorId || !ready || (needsCheck && !checked)} loading={pending}>
         {pending ? "Waiting for confirmation" : "Confirm pickup"}
       </Button>
     </form>

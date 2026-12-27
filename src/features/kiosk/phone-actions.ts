@@ -2,11 +2,19 @@
 
 import { z } from "zod";
 import { data } from "@/data";
-import type { KioskChild } from "@/data/contracts";
+import type { KioskChild, PhonePickup } from "@/data/contracts";
 import { runAction } from "@/features/action";
 import type { ActionResult } from "@/lib/action-result";
 import { AppError } from "@/lib/errors";
-import { familyLoginSchema, firstPinSchema, kioskSignInSchema, pickupCodeSchema } from "./schemas";
+import {
+  collectPhoneSchema,
+  familyLoginSchema,
+  firstPinSchema,
+  kioskSignInSchema,
+  pickupCodeSchema,
+  pickupRegistrationSchema,
+  toPickupRegistration,
+} from "./schemas";
 
 /** For a parent's own phone. The scan says which kiosk, and so which campus, never the browser. */
 const visitor = {
@@ -46,6 +54,26 @@ export async function phoneRequestPickupAction(input: z.input<typeof pickupCodeS
     input,
     changesPage: false,
     run: (actor, { code }) => data.kiosk.requestPickup(actor, code),
+  });
+}
+
+export async function phoneCollectByPhoneAction(input: z.input<typeof collectPhoneSchema>): Promise<ActionResult<PhonePickup>> {
+  return runAction({
+    ...visitor,
+    schema: collectPhoneSchema,
+    input,
+    changesPage: false,
+    run: (actor, { phone }) => data.kiosk.requestPickupByPhone(actor, phone),
+  });
+}
+
+export async function phoneRegisterForPickupAction(input: z.input<typeof pickupRegistrationSchema>): Promise<ActionResult> {
+  return runAction({
+    ...visitor,
+    schema: pickupRegistrationSchema,
+    input,
+    changesPage: false,
+    run: (actor, details) => data.kiosk.registerForPickup(actor, details.serviceId, toPickupRegistration(details)),
   });
 }
 

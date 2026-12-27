@@ -2,6 +2,8 @@ import type { ClassGroup } from "@/lib/class-groups";
 import type { Actor, ClockTime, Id } from "@/types";
 
 export type Collector = { id: Id; fullName: string; relationship: string; phone: string; photoFileId: Id | null };
+/** `isUnchecked`: typed in at the kiosk or on a phone, and no worker has released a child to them yet. */
+export type ListedCollector = Collector & { isUnchecked: boolean };
 
 export type SignedInChild = {
   checkInId: Id;
@@ -19,7 +21,7 @@ export type SignedInChild = {
   /** There is a "do not release to" note. Read it with `viewWarning`. */
   hasWarning: boolean;
   /** Parents first, then the authorised pickup list. */
-  collectors: Collector[];
+  collectors: ListedCollector[];
 };
 
 export type ManualReleaseInput = {

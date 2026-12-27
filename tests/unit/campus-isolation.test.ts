@@ -271,6 +271,16 @@ beforeEach(async () => {
       findChildren: { refused: (a) => data.kiosk.findChildren(a, openService, { phone, pin: "1200" }) },
       signIn: { refused: (a) => data.kiosk.signIn(a, openService, { phone, pin: "1200" }, [foreignChild.id]) },
       family: { nothingForeign: (a) => data.kiosk.family(a, { pickupCodeId: foreignCode.id, code: foreignCode.code }) },
+      requestPickupByPhone: { nothingForeign: (a) => data.kiosk.requestPickupByPhone(a, phone) },
+      registerForPickup: {
+        refused: (a) =>
+          data.kiosk.registerForPickup(a, openService, {
+            phone: "+2348000005555",
+            name: "Changed Bylagos",
+            children: [{ firstName: "Changed", lastName: "Bylagos", gender: null, dateOfBirth: "2020-01-01", allergies: null }],
+            family: { relationship: "Mother", parent: null, pickups: [] },
+          }),
+      },
       setFirstPin: { refused: (a) => data.kiosk.setFirstPin(a, { phone, code: foreignCode.code, pin: "9753" }), as: "invalid" },
       // Checked on its own below, because a wrong code is "invalid", not "not found".
       requestPickup: { nothingForeign: (a) => data.kiosk.requestPickup(a, code!).catch(() => null) },
