@@ -19,6 +19,8 @@ const LOCK_MINUTES = 10;
 /** After this many wrong PINs in a day, only staff can help. Short locks alone would let someone keep guessing. */
 const PIN_TRIES_PER_DAY = 15;
 const DAY_MINUTES = 24 * 60;
+/** Wrong pickup codes for one phone number when setting a first PIN. The short limits alone would let someone guess all service long. */
+const FIRST_PIN_TRIES_PER_DAY = 10;
 const DEVICE_WINDOW_MINUTES = 5;
 /** Finding a family and then signing in uses two, so this is 30 families. */
 const LOGINS_PER_DEVICE = 60;
@@ -245,6 +247,9 @@ export function createKioskRepository(store: DataStore): KioskRepository {
         const { rows } = tx;
         const phone = normalisePhone(typed, campusRow(rows, campusId).phoneCountryCode);
         const today = todayAt(rows, campusId, tx.now);
+        // Counted the same way for numbers nobody has, so the limit does not show which ones exist.
+        const dayKey = `first-pin-day:${campusId}:${phone ?? typed.replace(/\D/g, "")}`;
+        if (triesUsed(rows, dayKey, tx.now) >= FIRST_PIN_TRIES_PER_DAY) return lockedForToday();
         // One answer for a wrong number, a wrong code and an old code, so none of them can be checked alone here.
         const found = checkCode(
           tx,
@@ -256,7 +261,10 @@ export function createKioskRepository(store: DataStore): KioskRepository {
             rows.guardians.some((person) => person.familyId === item.familyId && person.phone === phone) &&
             rows.services.some((service) => service.id === item.serviceId && service.status === "open" && service.date === today),
         );
-        if (found instanceof AppError) return found;
+        if (found instanceof AppError) {
+          if (found.code === "invalid") addTry(tx, dayKey, DAY_MINUTES);
+          return found;
+        }
         if (!rows.check_ins.some((item) => item.pickupCodeId === found.id && !item.signedOutAt)) {
           return new AppError("conflict", "None of your children are signed in. Please ask someone at the desk.");
         }

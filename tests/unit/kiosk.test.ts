@@ -212,6 +212,22 @@ describe("a family's first PIN, set by a parent", () => {
     expect((await familyRow()).pinHash).toBeNull();
   });
 
+  it("stops guessing for one number all day, on any device, whether or not anyone has that number", async () => {
+    const code = await deskCode();
+    const guess = code === "0000" ? "0001" : "0000";
+    const tryOn = (device: string, phone: string, typed: string) =>
+      setPin(typed, { phone }, { ...kiosk, deviceId: device }).then(() => "saved", (error: Error) => error.message);
+    for (let index = 0; index < 10; index++) {
+      inMinutes(index * 6);
+      for (const phone of [mine.phone, "0800 555 9999"]) expect(await tryOn(`session-${index}`, phone, guess)).toBe(message);
+    }
+    inMinutes(90);
+    for (const phone of [mine.phone, "+234 800 555 0011", "0800 555 9999"]) expect(await tryOn("fresh", phone, code)).toMatch(/Too many tries today/);
+    expect((await familyRow()).pinHash).toBeNull();
+    await t.data.families.setPin(t.actor("worker"), familyId, mine.pin);
+    await expect(familyChildren(mine)).resolves.toHaveLength(2);
+  });
+
   it("needs a code from today, while a child is still here", async () => {
     const admin = t.actor("campus_admin");
     const code = await deskCode();
