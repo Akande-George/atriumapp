@@ -10,7 +10,7 @@ export function KioskTemplate({ campusText, corner, children }: KioskTemplatePro
         <Logo campusText={campusText} />
         {corner}
       </header>
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-4 pb-16">{children}</main>
+      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-4 pb-16 has-data-wide:md:max-w-6xl">{children}</main>
     </div>
   );
 }

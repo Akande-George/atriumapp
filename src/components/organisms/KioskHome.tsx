@@ -7,6 +7,7 @@ import { CollectPanel, type CollectActions } from "@/components/organisms/Collec
 import { FirstPinPanel } from "@/components/organisms/FirstPinPanel";
 import { Button } from "@/components/ui/button";
 import type { ServerAction } from "@/lib/action-result";
+import { cn } from "@/lib/utils";
 
 type KioskService = { id: string; name: string; startTime: string; canSignIn: boolean };
 type KioskHomeProps = CheckInActions & CollectActions & {
@@ -18,11 +19,13 @@ type KioskHomeProps = CheckInActions & CollectActions & {
   ownPhone?: boolean;
   /** Announcements shown again to a parent who is collecting. */
   notices?: ReactNode;
+  /** Shown on the right of the first screen, or under the buttons when the screen is narrow. */
+  side?: ReactNode;
   /** Shown under the buttons on the first screen only. */
   children?: ReactNode;
 };
 
-export function KioskHome({ services, findChildren, signIn, ownPhone, notices, children, ...props }: KioskHomeProps) {
+export function KioskHome({ services, findChildren, signIn, ownPhone, notices, side, children, ...props }: KioskHomeProps) {
   const { collectByPhone, registerForPickup, requestPickup, setFirstPin, todayDate } = props;
   const [screen, setScreen] = useState<{ name: "start" | "choose" | "collect" | "firstPin" } | { name: "signIn"; serviceId: string }>({ name: "start" });
   const start = () => setScreen({ name: "start" });
@@ -51,8 +54,8 @@ export function KioskHome({ services, findChildren, signIn, ownPhone, notices, c
       </div>
     );
   }
-  return (
-    <div key="start" className="page-enter grid gap-8">
+  const welcome = (
+    <>
       <div>
         <h1 className="font-display text-6xl leading-none">Welcome</h1>
         <p className="mt-4 text-xl text-muted-foreground">
@@ -60,7 +63,7 @@ export function KioskHome({ services, findChildren, signIn, ownPhone, notices, c
         </p>
       </div>
       {services.length > 0 ? (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className={cn("grid gap-4 sm:grid-cols-2", side && "md:grid-cols-1")}>
           {today.length > 0 ? (
             <Button
               size="kiosk"
@@ -76,14 +79,28 @@ export function KioskHome({ services, findChildren, signIn, ownPhone, notices, c
             Collect children
           </Button>
           {today.length > 0 ? (
-            <Button size="kiosk" variant="ghost" className="sm:col-span-2" onClick={() => setScreen({ name: "firstPin" })}>
+            <Button size="kiosk" variant="ghost" className={cn("sm:col-span-2", side && "md:col-span-1")} onClick={() => setScreen({ name: "firstPin" })}>
               <KeyRoundIcon aria-hidden />
               Set my family PIN
             </Button>
           ) : null}
         </div>
       ) : null}
-      {children}
+    </>
+  );
+  if (!side) {
+    return (
+      <div key="start" className="page-enter grid gap-8">
+        {welcome}
+        {children}
+      </div>
+    );
+  }
+  return (
+    <div key="start" data-wide className="page-enter grid grid-cols-1 items-center gap-8 md:grid-cols-2 lg:gap-12">
+      <div className="grid gap-8">{welcome}</div>
+      {side}
+      {children ? <div className="md:col-span-2">{children}</div> : null}
     </div>
   );
 }

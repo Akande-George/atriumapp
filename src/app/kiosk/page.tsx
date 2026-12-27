@@ -52,8 +52,8 @@ export default async function KioskPage() {
         requestPickup={requestPickupAction}
         setFirstPin={setFirstPinAction}
         notices={notices}
+        side={address ? <ScanCard address={address} /> : null}
       >
-        {address ? <ScanCard address={address} /> : null}
         {notices}
       </KioskHome>
     </KioskTemplate>

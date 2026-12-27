@@ -453,6 +453,31 @@ test("a parent scans the kiosk's code to sign in and to collect, on their own ph
   await phone.context().close();
 });
 
+test("the kiosk's code is large and on the right, or under the buttons on a narrow screen", async ({ page }) => {
+  await signIn(page, "Ilorin", "Campus admin");
+  await openService(page);
+  await change(page, "Kiosk");
+  const code = page.getByRole("img", { name: /QR code/ });
+  const buttons = page.getByRole("button", { name: "Collect children" });
+  const sizes = [
+    { width: 1280, height: 720, least: 400, beside: true },
+    { width: 1024, height: 768, least: 380, beside: true },
+    { width: 768, height: 1024, least: 300, beside: true },
+    { width: 360, height: 740, least: 280, beside: false },
+  ];
+  for (const { width, height, least, beside } of sizes) {
+    await page.setViewportSize({ width, height });
+    const [picture, button] = [(await code.boundingBox())!, (await buttons.boundingBox())!];
+    expect(picture.width).toBeGreaterThanOrEqual(least);
+    if (beside) {
+      expect(picture.x).toBeGreaterThan(button.x + button.width);
+      expect(picture.y + picture.height).toBeLessThanOrEqual(height);
+    } else expect(picture.y).toBeGreaterThan(button.y + button.height);
+    await expectNoOverflow(page);
+    await expectAccessible(page);
+  }
+});
+
 test("a phone that has not scanned, or has an old code, is told what to do", async ({ page }) => {
   await page.goto("/scan/not-a-real-code");
   await expect(page).toHaveURL(/\/scan$/);
