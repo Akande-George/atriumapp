@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { PagedItems } from "@/components/molecules/PagedItems";
@@ -73,6 +73,35 @@ describe("lists of more than 20", () => {
     await userEvent.click(screen.getByRole("button", { name: "Select all 25" }));
     await userEvent.click(screen.getByRole("button", { name: "Move up 25" }));
     expect(confirm).toHaveBeenCalledWith({ childIds: moves.map((move) => move.childId) });
+  });
+
+  it("let a leader choose every child still waiting, on all pages, and follow the search", () => {
+    const items = Array.from({ length: 25 }, (_, index) => ({
+      checkInId: String(index),
+      familyId: String(index),
+      name: `Child ${index}`,
+      initials: "C",
+      photoFileId: null,
+      className: "One",
+      classGroup: "toddlers" as never,
+      signedInAt: "09:00",
+      requestedAt: null,
+      needsCode: true,
+      hasWarning: false,
+      collectors: [],
+    }));
+    const props = { items, countryCode: "+234", viewWarning: vi.fn(), release: vi.fn() };
+    const { rerender } = render(<PickupList {...props} />);
+    // A worker waits for the family, so there is nothing to choose.
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    rerender(<PickupList {...props} signOutGoneHome={vi.fn()} />);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all 25" }));
+    expect(screen.getByText("25 chosen")).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all 25" }));
+    expect(screen.queryByText("25 chosen")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Search children who are signed in"), { target: { value: "Child 2" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all 6" }));
+    expect(screen.getByText("6 chosen")).toBeTruthy();
   });
 
   it("go back to page 1 of pickup when another family arrives", async () => {

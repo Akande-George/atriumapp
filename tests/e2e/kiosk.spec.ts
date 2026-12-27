@@ -106,16 +106,7 @@ test("a parent signs in and later receives the children, with a phone number onl
   await check(phone);
   expect(phone.url()).toMatch(/\/scan$/);
 
-  // The scan gives the phone nothing else in the app.
-  for (const address of ["/kiosk", "/children", service]) {
-    await phone.goto(new URL(address, page.url()).href);
-    await expect(phone).toHaveURL(/\/login$/);
-  }
-  // Twenty minutes later the scan has ended.
-  await phone.context().clearCookies({ name: "atrium_visit" });
-  await phone.goto(new URL("/scan", page.url()).href);
-  await expect(phone.getByRole("heading", { name: "Scan the code at the door" })).toBeVisible();
-
+  // Later the phone scans again. It still knows the number.
   await page.reload();
   await scan(page, browser, phone);
   await expect(phone.getByLabel("Your phone number")).toHaveValue(FAMILY);
@@ -147,6 +138,22 @@ test("a parent signs in and later receives the children, with a phone number onl
   await expect(page.getByText(/Family is here/)).toHaveCount(1);
 });
 
+test("a scan opens nothing else in the app, and ends", async ({ page, browser }) => {
+  const service = await openKiosk(page);
+  const phone = await scan(page, browser);
+  await signInFamily(phone, FAMILY);
+  // The scan gives the phone nothing else in the app.
+  for (const address of ["/kiosk", "/children", service]) {
+    await phone.goto(new URL(address, page.url()).href);
+    await expect(phone).toHaveURL(/\/login$/);
+  }
+  // Twenty minutes later the scan has ended.
+  await phone.context().clearCookies({ name: "atrium_visit" });
+  await phone.goto(new URL("/scan", page.url()).href);
+  await expect(phone.getByRole("heading", { name: "Scan the code at the door" })).toBeVisible();
+  await phone.context().close();
+});
+
 test("a worker signs out several children together, from two families", async ({ page, browser }) => {
   const service = await openKiosk(page);
   const phone = await scan(page, browser);
@@ -164,8 +171,9 @@ test("a worker signs out several children together, from two families", async ({
   await expect(boxes.first()).toBeVisible();
   const total = await boxes.count();
   expect(total).toBeGreaterThan(2);
-  for (const box of await boxes.all()) await box.check();
+  await page.getByRole("checkbox", { name: `Select all ${total}` }).check();
   await expect(page.getByText(`${total} chosen`)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Already gone home" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: `Sign out ${total} children` })).toBeInViewport();
   await check(page);
   await page.getByRole("button", { name: `Sign out ${total} children` }).click();
@@ -182,6 +190,31 @@ test("a worker signs out several children together, from two families", async ({
   await expect(dialog.getByText("Loading the warning")).toHaveCount(0);
   await confirm.click();
   await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Everyone has been collected" })).toBeVisible();
+});
+
+test("a leader signs out everyone who has already gone home, in one step", async ({ page }) => {
+  await signIn(page, "Ilorin", "Campus admin");
+  const service = await openService(page);
+  const marks = page.getByRole("button", { name: /^Mark .* present$/ });
+  for (let count = 1; count <= 3; count++) {
+    await marks.first().click();
+    await expect(page.getByText("Saved", { exact: true })).toHaveCount(count);
+  }
+  await change(page, "HOD");
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto(`${service}/pickup`);
+  await page.getByRole("checkbox", { name: "Select all 3" }).check();
+  await check(page);
+  await page.getByRole("button", { name: "Already gone home" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("listitem")).toHaveCount(3);
+  await expect(dialog.getByText("Loading the warning")).toHaveCount(0);
+  const confirm = dialog.getByRole("button", { name: "Sign out 3 children" });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByLabel(/have left safely/).check();
+  await expectAccessible(page);
+  await confirm.click();
   await expect(page.getByRole("heading", { name: "Everyone has been collected" })).toBeVisible();
 });
 

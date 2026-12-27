@@ -25,7 +25,12 @@ export const releaseSchema = z.object({
   items: z
     .array(z.object({ checkInId: z.uuid(), collectorId: z.uuid("Choose who is collecting."), identityChecked: z.boolean() }))
     .min(1, "Choose at least one child.")
-    .max(100),
+    .max(500),
+});
+export const goneHomeSchema = z.object({
+  checkInIds: z.array(z.uuid()).min(1, "Choose at least one child.").max(500),
+  reason: z.string().trim().min(1, "Give a reason.").max(200, "Keep this under 200 characters."),
+  haveLeft: z.literal(true, "Check that the children have left first."),
 });
 export const manualReleaseSchema = z
   .object({

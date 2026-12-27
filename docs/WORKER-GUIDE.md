@@ -27,6 +27,7 @@
 2. Open "Pickup" in the service. Read any warning first.
 3. Look at the person. Check that they are on the list, choose their name, then "Confirm pickup".
    - **Several children?** Tick them in the list and choose "Sign out". Say who is collecting for each family.
+   - **Already gone home, but still in the list?** The HOD or an admin chooses "Select all" and signs them out together, after checking that every child has left.
    - **"Family is here" only means that someone typed the phone number.** It does not show who they are. You do that check.
    - **"Not checked by a worker yet"** means that the person or the child was registered on a phone, not by a worker. Make sure the child knows them. If they say the parent sent them, call the parent first.
 4. Hand over the child only after the screen says it is done.

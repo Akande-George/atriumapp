@@ -6,6 +6,7 @@ import { StatusDot } from "@/components/atoms/StatusDot";
 import { FormDialog } from "@/components/molecules/FormDialog";
 import { Pager } from "@/components/molecules/Pager";
 import { SearchField } from "@/components/molecules/SearchField";
+import { GoneHomeForm, type SignOutGoneHome } from "@/components/organisms/GoneHomeForm";
 import { ManualReleaseForm, type ManualRelease } from "@/components/organisms/ManualReleaseForm";
 import type { ViewWarning } from "@/components/organisms/PickupWarning";
 import type { ReleaseChild } from "@/components/organisms/CollectorFields";
@@ -33,11 +34,15 @@ type PickupListProps = {
   release: ReleaseChildren;
   /** The HOD and admins only. */
   releaseManually?: ServerAction<ManualRelease>;
+  signOutGoneHome?: SignOutGoneHome;
 };
 
-export function PickupList({ items, countryCode, viewWarning, release, releaseManually }: PickupListProps) {
+/** They have an old pickup code, so the family has to ask first. A leader can still sign them out. */
+const waitsForFamily = (item: SignedInChild) => item.needsCode && !item.requestedAt;
+
+export function PickupList({ items, countryCode, viewWarning, release, releaseManually, signOutGoneHome }: PickupListProps) {
   const [search, setSearch] = useState("");
-  const [releasing, setReleasing] = useState<{ items: SignedInChild[]; manual: boolean } | null>(null);
+  const [releasing, setReleasing] = useState<{ items: SignedInChild[]; how: "collected" | "someoneElse" | "goneHome" } | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   const term = search.trim().toLowerCase();
   const found = items.filter((item) => item.name.toLowerCase().includes(term));
@@ -46,22 +51,41 @@ export function PickupList({ items, countryCode, viewWarning, release, releaseMa
   const { shown, pager } = usePages(found, `${term} ${here.join()}`);
   // Someone else may have released a chosen child, so only those still in the list count.
   const selected = items.filter((item) => chosen.includes(item.checkInId));
+  const canChoose = (item: SignedInChild) => signOutGoneHome !== undefined || !waitsForFamily(item);
+  // Everyone the search finds, on every page.
+  const choosable = found.filter(canChoose).map((item) => item.checkInId);
+  const allChosen = choosable.every((id) => chosen.includes(id));
   const close = () => setReleasing(null);
+  const done = () => {
+    setChosen([]);
+    close();
+  };
   const single = releasing?.items.length === 1 ? releasing.items[0] : null;
 
   return (
     <div className="grid grid-cols-1 gap-4">
       <SearchField label="Search children who are signed in" placeholder="Search by name" value={search} onValueChange={setSearch} />
       {shown.length === 0 ? <p className="py-10 text-center text-muted-foreground">No children match.</p> : null}
+      {choosable.length > 1 ? (
+        <label className="flex min-h-11 w-fit cursor-pointer items-center gap-4 px-4 font-medium">
+          <input
+            type="checkbox"
+            checked={allChosen}
+            onChange={() => setChosen((current) => (allChosen ? current.filter((id) => !choosable.includes(id)) : [...new Set([...current, ...choosable])]))}
+            className="size-6 accent-primary"
+          />
+          Select all {choosable.length}
+        </label>
+      ) : null}
       <ul className="grid grid-cols-1 gap-3">
         {shown.map((item) => {
-          const waitingForCode = item.needsCode && !item.requestedAt;
+          const waiting = waitsForFamily(item);
           return (
             <li
               key={item.checkInId}
               className={cn("flex flex-wrap items-center gap-4 rounded-xl border p-4", item.requestedAt && "border-2 border-primary bg-accent")}
             >
-              {waitingForCode ? null : (
+              {canChoose(item) ? (
                 <label className="-m-2 grid size-11 shrink-0 cursor-pointer place-items-center">
                   <input
                     type="checkbox"
@@ -75,7 +99,7 @@ export function PickupList({ items, countryCode, viewWarning, release, releaseMa
                     className="size-6 accent-primary"
                   />
                 </label>
-              )}
+              ) : null}
               <Avatar className="size-14">
                 {item.photoFileId ? <AvatarImage src={`/files/${item.photoFileId}`} alt="" /> : null}
                 <AvatarFallback>{item.initials}</AvatarFallback>
@@ -93,12 +117,12 @@ export function PickupList({ items, countryCode, viewWarning, release, releaseMa
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                {waitingForCode ? (
+                {waiting ? (
                   <p className="self-center text-sm text-muted-foreground">Waiting for the family</p>
                 ) : (
                   <Button
                     variant={item.requestedAt ? "default" : "outline"}
-                    onClick={() => setReleasing({ items: [item], manual: false })}
+                    onClick={() => setReleasing({ items: [item], how: "collected" })}
                     aria-label={`Record pickup for ${item.name}`}
                   >
                     Record pickup
@@ -107,7 +131,7 @@ export function PickupList({ items, countryCode, viewWarning, release, releaseMa
                 {releaseManually ? (
                   <Button
                     variant="ghost"
-                    onClick={() => setReleasing({ items: [item], manual: true })}
+                    onClick={() => setReleasing({ items: [item], how: "someoneElse" })}
                     aria-label={`Release ${item.name} to someone else`}
                   >
                     Someone else
@@ -128,7 +152,12 @@ export function PickupList({ items, countryCode, viewWarning, release, releaseMa
           <Button variant="ghost" onClick={() => setChosen([])}>
             Clear
           </Button>
-          <Button onClick={() => setReleasing({ items: selected, manual: false })}>
+          {signOutGoneHome && !selected.some(waitsForFamily) ? (
+            <Button variant="outline" onClick={() => setReleasing({ items: selected, how: "goneHome" })}>
+              Already gone home
+            </Button>
+          ) : null}
+          <Button onClick={() => setReleasing({ items: selected, how: selected.some(waitsForFamily) ? "goneHome" : "collected" })}>
             {selected.length === 1 ? "Sign out 1 child" : `Sign out ${selected.length} children`}
           </Button>
         </div>
@@ -139,19 +168,19 @@ export function PickupList({ items, countryCode, viewWarning, release, releaseMa
         title={single ? `Release ${single.name}` : releasing ? `Release ${releasing.items.length} children` : ""}
         description={`${single ? "The child is" : "The children are"} signed out only after you confirm and this window closes.`}
       >
-        {releasing && !releasing.manual ? (
+        {releasing?.how === "goneHome" && signOutGoneHome ? (
+          <GoneHomeForm items={releasing.items} viewWarning={viewWarning} signOut={signOutGoneHome} onSignedOut={done} />
+        ) : null}
+        {releasing?.how === "collected" ? (
           <ReleaseForm
             items={releasing.items}
             countryCode={countryCode}
             viewWarning={viewWarning}
             release={release}
-            onReleased={() => {
-              setChosen([]);
-              close();
-            }}
+            onReleased={done}
           />
         ) : null}
-        {single && releasing?.manual && releaseManually ? (
+        {single && releasing?.how === "someoneElse" && releaseManually ? (
           <ManualReleaseForm {...single} childName={single.name} viewWarning={viewWarning} release={releaseManually} onReleased={close} />
         ) : null}
       </FormDialog>

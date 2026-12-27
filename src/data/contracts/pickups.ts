@@ -49,4 +49,9 @@ export interface PickupRepository {
   releaseMany(actor: Actor, items: ReleaseInput[]): Promise<void>;
   /** For someone not on the list, after checking who the person is. The reason goes in the audit log. */
   releaseManually(actor: Actor, checkInId: Id, input: ManualReleaseInput): Promise<void>;
+  /**
+   * For children who left without a pickup being recorded. Nobody is named as the collector. Each child goes in the audit log with the
+   * reason. A child who was signed out meanwhile is left as they are.
+   */
+  signOutGoneHome(actor: Actor, checkInIds: Id[], reason: string): Promise<void>;
 }

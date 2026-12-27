@@ -4,7 +4,7 @@ import { EmptyState } from "@/components/molecules/EmptyState";
 import { PickupList } from "@/components/organisms/PickupList";
 import { DetailPageTemplate } from "@/components/templates/DetailPageTemplate";
 import { data } from "@/data";
-import { releaseChildrenAction, releaseManuallyAction, viewPickupWarningAction } from "@/features/services/actions";
+import { releaseChildrenAction, releaseManuallyAction, signOutGoneHomeAction, viewPickupWarningAction } from "@/features/services/actions";
 import { loadOrStop, requireCampusPage } from "@/features/session";
 import { formatDate } from "@/lib/dates";
 import { can } from "@/lib/permissions";
@@ -39,6 +39,7 @@ export default async function PickupPage({ params }: PageProps<"/services/[id]/p
           countryCode={campus.phoneCountryCode}
           viewWarning={viewPickupWarningAction}
           release={releaseChildrenAction}
+          signOutGoneHome={can(actor, "release.manual") ? signOutGoneHomeAction : undefined}
           releaseManually={can(actor, "release.manual") ? releaseManuallyAction : undefined}
         />
       )}

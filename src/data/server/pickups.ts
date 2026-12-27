@@ -174,5 +174,33 @@ export function createPickupRepository(store: DataStore): PickupRepository {
         });
       });
     },
+
+    async signOutGoneHome(actor, checkInIds, reason) {
+      assertCan(actor, "release.manual");
+      if (!reason.trim()) throw new AppError("invalid", "Give a reason.");
+      await store.write(actor.staffId, (tx) => {
+        for (const checkInId of new Set(checkInIds)) {
+          const checkIn = findCheckIn(tx.rows, actor, checkInId);
+          if (checkIn.signedOutAt) continue;
+          assertWarningSeen(tx.rows, actor, checkIn);
+          tx.update("check_ins", checkInId, {
+            signedOutAt: tx.now.toISOString(),
+            collectedByName: "Not recorded",
+            // So nobody in the family counts as checked by a worker because of this.
+            collectedByRelationship: NOT_LISTED,
+            releasedByStaffId: actor.staffId,
+            releasedByName: actor.name,
+            releaseMethod: "manual",
+            releaseReason: reason.trim(),
+          });
+          endCodeIfDone(tx, checkIn.pickupCodeId);
+          audit(tx, actor, "release.manual", {
+            campusId: checkIn.campusId,
+            entityId: checkInId,
+            detail: `Went home, collector not recorded. Reason: ${reason.trim()}`,
+          });
+        }
+      });
+    },
   };
 }

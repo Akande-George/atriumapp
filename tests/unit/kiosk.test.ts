@@ -804,3 +804,62 @@ describe("a lost code", () => {
     await expect(t.data.pickups.releaseManually(t.actor("campus_admin", "Lagos"), child.checkInId, input)).rejects.toMatchObject(notFound);
   });
 });
+
+describe("children who went home before the pickup was recorded", () => {
+  const reason = "Went home before the pickup was recorded";
+  const signOut = (ids: Id[], actor = t.actor("hod")) => t.data.pickups.signOutGoneHome(actor, ids, reason);
+  const ids = async () => (await waiting()).map((item) => item.checkInId);
+
+  it("can all be signed out together by a leader, even with an old pickup code, and each is logged", async () => {
+    await signInAll();
+    await signInAll(second);
+    const list = await waiting();
+    expect(list.every((item) => item.needsCode && !item.requestedAt)).toBe(true);
+    await signOut(list.map((item) => item.checkInId));
+    expect(await ids()).toEqual([]);
+    for (const row of await checkIns()) {
+      expect(row).toMatchObject({ releaseMethod: "manual", releaseReason: reason, collectedByName: "Not recorded" });
+    }
+    const logged = (await t.rows()).audit_logs.filter((item) => item.action === "release.manual").map((item) => item.entityId);
+    expect(logged.sort()).toEqual(list.map((item) => item.checkInId).sort());
+    // Nobody is left, so the service can be closed.
+    await expect(t.data.services.close(t.actor("campus_admin"), serviceId)).resolves.toBeUndefined();
+  });
+
+  it("does not change a child who was collected meanwhile", async () => {
+    await signInAll();
+    await t.data.kiosk.receiveByPhone(kiosk, login.phone);
+    const [first, other] = await waiting();
+    await t.data.pickups.release(t.actor("worker"), first.checkInId, first.collectors[0].id);
+    await signOut([first.checkInId, other.checkInId]);
+    expect((await checkIns()).find((item) => item.id === first.checkInId)).toMatchObject({ collectedByName: first.collectors[0].fullName });
+    expect(await ids()).toEqual([]);
+  });
+
+  it("is refused to workers, kiosks and other campuses, and without a reason", async () => {
+    await signInAll();
+    const all = await ids();
+    for (const role of ["worker", "kiosk"] as Role[]) await expect(signOut(all, t.actor(role))).rejects.toMatchObject(forbidden);
+    await expect(signOut(all, t.actor("campus_admin", "Lagos"))).rejects.toMatchObject(notFound);
+    await expect(t.data.pickups.signOutGoneHome(t.actor("hod"), all, " ")).rejects.toMatchObject({ code: "invalid" });
+    expect(await ids()).toEqual(all);
+  });
+
+  it("needs each pickup warning to be read first, or nobody is signed out", async () => {
+    await signInAll();
+    const list = await waiting();
+    const admin = t.actor("campus_admin");
+    const care = await t.data.children.viewCareNotes(admin, list[0].childId);
+    const { id, firstName, lastName, otherName, preferredName, gender, dateOfBirth, homeAddress, school, dateJoined } = (await t.rows()).children.find(
+      (item) => item.id === list[0].childId,
+    )!;
+    const details = { firstName, lastName, otherName, preferredName, gender, dateOfBirth, homeAddress, school, dateJoined };
+    await t.data.children.update(admin, id, details, { ...care, doNotReleaseTo: "Someone made up" });
+    const all = list.map((item) => item.checkInId);
+    await expect(signOut(all, admin)).rejects.toMatchObject(conflict);
+    expect(await ids()).toHaveLength(all.length);
+    await t.data.pickups.viewWarning(admin, list[0].checkInId);
+    await signOut(all, admin);
+    expect(await ids()).toEqual([]);
+  });
+});

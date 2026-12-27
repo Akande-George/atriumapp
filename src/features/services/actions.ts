@@ -9,6 +9,7 @@ import type { Id } from "@/types";
 import {
   checkInIdSchema,
   correctionSchema,
+  goneHomeSchema,
   manualReleaseSchema,
   markSchema,
   releaseSchema,
@@ -91,6 +92,17 @@ export async function releaseChildrenAction(input: z.input<typeof releaseSchema>
     schema: releaseSchema,
     input,
     run: (actor, { items }) => data.pickups.releaseMany(actor, items),
+  });
+}
+
+type GoneHomeValues = Omit<z.input<typeof goneHomeSchema>, "haveLeft"> & { haveLeft: boolean };
+
+export async function signOutGoneHomeAction(input: GoneHomeValues): Promise<ActionResult> {
+  return runAction({
+    permission: "release.manual",
+    schema: goneHomeSchema,
+    input,
+    run: (actor, { checkInIds, reason }) => data.pickups.signOutGoneHome(actor, checkInIds, reason),
   });
 }
 

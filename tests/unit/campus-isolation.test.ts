@@ -265,6 +265,7 @@ beforeEach(async () => {
       viewWarning: { refused: (a) => data.pickups.viewWarning(a, checkInId) },
       release: { refused: (a) => data.pickups.release(a, checkInId, collector.id) },
       releaseMany: { refused: (a) => data.pickups.releaseMany(a, [{ checkInId, collectorId: collector.id, identityChecked: true }]) },
+      signOutGoneHome: { refused: (a) => data.pickups.signOutGoneHome(a, [checkInId], "No") },
       releaseManually: { refused: (a) => data.pickups.releaseManually(a, checkInId, { collectorId: collector.id, otherName: "", reason: "No" }) },
     },
     kiosk: {
