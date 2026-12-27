@@ -21,7 +21,7 @@ export const correctionSchema = z.object({
 });
 
 export const checkInIdSchema = z.object({ checkInId: z.uuid() });
-export const releaseSchema = z.object({ checkInId: z.uuid(), collectorId: z.uuid("Choose who is collecting.") });
+export const releaseSchema = z.object({ checkInId: z.uuid(), collectorId: z.uuid("Choose who is collecting."), identityChecked: z.boolean() });
 export const manualReleaseSchema = z
   .object({
     checkInId: z.uuid(),

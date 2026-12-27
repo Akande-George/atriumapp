@@ -85,6 +85,7 @@ describe("lists of more than 20", () => {
       classGroup: "toddlers" as never,
       signedInAt: "09:00",
       requestedAt,
+      askedByPhone: false,
       needsCode: true,
       hasWarning: false,
       collectors: [],

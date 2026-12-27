@@ -8,7 +8,7 @@ import { hashPin, verifyPin } from "@/lib/pin";
 import type { Actor, AttendanceSource, Child, Family, Id, PickupCode, Service } from "@/types";
 import { campusRow, canSeeChild, childName, findFamily, todayAt, toPhone } from "./access";
 import { ASKED_BY_PHONE, signIn } from "./attendance";
-import { addChild, plain } from "./children";
+import { addChild, classFor, plain } from "./children";
 import { savePin } from "./families";
 import { addTry, dailyFamilyKey, dailyLoginKey, PHONE_DEVICE, triesUsed } from "./limits";
 import { findService } from "./services";
@@ -224,6 +224,17 @@ function askByPhone(tx: Transaction, campusId: Id, familyIds: Id[]): number {
   return waiting.length;
 }
 
+/** The error that a check throws, if any. */
+function mistakeIn(check: () => void): AppError | null {
+  try {
+    check();
+    return null;
+  } catch (error) {
+    if (error instanceof AppError) return error;
+    throw error;
+  }
+}
+
 const NO_CARE = { medicalNotes: null, specialNeeds: null, emergencyContactName: null, emergencyContactPhone: null, doNotReleaseTo: null };
 /** Never says why, so nobody learns here who is registered. */
 const askDesk = () => new AppError("conflict", "We cannot do this here. Please ask someone at the desk to help you.");
@@ -312,7 +323,15 @@ export function createKioskRepository(store: DataStore): KioskRepository {
         if (addTry(tx, `register:${actor.deviceId}`, DEVICE_WINDOW_MINUTES) > REGISTRATIONS_PER_DEVICE) return deviceLimit();
         if (addTry(tx, `register-day:${kind}:${campusId}`, DAY_MINUTES) > REGISTRATIONS_PER_DAY) return askDesk();
 
-        // Everything is checked before anything is saved.
+        // Everything is checked before anything is saved. The answers themselves come first, and a mistake in them is returned, not thrown.
+        // Otherwise a form with one wrong answer could look for names and numbers without being counted.
+        const today = todayAt(rows, campusId, tx.now);
+        const mistake = mistakeIn(() => {
+          for (const child of children) classFor(rows, campusId, tx.now, { ...child, dateJoined: today });
+          const others = [...(family?.parent ? [family.parent] : []), ...(family?.pickups ?? [])];
+          for (const raw of [typed, ...others.map((item) => item.phone)]) toPhone(rows, campusId, raw);
+        });
+        if (mistake) return mistake;
         const phone = toPhone(rows, campusId, typed);
         const known = familiesWith(rows, campusId, phone);
         if (known.length > 1 || (known.length === 0 && !family) || children.length === 0) return askDesk();
@@ -335,7 +354,6 @@ export function createKioskRepository(store: DataStore): KioskRepository {
         if (parent && familiesWith(rows, campusId, parent.phone).length > 0) return askDesk();
 
         let familyId = known[0];
-        const today = todayAt(rows, campusId, tx.now);
         for (const { allergies, ...child } of children) {
           const added = addChild(tx, actor, campusId, {
             ...child,

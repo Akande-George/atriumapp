@@ -150,15 +150,21 @@ function assertDates(rows: Rows, campusId: Id, now: Date, details: Pick<ChildDet
   if (details.dateJoined < details.dateOfBirth) throw new AppError("invalid", "The date joined cannot be before the date of birth.");
 }
 
+/** The class for this child's age. Throws when the dates are wrong or the child is too old. */
+export function classFor(rows: Rows, campusId: Id, now: Date, details: Pick<ChildDetailsInput, "dateOfBirth" | "dateJoined">) {
+  assertDates(rows, campusId, now, details);
+  const suggested = suggestClass(classOrder(rows), details.dateOfBirth, todayAt(rows, campusId, now));
+  if (!suggested) throw new AppError("invalid", "This child is too old for the children's church classes.");
+  return suggested;
+}
+
 /** The caller has checked permission and looked for duplicates. */
 export function addChild(tx: Transaction, actor: Actor, campusId: Id, input: NewChildInput): Child {
   const { classId, classReason, care, family, photoConsent, consentGivenBy, ...details } = input;
   const { rows } = tx;
   if (!campusRow(rows, campusId).setupComplete) throw new AppError("invalid", "Finish the block setup before adding children.");
-  assertDates(rows, campusId, tx.now, details);
+  const suggested = classFor(rows, campusId, tx.now, details);
   const today = todayAt(rows, campusId, tx.now);
-  const suggested = suggestClass(classOrder(rows), details.dateOfBirth, today);
-  if (!suggested) throw new AppError("invalid", "This child is too old for the children's church classes.");
   const overridden = classId !== null && classId !== suggested.id;
   if (overridden && !classReason) throw new AppError("invalid", "Give a reason for choosing a different class.");
 

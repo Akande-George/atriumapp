@@ -11,17 +11,26 @@ import { findService } from "./services";
 import type { DataStore } from "./store";
 import type { Rows } from "./tables";
 
+const NOT_LISTED = "Not on the list";
+
 /** Parents and the authorised pickup list. Nobody else can be picked as the collector. */
-export function collectorsFor(rows: Rows, familyId: Id): ListedCollector[] {
+export function collectorsFor(rows: Rows, { familyId, childId }: Pick<CheckIn, "familyId" | "childId">): ListedCollector[] {
   const fromKiosk = (staffId: Id | null) => rows.staff_profiles.some((item) => item.id === staffId && item.role === "kiosk");
-  const hasCollected = (name: string) =>
-    rows.check_ins.some((item) => item.familyId === familyId && item.signedOutAt !== null && item.collectedByName === name);
-  const pick = ({ id, fullName, relationship, phone, createdBy }: Guardian | AuthorisedPickup) => ({
-    id,
-    fullName,
-    relationship,
-    phone,
-    isUnchecked: fromKiosk(createdBy) && !hasCollected(fullName),
+  const people = [...rows.guardians, ...rows.authorised_pickups].filter((item) => item.familyId === familyId);
+  const released = rows.check_ins.filter((item) => item.familyId === familyId && item.signedOutAt !== null);
+  // A child added at the kiosk may be in the wrong family, so nobody there is taken as checked until the first pickup.
+  const child = rows.children.find((item) => item.id === childId);
+  const isNewChild = fromKiosk(child?.createdBy ?? null) && !released.some((item) => item.childId === childId);
+  // Releases keep a name, not an id. So the name must be this person's alone, and the release must be later than their record.
+  const hasCollected = ({ fullName, createdAt }: Guardian | AuthorisedPickup) =>
+    people.filter((item) => item.fullName === fullName).length === 1 &&
+    released.some((item) => item.collectedByName === fullName && item.collectedByRelationship !== NOT_LISTED && item.signedOutAt! >= createdAt);
+  const pick = (person: Guardian | AuthorisedPickup) => ({
+    id: person.id,
+    fullName: person.fullName,
+    relationship: person.relationship,
+    phone: person.phone,
+    isUnchecked: isNewChild || (fromKiosk(person.createdBy) && !hasCollected(person)),
   });
   return [
     ...rows.guardians.filter((item) => item.familyId === familyId).map((item) => ({ ...pick(item), photoFileId: null })),
@@ -77,9 +86,10 @@ export function createPickupRepository(store: DataStore): PickupRepository {
                 classGroup,
                 signedInAt: clock(checkIn.signedInAt),
                 requestedAt: checkIn.pickupRequestedAt && clock(checkIn.pickupRequestedAt),
+                askedByPhone: checkIn.releaseReason === ASKED_BY_PHONE,
                 needsCode: checkIn.pickupCodeId !== null,
                 hasWarning: warningFor(rows, child.id) !== null,
-                collectors: collectorsFor(rows, checkIn.familyId),
+                collectors: collectorsFor(rows, checkIn),
               },
             ];
           })
@@ -96,11 +106,11 @@ export function createPickupRepository(store: DataStore): PickupRepository {
       });
     },
 
-    async release(actor, checkInId, collectorId) {
+    async release(actor, checkInId, collectorId, identityChecked = false) {
       assertCan(actor, "pickup.confirm");
       await store.write(actor.staffId, (tx) => {
         const checkIn = findCheckIn(tx.rows, actor, checkInId);
-        const collector = collectorsFor(tx.rows, checkIn.familyId).find((item) => item.id === collectorId);
+        const collector = collectorsFor(tx.rows, checkIn).find((item) => item.id === collectorId);
         if (!collector) throw new AppError("invalid", "Choose someone from the pickup list.");
         if (checkIn.signedOutAt) {
           // A second tap after a lost reply is fine. A different collector is not.
@@ -111,6 +121,9 @@ export function createPickupRepository(store: DataStore): PickupRepository {
           throw new AppError("conflict", "Ask the family to choose \"Collect children\" at the kiosk first.");
         }
         assertWarningSeen(tx.rows, actor, checkIn);
+        if (collector.isUnchecked && !identityChecked) {
+          throw new AppError("conflict", "Check who this person is first, then tick that you have checked.");
+        }
         tx.update("check_ins", checkInId, {
           signedOutAt: tx.now.toISOString(),
           collectedByName: collector.fullName,
@@ -128,14 +141,14 @@ export function createPickupRepository(store: DataStore): PickupRepository {
       await store.write(actor.staffId, (tx) => {
         const checkIn = findCheckIn(tx.rows, actor, checkInId);
         if (checkIn.signedOutAt) throw new AppError("conflict", "This child has already been collected.");
-        const listed = collectorsFor(tx.rows, checkIn.familyId).find((item) => item.id === collectorId);
+        const listed = collectorsFor(tx.rows, checkIn).find((item) => item.id === collectorId);
         if ((collectorId && !listed) || (!listed && !otherName.trim())) throw new AppError("invalid", "Say who is collecting.");
         if (!reason.trim()) throw new AppError("invalid", "Give a reason.");
         assertWarningSeen(tx.rows, actor, checkIn);
         tx.update("check_ins", checkInId, {
           signedOutAt: tx.now.toISOString(),
           collectedByName: listed?.fullName ?? otherName.trim(),
-          collectedByRelationship: listed?.relationship ?? "Not on the list",
+          collectedByRelationship: listed?.relationship ?? NOT_LISTED,
           releasedByStaffId: actor.staffId,
           releasedByName: actor.name,
           releaseMethod: "manual",

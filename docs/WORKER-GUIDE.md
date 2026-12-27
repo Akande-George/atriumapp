@@ -28,7 +28,7 @@
 2. Open "Pickup" in the service. Read any warning first.
 3. Look at the person. Check that they are on the list, choose their name, then "Confirm pickup".
    - **"Family is here" only means that someone typed the phone number.** It does not show who they are. You do that check.
-   - **"Not checked by a worker yet"** means the person typed in their own details. Make sure the child knows them. If they say the parent sent them, call the parent first.
+   - **"Not checked by a worker yet"** means that the person or the child was registered at the kiosk or on a phone, not by a worker. Make sure the child knows them. If they say the parent sent them, call the parent first.
 4. Hand over the child only after the screen says it is done.
 
 **Not sure, or a person not on the list?** Do not release the child. Call the HOD, who checks who the person is and writes the reason.

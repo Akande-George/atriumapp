@@ -505,10 +505,23 @@ describe("children nobody has registered, at pickup", () => {
 
   it("are marked as brought by unchecked people until a worker has released a child to them", async () => {
     await save();
-    const [first] = await waiting();
-    await t.data.pickups.release(t.actor("worker"), first.checkInId, first.collectors[0].id);
-    const [other] = await waiting();
-    expect(other.collectors.map((person) => person.isUnchecked)).toEqual([false, true]);
+    const worker = t.actor("worker");
+    const [first, other] = await waiting();
+    const release = (checked?: boolean) => t.data.pickups.release(worker, first.checkInId, first.collectors[0].id, checked);
+    // The server asks for the check. Leaving it out of the request does not get round it.
+    await expect(release()).rejects.toMatchObject(conflict);
+    await expect(release(false)).rejects.toMatchObject(conflict);
+    expect((await checkIns()).find((item) => item.id === first.checkInId)!.signedOutAt).toBeNull();
+    await release(true);
+    // The other child has not been released to anyone yet, so everyone is still unchecked for them.
+    expect((await waiting())[0].collectors.map((person) => person.isUnchecked)).toEqual([true, true]);
+    await t.data.pickups.release(worker, other.checkInId, other.collectors[0].id, true);
+    // At a later service, only the person nobody has checked is still marked.
+    const admin = t.actor("campus_admin");
+    const evening = await t.data.services.create(admin, { name: "Evening service", date: TODAY, startTime: "19:00" });
+    await t.data.attendance.mark(admin, evening, first.childId, "present");
+    const [again] = await t.data.pickups.listSignedIn(worker, evening);
+    expect(again.collectors.map((person) => person.isUnchecked)).toEqual([false, true]);
     // People added by staff never are.
     await signInAll();
     expect((await waiting()).at(-1)!.collectors.some((person) => person.isUnchecked)).toBe(false);
@@ -548,7 +561,10 @@ describe("children nobody has registered, at pickup", () => {
     await save({ phone: login.phone });
     expect(await people()).toBe(before);
     const [item] = await waiting();
-    expect(item.collectors.every((person) => !person.isUnchecked)).toBe(true);
+    // The number may be known, but nobody has checked that these children belong to it.
+    expect(item).toMatchObject({ askedByPhone: true });
+    expect(item.collectors.every((person) => person.isUnchecked)).toBe(true);
+    await expect(t.data.pickups.release(t.actor("worker"), item.checkInId, item.collectors[0].id)).rejects.toMatchObject(conflict);
     const [family] = await t.data.families.search(t.actor("worker"), login.phone);
     expect(family.childNames).toHaveLength(4);
   });
@@ -569,6 +585,14 @@ describe("children nobody has registered, at pickup", () => {
       code: "invalid",
     });
     expect(await count()).toBe(before);
+  });
+
+  it("count every form sent, also one with a mistake, before looking anyone up", async () => {
+    const [sample] = (await t.rows()).children.filter((item) => item.campusId === kiosk.campusId);
+    const here = child(sample.firstName, { lastName: sample.lastName, dateOfBirth: "1990-01-01" });
+    // The mistake is named first, so the answer does not show that this child is registered.
+    for (let index = 0; index < 10; index++) await expect(save({ children: [here] })).rejects.toMatchObject({ code: "invalid" });
+    await expect(save()).rejects.toMatchObject({ code: "rate_limited" });
   });
 
   it("need a kiosk and a service open today, and a limited number of forms", async () => {

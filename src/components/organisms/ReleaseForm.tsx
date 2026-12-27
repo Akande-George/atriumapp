@@ -18,7 +18,7 @@ type ReleaseFormProps = {
   collectors: CollectorOption[];
   hasWarning: boolean;
   viewWarning: ViewWarning;
-  release: ServerAction<{ checkInId: string; collectorId: string }>;
+  release: ServerAction<{ checkInId: string; collectorId: string; identityChecked: boolean }>;
   onReleased: () => void;
 };
 
@@ -35,7 +35,7 @@ export function ReleaseForm({ checkInId, childName, countryCode, collectors, has
       className="grid grid-cols-1 gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        run({ checkInId, collectorId });
+        run({ checkInId, collectorId, identityChecked: checked });
       }}
     >
       {hasWarning ? <PickupWarning checkInId={checkInId} viewWarning={viewWarning} onShown={() => setReady(true)} /> : null}
@@ -73,8 +73,8 @@ export function ReleaseForm({ checkInId, childName, countryCode, collectors, has
       {needsCheck ? (
         <div className="grid gap-2 rounded-xl bg-warning-soft p-4 text-warning">
           <p>
-            This person&apos;s details were typed in at the kiosk or on a phone. Make sure the child knows them. If the parent sent them, call the
-            parent first. If you are not sure, do not release the child. Ask the HOD.
+            This child or this person was registered at the kiosk or on a phone, not by a worker. Make sure the child knows them. If the parent
+            sent them, call the parent first. If you are not sure, do not release the child. Ask the HOD.
           </p>
           <label className="flex min-h-11 cursor-pointer items-center gap-3 font-medium">
             <input

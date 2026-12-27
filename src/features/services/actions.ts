@@ -90,7 +90,7 @@ export async function releaseChildAction(input: z.input<typeof releaseSchema>): 
     permission: "pickup.confirm",
     schema: releaseSchema,
     input,
-    run: (actor, { checkInId, collectorId }) => data.pickups.release(actor, checkInId, collectorId),
+    run: (actor, { checkInId, collectorId, identityChecked }) => data.pickups.release(actor, checkInId, collectorId, identityChecked),
   });
 }
 

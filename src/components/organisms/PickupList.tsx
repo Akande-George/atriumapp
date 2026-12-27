@@ -25,6 +25,7 @@ type SignedInChild = {
   classGroup: ClassGroup;
   signedInAt: string;
   requestedAt: string | null;
+  askedByPhone: boolean;
   needsCode: boolean;
   hasWarning: boolean;
   collectors: CollectorOption[];
@@ -33,7 +34,7 @@ type PickupListProps = {
   items: SignedInChild[];
   countryCode: string;
   viewWarning: ViewWarning;
-  release: ServerAction<{ checkInId: string; collectorId: string }>;
+  release: ServerAction<{ checkInId: string; collectorId: string; identityChecked: boolean }>;
   /** The HOD and admins only. */
   releaseManually?: ServerAction<ManualRelease>;
 };
@@ -73,6 +74,7 @@ export function PickupList({ items, countryCode, viewWarning, release, releaseMa
                   ) : (
                     <span className="text-muted-foreground">Signed in at {item.signedInAt}</span>
                   )}
+                  {item.requestedAt && item.askedByPhone ? <span>Phone number only, no code</span> : null}
                   {item.hasWarning ? <StatusDot tone="danger" label="Pickup warning" className="font-medium text-destructive" /> : null}
                 </p>
               </div>
