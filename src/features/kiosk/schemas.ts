@@ -57,7 +57,10 @@ export const pickupRegistrationSchema = z
 export type PickupRegistrationValues = z.input<typeof pickupRegistrationSchema>;
 export type PickupRegistrationOutput = z.output<typeof pickupRegistrationSchema>;
 
-/** What the repository needs. Someone the parent sent cannot add others to the list. */
+/** Only a mother or father may say who else can collect. */
+export const isParent = (relation: string) => relation === "Mother" || relation === "Father";
+
+/** What the repository needs. People added by anyone but a parent are left out. */
 export function toPickupRegistration({ phone, name, children, isKnown, relation, ...value }: PickupRegistrationOutput) {
   const isSent = relation === "pickup";
   return {
@@ -69,7 +72,7 @@ export function toPickupRegistration({ phone, name, children, isKnown, relation,
       : {
           relationship: isSent ? value.relationship : relation,
           parent: isSent ? { name: value.parentName, phone: value.parentPhone } : null,
-          pickups: isSent ? [] : value.pickups,
+          pickups: isParent(relation) ? value.pickups : [],
         },
   };
 }

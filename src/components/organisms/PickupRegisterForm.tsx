@@ -8,7 +8,7 @@ import { SelectField } from "@/components/molecules/SelectField";
 import { TextField } from "@/components/molecules/TextField";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
-import { pickupRegistrationSchema, type PickupRegistrationOutput, type PickupRegistrationValues } from "@/features/kiosk/schemas";
+import { isParent, pickupRegistrationSchema, type PickupRegistrationOutput, type PickupRegistrationValues } from "@/features/kiosk/schemas";
 import { useAction } from "@/hooks/use-action";
 import type { ServerAction } from "@/lib/action-result";
 
@@ -138,8 +138,8 @@ export function PickupRegisterForm({ phone, isKnown, services, today, register: 
             placeholder="Choose one"
             options={RELATIONS}
             error={errors.relation?.message}
-            // Someone sent to collect cannot name others, so any typed before changing the answer are dropped.
-            {...register("relation", { onChange: (event) => event.target.value === "pickup" && pickups.replace([]) })}
+            // Only a parent can name others, so any typed before changing the answer are dropped.
+            {...register("relation", { onChange: (event) => !isParent(event.target.value) && pickups.replace([]) })}
           />
         )}
         {isSent ? (
@@ -164,7 +164,7 @@ export function PickupRegisterForm({ phone, isKnown, services, today, register: 
         ) : null}
       </fieldset>
 
-      {isKnown || isSent ? null : (
+      {isKnown || !isParent(relation) ? null : (
         <div className="grid grid-cols-1 gap-4">
           <div>
             <h2 className="text-lg font-semibold">Who else may collect them? (optional)</h2>

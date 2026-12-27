@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { PickupRegistration } from "@/data/contracts";
+import { toPickupRegistration } from "@/features/kiosk/schemas";
 import type { Actor, Id, Role } from "@/types";
 import { createTestData, forbidden, notFound, TODAY, type TestData } from "./helpers";
 
@@ -525,6 +526,14 @@ describe("children nobody has registered, at pickup", () => {
     // People added by staff never are.
     await signInAll();
     expect((await waiting()).at(-1)!.collectors.some((person) => person.isUnchecked)).toBe(false);
+  });
+
+  it("take other people who may collect from a mother or father only", () => {
+    const answers = { serviceId, phone: PHONE, isKnown: false, name: "Robin", relationship: "", parentName: "", parentPhone: "", consent: true };
+    const pickups = input().family!.pickups;
+    const added = (relation: "Mother" | "Father" | "Guardian" | "pickup") =>
+      toPickupRegistration({ ...answers, relation, children: input().children, pickups }).family!.pickups.length;
+    expect([added("Mother"), added("Father"), added("Guardian"), added("pickup")]).toEqual([1, 1, 0, 0]);
   });
 
   it("stay unchecked after a manual release to someone who is not on the list", async () => {

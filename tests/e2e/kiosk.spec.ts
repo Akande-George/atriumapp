@@ -220,7 +220,15 @@ test("a first-time parent signs children out with a phone number, and registers 
   await page.getByRole("button", { name: "Add another child" }).click();
   await fillChild(page, "Child 2", "Kito");
   await page.getByLabel("Your full name").fill("Robin Mockperson");
-  await page.getByLabel("Who are you to them?").selectOption("Mother");
+  const relation = page.getByLabel("Who are you to them?");
+  const others = page.getByRole("heading", { name: /Who else may collect them/ });
+  await expect(others).toHaveCount(0);
+  for (const parent of ["Father", "Mother"]) {
+    await relation.selectOption("Guardian");
+    await expect(others).toHaveCount(0);
+    await relation.selectOption(parent);
+    await expect(others).toBeVisible();
+  }
   await page.getByRole("button", { name: "Add someone who may collect" }).click();
   const person = page.getByRole("group", { name: "Person 1" });
   await person.getByLabel("Full name").fill("Sam Example");
