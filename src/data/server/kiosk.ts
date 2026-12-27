@@ -5,9 +5,10 @@ import { AppError, notFoundError } from "@/lib/errors";
 import { assertCan, campusOf } from "@/lib/permissions";
 import { normalisePhone } from "@/lib/phone";
 import { hashPin, verifyPin } from "@/lib/pin";
-import type { Actor, AttendanceSource, Child, Family, Id, Service } from "@/types";
+import type { Actor, AttendanceSource, Child, Family, Id, PickupCode, Service } from "@/types";
 import { campusRow, canSeeChild, childName, findFamily, todayAt } from "./access";
 import { signIn } from "./attendance";
+import { savePin } from "./families";
 import { addTry, dailyFamilyKey, dailyLoginKey, PHONE_DEVICE, triesUsed } from "./limits";
 import { findService } from "./services";
 import type { DataStore, Transaction } from "./store";
@@ -169,6 +170,23 @@ function checkLogin(tx: Transaction, actor: Actor, campusId: Id, { phone: typed,
   return locked === families.length ? lockedLogin() : wrongLogin();
 }
 
+/** Finds an open pickup code. Every wrong one counts towards the limits, so nobody can guess. The problem is returned, as above. */
+function checkCode(tx: Transaction, actor: Actor, campusId: Id, code: string, wrongCode: string, fits: (found: PickupCode) => boolean = () => true) {
+  const { rows } = tx;
+  const key = `code:${actor.deviceId}`;
+  const isPhone = actor.deviceId.startsWith(PHONE_DEVICE);
+  const campusKey = isPhone ? `code-phones:${campusId}` : `code:${campusId}`;
+  const campusLimit = isPhone ? WRONG_CODES_ALL_PHONES : WRONG_CODES_PER_CAMPUS;
+  if (triesUsed(rows, key, tx.now) >= WRONG_CODES_PER_DEVICE || triesUsed(rows, campusKey, tx.now) >= campusLimit) {
+    return isPhone ? phonesLimit() : deviceLimit();
+  }
+  const found = rows.pickup_codes.find((item) => item.campusId === campusId && item.code === code && item.status === "open");
+  if (found && fits(found)) return found;
+  addTry(tx, key, DEVICE_WINDOW_MINUTES);
+  addTry(tx, campusKey, DEVICE_WINDOW_MINUTES);
+  return new AppError("invalid", wrongCode);
+}
+
 export function createKioskRepository(store: DataStore): KioskRepository {
   /** Saves counts of wrong tries first, then reports the problem. */
   async function attempt<Result>(actor: Actor, run: (tx: Transaction, campusId: Id) => Result | AppError): Promise<Result> {
@@ -208,19 +226,8 @@ export function createKioskRepository(store: DataStore): KioskRepository {
     requestPickup: async (actor, code) =>
       attempt(actor, (tx, campusId) => {
         const { rows } = tx;
-        const key = `code:${actor.deviceId}`;
-        const isPhone = actor.deviceId.startsWith(PHONE_DEVICE);
-        const campusKey = isPhone ? `code-phones:${campusId}` : `code:${campusId}`;
-        const campusLimit = isPhone ? WRONG_CODES_ALL_PHONES : WRONG_CODES_PER_CAMPUS;
-        if (triesUsed(rows, key, tx.now) >= WRONG_CODES_PER_DEVICE || triesUsed(rows, campusKey, tx.now) >= campusLimit) {
-          return isPhone ? phonesLimit() : deviceLimit();
-        }
-        const found = rows.pickup_codes.find((item) => item.campusId === campusId && item.code === code && item.status === "open");
-        if (!found) {
-          addTry(tx, key, DEVICE_WINDOW_MINUTES);
-          addTry(tx, campusKey, DEVICE_WINDOW_MINUTES);
-          return new AppError("invalid", "That code is not right. Check it, or ask someone at the desk.");
-        }
+        const found = checkCode(tx, actor, campusId, code, "That code is not right. Check it, or ask someone at the desk.");
+        if (found instanceof AppError) return found;
         const waiting = rows.check_ins.filter((item) => item.pickupCodeId === found.id && !item.signedOutAt);
         if (waiting.length === 0) return new AppError("conflict", "None of your children are signed in. Please ask someone at the desk.");
         for (const checkIn of waiting) {
@@ -231,6 +238,31 @@ export function createKioskRepository(store: DataStore): KioskRepository {
           return child?.preferredName ?? child?.firstName ?? "";
         };
         return { firstNames: waiting.map((item) => firstName(item.childId)) };
+      }),
+
+    setFirstPin: async (actor, { phone: typed, code, pin }) =>
+      attempt(actor, (tx, campusId) => {
+        const { rows } = tx;
+        const phone = normalisePhone(typed, campusRow(rows, campusId).phoneCountryCode);
+        const today = todayAt(rows, campusId, tx.now);
+        // One answer for a wrong number, a wrong code and an old code, so none of them can be checked alone here.
+        const found = checkCode(
+          tx,
+          actor,
+          campusId,
+          code,
+          "That phone number and pickup code do not match. Check them, or ask someone at the desk.",
+          (item) =>
+            rows.guardians.some((person) => person.familyId === item.familyId && person.phone === phone) &&
+            rows.services.some((service) => service.id === item.serviceId && service.status === "open" && service.date === today),
+        );
+        if (found instanceof AppError) return found;
+        if (!rows.check_ins.some((item) => item.pickupCodeId === found.id && !item.signedOutAt)) {
+          return new AppError("conflict", "None of your children are signed in. Please ask someone at the desk.");
+        }
+        const family = tx.find("families", found.familyId);
+        if (family.pinHash) return new AppError("conflict", "Your family already has a PIN. If you have forgotten it, ask the HOD for a new one.");
+        savePin(tx, actor, family, pin, "First family PIN set by a parent");
       }),
 
     async family(actor, pass) {

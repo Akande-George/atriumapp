@@ -271,6 +271,7 @@ beforeEach(async () => {
       findChildren: { refused: (a) => data.kiosk.findChildren(a, openService, { phone, pin: "1200" }) },
       signIn: { refused: (a) => data.kiosk.signIn(a, openService, { phone, pin: "1200" }, [foreignChild.id]) },
       family: { nothingForeign: (a) => data.kiosk.family(a, { pickupCodeId: foreignCode.id, code: foreignCode.code }) },
+      setFirstPin: { refused: (a) => data.kiosk.setFirstPin(a, { phone, code: foreignCode.code, pin: "9753" }), as: "invalid" },
       // Checked on its own below, because a wrong code is "invalid", not "not found".
       requestPickup: { nothingForeign: (a) => data.kiosk.requestPickup(a, code!).catch(() => null) },
     },

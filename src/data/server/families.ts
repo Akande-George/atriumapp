@@ -4,13 +4,25 @@ import { AppError, forbiddenError, notFoundError } from "@/lib/errors";
 import { assertCan, can, campusOf } from "@/lib/permissions";
 import { phoneMatches } from "@/lib/phone";
 import { hashPin } from "@/lib/pin";
-import type { Actor, Id } from "@/types";
+import type { Actor, Family, Id } from "@/types";
 import { campusRow, canSeeChild, childName, findFamily, primaryGuardian, toPhone } from "./access";
 import { audit } from "./audit";
 import { clearTries, dailyFamilyKey, dailyLoginKey } from "./limits";
 import type { DataStore, Transaction } from "./store";
 
 const MAX_RESULTS = 20;
+
+/** Saves a PIN and ends any lock left by wrong tries. The caller has checked who is asking. */
+export function savePin(tx: Transaction, actor: Actor, family: Family, pin: string, detail: string): void {
+  if (!/^\d{4}$/.test(pin)) throw new AppError("invalid", "The PIN must be 4 digits.");
+  if (isEasyPin(pin)) throw new AppError("invalid", EASY_PIN_MESSAGE);
+  for (const { phone } of [...tx.rows.guardians, ...tx.rows.authorised_pickups].filter((item) => item.familyId === family.id)) {
+    clearTries(tx, dailyLoginKey(family.campusId, phone));
+  }
+  clearTries(tx, dailyFamilyKey(family.id));
+  tx.update("families", family.id, { pinHash: hashPin(pin), pinFailedCount: 0, pinLockedUntil: null });
+  audit(tx, actor, "family.updated", { campusId: family.campusId, entityId: family.id, detail });
+}
 
 export function createFamilyRepository(store: DataStore, removeFile: (id: Id) => Promise<void>): FamilyRepository {
   function change<Result>(actor: Actor, detail: string, run: (tx: Transaction) => { familyId: Id; result: Result }): Promise<Result> {
@@ -134,17 +146,10 @@ export function createFamilyRepository(store: DataStore, removeFile: (id: Id) =>
 
     async setPin(actor, familyId, pin) {
       assertCan(actor, "children.register");
-      if (!/^\d{4}$/.test(pin)) throw new AppError("invalid", "The PIN must be 4 digits.");
       await store.write(actor.staffId, (tx) => {
         const family = findFamily(tx.rows, actor, familyId);
         if (family.pinHash && !can(actor, "children.manage")) throw forbiddenError();
-        if (isEasyPin(pin)) throw new AppError("invalid", EASY_PIN_MESSAGE);
-        for (const { phone } of [...tx.rows.guardians, ...tx.rows.authorised_pickups].filter((item) => item.familyId === familyId)) {
-          clearTries(tx, dailyLoginKey(family.campusId, phone));
-        }
-        clearTries(tx, dailyFamilyKey(familyId));
-        tx.update("families", familyId, { pinHash: hashPin(pin), pinFailedCount: 0, pinLockedUntil: null });
-        audit(tx, actor, "family.updated", { campusId: family.campusId, entityId: familyId, detail: "Family PIN set" });
+        savePin(tx, actor, family, pin, "Family PIN set");
       });
     },
 

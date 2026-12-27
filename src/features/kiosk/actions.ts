@@ -5,7 +5,7 @@ import { data } from "@/data";
 import type { KioskChild, SignInOption } from "@/data/contracts";
 import { runAction } from "@/features/action";
 import type { ActionResult } from "@/lib/action-result";
-import { deskSignInSchema, familyLoginSchema, kioskSignInSchema, pickupCodeSchema, signInOptionsSchema } from "./schemas";
+import { deskSignInSchema, familyLoginSchema, firstPinSchema, kioskSignInSchema, pickupCodeSchema, signInOptionsSchema } from "./schemas";
 
 export async function findChildrenAction(input: z.input<typeof familyLoginSchema>): Promise<ActionResult<KioskChild[]>> {
   return runAction({
@@ -37,6 +37,16 @@ export async function requestPickupAction(input: z.input<typeof pickupCodeSchema
     input,
     changesPage: false,
     run: (actor, { code }) => data.kiosk.requestPickup(actor, code),
+  });
+}
+
+export async function setFirstPinAction(input: z.input<typeof firstPinSchema>): Promise<ActionResult> {
+  return runAction({
+    permission: "kiosk.use",
+    schema: firstPinSchema,
+    input,
+    changesPage: false,
+    run: (actor, details) => data.kiosk.setFirstPin(actor, details),
   });
 }
 

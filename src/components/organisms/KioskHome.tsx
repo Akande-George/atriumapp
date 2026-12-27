@@ -1,9 +1,10 @@
 "use client";
 
-import { LogInIcon, LogOutIcon } from "lucide-react";
+import { KeyRoundIcon, LogInIcon, LogOutIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { CheckInPanel, type CheckInActions } from "@/components/organisms/CheckInPanel";
 import { CollectPanel } from "@/components/organisms/CollectPanel";
+import { FirstPinPanel } from "@/components/organisms/FirstPinPanel";
 import { Button } from "@/components/ui/button";
 import type { ServerAction } from "@/lib/action-result";
 
@@ -11,6 +12,7 @@ type KioskService = { id: string; name: string; startTime: string; canSignIn: bo
 type KioskHomeProps = CheckInActions & {
   services: KioskService[];
   requestPickup: ServerAction<{ code: string }, { firstNames: string[] }>;
+  setFirstPin: ServerAction<{ phone: string; code: string; pin: string }>;
   /** True on a parent's own phone. */
   ownPhone?: boolean;
   /** Announcements shown again to a parent who is collecting. */
@@ -19,8 +21,8 @@ type KioskHomeProps = CheckInActions & {
   children?: ReactNode;
 };
 
-export function KioskHome({ services, findChildren, signIn, requestPickup, ownPhone, notices, children }: KioskHomeProps) {
-  const [screen, setScreen] = useState<{ name: "start" | "choose" | "collect" } | { name: "signIn"; serviceId: string }>({ name: "start" });
+export function KioskHome({ services, findChildren, signIn, requestPickup, setFirstPin, ownPhone, notices, children }: KioskHomeProps) {
+  const [screen, setScreen] = useState<{ name: "start" | "choose" | "collect" | "firstPin" } | { name: "signIn"; serviceId: string }>({ name: "start" });
   const start = () => setScreen({ name: "start" });
   const today = services.filter((service) => service.canSignIn);
 
@@ -28,6 +30,7 @@ export function KioskHome({ services, findChildren, signIn, requestPickup, ownPh
     return <CheckInPanel serviceId={screen.serviceId} findChildren={findChildren} signIn={signIn} onDone={start} ownPhone={ownPhone} />;
   }
   if (screen.name === "collect") return <CollectPanel requestPickup={requestPickup} onDone={start} ownPhone={ownPhone} notices={notices} />;
+  if (screen.name === "firstPin") return <FirstPinPanel setFirstPin={setFirstPin} onDone={start} ownPhone={ownPhone} />;
   if (screen.name === "choose") {
     return (
       <div key="choose" className="page-enter grid gap-4">
@@ -67,6 +70,12 @@ export function KioskHome({ services, findChildren, signIn, requestPickup, ownPh
             <LogOutIcon aria-hidden />
             Collect children
           </Button>
+          {today.length > 0 ? (
+            <Button size="kiosk" variant="ghost" className="sm:col-span-2" onClick={() => setScreen({ name: "firstPin" })}>
+              <KeyRoundIcon aria-hidden />
+              Set my family PIN
+            </Button>
+          ) : null}
         </div>
       ) : null}
       {children}

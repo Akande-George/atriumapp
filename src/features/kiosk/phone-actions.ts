@@ -6,7 +6,7 @@ import type { KioskChild } from "@/data/contracts";
 import { runAction } from "@/features/action";
 import type { ActionResult } from "@/lib/action-result";
 import { AppError } from "@/lib/errors";
-import { familyLoginSchema, kioskSignInSchema, pickupCodeSchema } from "./schemas";
+import { familyLoginSchema, firstPinSchema, kioskSignInSchema, pickupCodeSchema } from "./schemas";
 
 /** For a parent's own phone. The scan says which kiosk, and so which campus, never the browser. */
 const visitor = {
@@ -46,6 +46,16 @@ export async function phoneRequestPickupAction(input: z.input<typeof pickupCodeS
     input,
     changesPage: false,
     run: (actor, { code }) => data.kiosk.requestPickup(actor, code),
+  });
+}
+
+export async function phoneSetFirstPinAction(input: z.input<typeof firstPinSchema>): Promise<ActionResult> {
+  return runAction({
+    ...visitor,
+    schema: firstPinSchema,
+    input,
+    changesPage: false,
+    run: (actor, details) => data.kiosk.setFirstPin(actor, details),
   });
 }
 

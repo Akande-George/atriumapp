@@ -8,7 +8,8 @@ import type { TooltipValueType } from "recharts"
 // Format: { THEME_NAME: CSS_SELECTOR }
 const THEMES = { light: "", dark: ".dark" } as const
 
-const INITIAL_DIMENSION = { width: 320, height: 200 } as const
+// Narrower than any phone. The chart is drawn once at this size before it is measured, and must not widen the page.
+const INITIAL_DIMENSION = { width: 200, height: 200 } as const
 type TooltipNameType = number | string
 
 export type ChartConfig = Record<

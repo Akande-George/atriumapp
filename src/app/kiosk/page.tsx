@@ -7,7 +7,7 @@ import { KioskTemplate } from "@/components/templates/KioskTemplate";
 import { Button } from "@/components/ui/button";
 import { data } from "@/data";
 import { signOutAction } from "@/features/auth/actions";
-import { findChildrenAction, kioskSignInAction, requestPickupAction } from "@/features/kiosk/actions";
+import { findChildrenAction, kioskSignInAction, requestPickupAction, setFirstPinAction } from "@/features/kiosk/actions";
 import { scanAddress } from "@/features/kiosk/scan-address";
 import { requireCampusPage } from "@/features/session";
 import { campusSlug } from "@/lib/campus-link";
@@ -39,6 +39,7 @@ export default async function KioskPage() {
         findChildren={findChildrenAction}
         signIn={kioskSignInAction}
         requestPickup={requestPickupAction}
+        setFirstPin={setFirstPinAction}
         notices={notices}
       >
         {address ? <ScanCard address={address} /> : null}

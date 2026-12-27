@@ -165,6 +165,12 @@ test("someone can check the password they typed, and it starts hidden", async ({
 });
 
 test("a head admin opens a campus from its card", async ({ page }) => {
+  // The card shows the last 7 days. On a Sunday the starting data has no service in them, so this makes one.
+  await signIn(page, "Ilorin", "Campus admin");
+  await openService(page);
+  await page.getByRole("button", { name: "Close service" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Close service" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.setViewportSize({ width: 360, height: 740 });
   await signIn(page, "All campuses", "Head admin");
   const campuses = page.getByRole("region", { name: "Campuses" });

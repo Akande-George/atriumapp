@@ -127,6 +127,69 @@ test("a parent who is collecting sees the announcements for parents, at the kios
   await phone.context().close();
 });
 
+test("a new family sets its own first PIN with the code from the desk, then signs in with it", async ({ page, browser }) => {
+  await signIn(page, "Ilorin", "Campus admin");
+  await openService(page);
+  const register = async (firstName: string, phone: string) => {
+    await page.goto("/children/register");
+    await page.getByLabel("First name").fill(firstName);
+    await page.getByLabel("Last name").fill("Mockperson");
+    await page.getByLabel("Date of birth").fill(`${new Date().getFullYear() - 5}-01-01`);
+    await page.getByLabel("Parent name").fill(`Parent of ${firstName}`);
+    await page.getByLabel("Parent phone").fill(phone);
+    await page.getByLabel(/The parent agrees/).check();
+    await page.getByRole("button", { name: "Register child" }).click();
+    await expect(page.getByRole("heading", { name: `${firstName} Mockperson` })).toBeVisible();
+    await page.goto("/sign-in");
+    await page.getByLabel("Find a family").fill(phone);
+    await page.getByRole("button", { name: "Search" }).click();
+    await page.getByRole("button", { name: new RegExp(`Parent of ${firstName}`) }).click();
+    await expect(page.getByText(/The parent can choose one at the kiosk/)).toBeVisible();
+    await page.getByRole("checkbox").check();
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    return readCode(page);
+  };
+  const setPin = async (screen: Page, phone: string, code: string) => {
+    await screen.getByRole("button", { name: "Set my family PIN" }).click();
+    await expect(screen.getByRole("heading", { name: "Set your family PIN" })).toBeVisible();
+    await expectNoOverflow(screen);
+    await expectAccessible(screen);
+    await screen.getByLabel("Your phone number").fill(phone);
+    await screen.getByLabel("Today's pickup code").fill(code);
+    await screen.getByLabel("Choose a 4-digit PIN").fill("4826");
+    await screen.getByLabel("Type the PIN again").fill("4827");
+    await expect(screen.getByText("The two PINs are not the same.")).toBeVisible();
+    await expect(screen.getByRole("button", { name: "Save PIN" })).toBeDisabled();
+    await screen.getByLabel("Type the PIN again").fill("4826");
+    await screen.getByRole("button", { name: "Save PIN" }).click();
+  };
+  const [first, second] = ["0800 555 0011", "0800 555 0012"];
+  const firstCode = await register("Zuri", first);
+  const secondCode = await register("Kito", second);
+
+  await change(page, "Kiosk");
+  await setPin(page, second, firstCode);
+  await expect(page.getByText("That phone number and pickup code do not match.")).toBeVisible();
+  await page.getByLabel("Your phone number").fill(first);
+  await page.getByRole("button", { name: "Save PIN" }).click();
+  await expect(page.getByRole("heading", { name: "Your PIN is saved" })).toBeVisible();
+  await expectAccessible(page);
+  expect(page.url()).toMatch(/\/kiosk$/);
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByLabel("Your phone number").fill(first);
+  await page.getByLabel("Your family PIN").fill("4826");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Hello" })).toBeVisible();
+  await expect(page.getByText("Zuri")).toBeVisible();
+
+  await page.reload();
+  const phone = await scan(page, browser);
+  await setPin(phone, second, secondCode);
+  await expect(phone.getByRole("heading", { name: "Your PIN is saved" })).toBeVisible();
+  await phone.context().close();
+});
+
 test("someone who may collect signs the children in with a new family PIN", async ({ page }) => {
   await signIn(page, "Ilorin", "Campus admin");
   await openService(page);

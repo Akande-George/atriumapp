@@ -86,6 +86,7 @@
 - **Campus isolation:** `tests/unit/campus-isolation.test.ts` calls every repository method as each Lagos role with Ilorin's ids. A new method without an entry there fails the type check.
 - **Security review in phase 10** found nothing critical and no way to another campus's records. Its six smaller findings were fixed, each with a test except the greeting in the worker's WhatsApp link.
 - **Family PIN guessing:** 5 wrong tries lock for 10 minutes. 15 in a day lock that phone number, and the family whichever of its numbers was used, until the next day, or until the HOD or an admin sets a new PIN. PINs such as 0000 and 1234 are refused.
+- **A parent can set the first family PIN** (`kiosk.setFirstPin`, `FirstPinPanel`) at the kiosk or on their phone, with their own number and the pickup code from the desk. The code shows that a worker has met the family. It must be from a service that is open today, with a child still signed in. It never replaces a PIN. Wrong tries share the pickup code limits, and a wrong number and a wrong code give one answer. It is in the audit log as "family.updated". No migration was needed.
 - **Report downloads** use `download`, which writes to the audit log. Service names and lesson topics are checked for children's names when a report is submitted.
 - **Campus names** that would share one parents' page address are refused.
 - **No logo picture for now:** the orange arch was removed on request on 23 December 2026, from the app and the PDFs. The name "Atrium" stays. To add a logo later, change `Logo.tsx` and `PdfPage.tsx`.
@@ -118,6 +119,7 @@
 - A child cannot be saved without data consent. A photo needs photo consent, and refusing it later deletes the photo.
 - Opening care notes or the edit page is written to the audit log.
 - Workers can set a family's first PIN. Only the HOD and admins can replace one.
+- Only a parent on the family's list can set the first PIN by themselves. Someone who may only collect cannot, though the PIN works for them afterwards. The parent types the PIN twice, because only staff can replace it.
 - A child kept in a class on purpose after a birthday stays off the move-up list.
 - The export leaves out care notes.
 - The children table shows the parent's phone number under "Contact", as a link to call. Phones show rows without it; the number is on the child's page.
@@ -197,6 +199,7 @@ Use a test project, never the real one. There are no ready-made records, so firs
 26. As head admin on "All campuses", open "Reports", then "Overall report". Start it for last week, finish it and choose "Share"
 
 27. At the kiosk, enter a wrong PIN 5 times. It locks for 10 minutes
+    - Register a first-timer with a new phone number, sign them in under "Sign-in" and note the code. At the kiosk, choose "Set my family PIN" and use that number and code. Then choose "Sign in" with the new PIN
 28. Open a register and mark a child using only the Tab and Enter keys
 
 29. As campus admin, open a service, choose "Schedule", then "Change schedule". Choose "Add people" on Masterpiece 1, search, tick two workers and add them together. Put another at reception. Fill in the team and dress code, then "Download PDF"

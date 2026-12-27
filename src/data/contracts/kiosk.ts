@@ -15,6 +15,8 @@ export interface KioskRepository {
   signIn(actor: Actor, serviceId: Id, login: FamilyLogin, childIds: Id[]): Promise<{ code: string | null; pickupCodeId: Id }>;
   /** Asks a worker to bring the children. It never signs a child out. */
   requestPickup(actor: Actor, code: string): Promise<{ firstNames: string[] }>;
+  /** For a parent whose family has no PIN. Needs their own number and the pickup code they were given today. Staff replace a PIN. */
+  setFirstPin(actor: Actor, input: FamilyLogin & { code: string }): Promise<void>;
   /** For the phone that was given the code. Null once everyone is collected or the service is closed. */
   family(actor: Actor, pass: FamilyPass): Promise<{ children: KioskChild[]; pickupAsked: boolean } | null>;
 }

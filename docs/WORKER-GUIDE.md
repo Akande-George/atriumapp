@@ -10,6 +10,7 @@
 ## When a family arrives
 
 1. At the kiosk, the parent enters their phone number and family PIN, then chooses the children.
+   - No PIN yet? Sign the family in under "Sign-in" and give the parent the pickup code. They can then choose "Set my family PIN" at the kiosk, or on their phone after scanning the QR code.
 2. A **pickup code** appears. The parent must keep it. A photo of the screen is fine.
 3. **First visit, or no PIN?** Send them to reception, where a worker opens "Sign-in". Search first, in case the family is already there. If not, choose "Register first-timer".
 

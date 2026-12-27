@@ -80,7 +80,7 @@ export function DeskSignIn({ services, countryCode, searchFamilies, loadOptions,
               <ChildPicker items={options.children} chosen={chosen} onChange={setChosen} />
               {options.hasPin ? null : (
                 <p className="text-sm text-muted-foreground">
-                  This family has no kiosk PIN yet.{" "}
+                  This family has no kiosk PIN yet. The parent can choose one at the kiosk with the pickup code, or you can help them now.{" "}
                   <Link href={`/families/${family.id}`} className="font-medium text-foreground underline underline-offset-4">
                     Set a PIN
                   </Link>

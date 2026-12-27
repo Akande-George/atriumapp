@@ -136,6 +136,117 @@ describe("the family PIN", () => {
   });
 });
 
+describe("a family's first PIN, set by a parent", () => {
+  const mine = { phone: "0800 555 0011", pin: "4826" };
+  const message = "That phone number and pickup code do not match. Check them, or ask someone at the desk.";
+  const mismatch = { code: "invalid", message };
+  let familyId: Id;
+  const familyRow = async () => (await t.rows()).families.find((item) => item.id === familyId)!;
+  /** Signed in at the desk, as a family without a PIN must be. */
+  const deskCode = async (service = serviceId) => {
+    const worker = t.actor("worker");
+    const { children } = await t.data.signIns.options(worker, service, familyId);
+    return (await t.data.signIns.signIn(worker, service, familyId, children.map((child) => child.id))).code!;
+  };
+  const setPin = (code: string, more = {}, actor = kiosk) => t.data.kiosk.setFirstPin(actor, { ...mine, code, ...more });
+
+  beforeEach(async () => {
+    const details = {
+      otherName: null,
+      preferredName: null,
+      lastName: "Mockperson",
+      dateOfBirth: "2022-01-01",
+      gender: null,
+      homeAddress: null,
+      school: null,
+      dateJoined: TODAY,
+    };
+    const care = {
+      allergies: null,
+      medicalNotes: null,
+      specialNeeds: null,
+      emergencyContactName: null,
+      emergencyContactPhone: null,
+      doNotReleaseTo: null,
+    };
+    const parent = { parentName: "Robin Mockperson", relationship: "Aunt", phone: mine.phone };
+    const common = { ...details, classId: null, classReason: null, care, family: parent, photoConsent: null, consentGivenBy: "Robin Mockperson" };
+    await t.data.children.createMany(t.actor("campus_admin"), [
+      { ...common, firstName: "Zuri" },
+      { ...common, firstName: "Kito", dateOfBirth: "2020-01-01" },
+    ]);
+    [{ id: familyId }] = await t.data.families.search(t.actor("worker"), mine.phone);
+    expect((await familyRow()).pinHash).toBeNull();
+  });
+
+  it("works with their number and today's code, and then signs them in", async () => {
+    await setPin(await deskCode());
+    await expect(familyChildren(mine)).resolves.toHaveLength(2);
+    const log = (await t.rows()).audit_logs.at(-1)!;
+    expect(log).toMatchObject({ action: "family.updated", entityId: familyId, actorRole: "kiosk", detail: "First family PIN set by a parent" });
+    expect(JSON.stringify(log)).not.toContain(mine.pin);
+  });
+
+  it("never replaces a PIN", async () => {
+    const code = await deskCode();
+    await setPin(code);
+    const { pinHash } = await familyRow();
+    await expect(setPin(code, { pin: "7391" })).rejects.toMatchObject(conflict);
+    expect((await familyRow()).pinHash).toBe(pinHash);
+  });
+
+  it("gives one answer for a wrong number, a wrong code, and someone who may only collect", async () => {
+    const code = await deskCode();
+    const collector = { fullName: "Sam Example", relationship: "Uncle", phone: "0800 555 0012" };
+    await t.data.families.savePickup(t.actor("campus_admin"), familyId, null, collector);
+    for (const phone of [second.phone, "0800 555 9999", "12", collector.phone]) await expect(setPin(code, { phone })).rejects.toMatchObject(mismatch);
+    await expect(setPin(code === "0000" ? "0001" : "0000")).rejects.toMatchObject(mismatch);
+    expect((await familyRow()).pinHash).toBeNull();
+  });
+
+  it("stops guessing, and shares the limit with collecting", async () => {
+    const code = await deskCode();
+    for (let index = 0; index < 10; index++) await setPin(code, { phone: second.phone }).catch(() => undefined);
+    await expect(setPin(code)).rejects.toMatchObject({ code: "rate_limited" });
+    await expect(t.data.kiosk.requestPickup(kiosk, code)).rejects.toMatchObject({ code: "rate_limited" });
+    expect((await familyRow()).pinHash).toBeNull();
+  });
+
+  it("needs a code from today, while a child is still here", async () => {
+    const admin = t.actor("campus_admin");
+    const code = await deskCode();
+    t.clock.set(new Date("2027-03-11T10:00:00.000Z"));
+    await expect(setPin(code)).rejects.toMatchObject(mismatch);
+    inMinutes(0);
+    for (const { childId } of await checkIns()) await t.data.attendance.mark(admin, serviceId, childId, null);
+    await expect(setPin(code)).rejects.toMatchObject(conflict);
+    await t.data.services.close(admin, serviceId);
+    await expect(setPin(code)).rejects.toMatchObject(mismatch);
+    expect((await familyRow()).pinHash).toBeNull();
+  });
+
+  it("refuses easy PINs, other roles and another campus's kiosk", async () => {
+    const code = await deskCode();
+    await expect(setPin(code, { pin: "1234" })).rejects.toMatchObject({ code: "invalid" });
+    await expect(setPin(code, { pin: "12" })).rejects.toMatchObject({ code: "invalid" });
+    for (const role of ["church_admin", "campus_admin", "hod", "worker"] as Role[]) {
+      await expect(setPin(code, {}, t.actor(role))).rejects.toMatchObject(forbidden);
+    }
+    await expect(setPin(code, {}, t.actor("kiosk", "Lagos"))).rejects.toMatchObject(mismatch);
+    expect((await familyRow()).pinHash).toBeNull();
+  });
+
+  it("ends the day's lock left by tries made before there was a PIN", async () => {
+    for (const start of [0, 11, 22]) {
+      inMinutes(start);
+      for (let index = 0; index < 5; index++) await familyChildren(mine).catch(() => undefined);
+    }
+    await expect(familyChildren(mine)).rejects.toMatchObject({ code: "locked" });
+    await setPin(await deskCode());
+    await expect(familyChildren(mine)).resolves.toHaveLength(2);
+  });
+});
+
 describe("limits for each device", () => {
   it("stops too many phone lookups, without stopping another kiosk", async () => {
     const [child] = await familyChildren();

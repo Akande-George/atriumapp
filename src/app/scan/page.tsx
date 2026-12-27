@@ -11,6 +11,7 @@ import {
   phoneCollectAction,
   phoneFindChildrenAction,
   phoneRequestPickupAction,
+  phoneSetFirstPinAction,
   phoneSignInAction,
 } from "@/features/kiosk/phone-actions";
 import { campusSlug } from "@/lib/campus-link";
@@ -48,6 +49,7 @@ export default async function ScanPage() {
       findChildren={phoneFindChildrenAction}
       signIn={phoneSignInAction}
       requestPickup={phoneRequestPickupAction}
+      setFirstPin={phoneSetFirstPinAction}
       notices={notices}
     />
   ) : null;
