@@ -18,6 +18,8 @@ type FamilyRegisterFormProps<Family> = {
   isKnown: boolean;
   today: string;
   register: ServerAction<FamilyRegistrationValues, Family>;
+  /** Given when the form was opened before a number was checked. The form then asks for the number too. */
+  onPhoneChange?: (phone: string) => void;
   onSaved: (family: Family) => void;
   onBack: () => void;
 };
@@ -32,7 +34,8 @@ const RELATIONS = [
 ];
 
 /** For children nobody has registered yet. The parent, or the person with them, fills it in on their own phone. */
-export function FamilyRegisterForm<Family>({ phone, isKnown, today, register: save, onSaved, onBack }: FamilyRegisterFormProps<Family>) {
+export function FamilyRegisterForm<Family>(props: FamilyRegisterFormProps<Family>) {
+  const { phone, isKnown, today, register: save, onPhoneChange, onSaved, onBack } = props;
   const { run, pending, error } = useAction(save, { onSuccess: onSaved });
   const {
     register,
@@ -67,7 +70,7 @@ export function FamilyRegisterForm<Family>({ phone, isKnown, today, register: sa
         <p className="mt-4 text-lg text-muted-foreground">
           {isKnown
             ? "For a child who is not registered yet."
-            : "This phone number is new to us. Fill this in once. Then you can sign your children in."}
+            : `${onPhoneChange ? "" : "This phone number is new to us. "}Fill this in once. Then you can sign your children in.`}
         </p>
       </div>
 
@@ -120,6 +123,16 @@ export function FamilyRegisterForm<Family>({ phone, isKnown, today, register: sa
       <fieldset className="grid grid-cols-1 gap-4 rounded-xl border p-4">
         <legend className="px-1 text-lg font-semibold">You</legend>
         <TextField label="Your full name" autoComplete="off" error={errors.name?.message} {...register("name")} />
+        {onPhoneChange ? (
+          <TextField
+            label="Your phone number"
+            type="tel"
+            autoComplete="tel"
+            description="You will use this number each time you come."
+            error={errors.phone?.message}
+            {...register("phone", { onChange: (event) => onPhoneChange(event.target.value) })}
+          />
+        ) : null}
         {isKnown ? null : (
           <SelectField
             label="Who are you to them?"
@@ -199,7 +212,7 @@ export function FamilyRegisterForm<Family>({ phone, isKnown, today, register: sa
         {pending ? "Saving" : "Save and continue"}
       </Button>
       <Button type="button" size="kiosk" variant="outline" onClick={onBack}>
-        Use another number
+        {onPhoneChange ? "Back" : "Use another number"}
       </Button>
     </form>
   );

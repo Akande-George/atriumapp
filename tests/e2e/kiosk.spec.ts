@@ -23,6 +23,12 @@ async function chooseEveryone(page: Page) {
   await expect(page.getByRole("checkbox")).toHaveCount(2);
   for (const box of await page.getByRole("checkbox").all()) await box.check();
 }
+const fillChild = async (screen: Page, group: string, firstName: string) => {
+  const box = screen.getByRole("group", { name: group, exact: true });
+  await box.getByLabel("First name").fill(firstName);
+  await box.getByLabel("Last name").fill("Mockperson");
+  await box.getByLabel("Date of birth").fill(`${new Date().getFullYear() - 5}-01-01`);
+};
 async function signInFamily(phone: Page, number: string) {
   await enterPhone(phone, number);
   await expect(phone.getByRole("heading", { name: "Your children" })).toBeVisible();
@@ -242,12 +248,6 @@ test("a parent who is receiving children sees the announcements for parents", as
 
 test("a new family registers on the phone, signs in and is received", async ({ page, browser }) => {
   const service = await openKiosk(page);
-  const fillChild = async (screen: Page, group: string, firstName: string) => {
-    const box = screen.getByRole("group", { name: group, exact: true });
-    await box.getByLabel("First name").fill(firstName);
-    await box.getByLabel("Last name").fill("Mockperson");
-    await box.getByLabel("Date of birth").fill(`${new Date().getFullYear() - 5}-01-01`);
-  };
   const phone = await scan(page, browser);
   await enterPhone(phone, "0800 555 0021");
   await expect(phone.getByRole("heading", { name: "Tell us about your children" })).toBeVisible();
@@ -318,6 +318,37 @@ test("a new family registers on the phone, signs in and is received", async ({ p
   await confirm.click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Record pickup for/ })).toHaveCount(1);
+});
+
+test("a first-timer opens the form from the link, without a number checked first", async ({ page, browser }) => {
+  await openKiosk(page);
+  const phone = await scan(page, browser);
+  const link = phone.getByRole("button", { name: "First time here? Register your child" });
+  await check(phone);
+  await link.click();
+  await expect(phone.getByRole("heading", { name: "Tell us about your children" })).toBeVisible();
+  await phone.getByRole("button", { name: "Save and continue" }).click();
+  await expect(phone.getByText("Enter your phone number.")).toBeVisible();
+  await check(phone);
+  // Going back keeps what was typed.
+  await phone.getByLabel("Your phone number").fill("0800 555 0031");
+  await phone.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(phone.getByLabel("Your phone number")).toHaveValue("0800 555 0031");
+  await link.click();
+  await expect(phone.getByLabel("Your phone number")).toHaveValue("0800 555 0031");
+  await fillChild(phone, "Child", "Ayo");
+  await phone.getByLabel("Your full name").fill("Morgan Example");
+  await phone.getByLabel("Who are you to them?").selectOption("Guardian");
+  await phone.getByLabel(/I agree that the church/).check();
+  await phone.getByRole("button", { name: "Save and continue" }).click();
+  await expect(phone.getByRole("heading", { name: "Your children" })).toBeVisible();
+  await expect(phone.getByRole("checkbox", { name: /Ayo/ })).toBeChecked();
+  await phone.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(phone.getByRole("heading", { name: "Signed in" })).toBeVisible();
+  // The phone remembers the number typed in the form.
+  await phone.reload();
+  await expect(phone.getByLabel("Your phone number")).toHaveValue("0800 555 0031");
+  await phone.context().close();
 });
 
 test("a known family can add a child on the phone, but not a person", async ({ page, browser }) => {

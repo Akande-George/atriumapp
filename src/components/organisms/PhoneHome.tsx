@@ -20,7 +20,7 @@ type PhoneHomeProps = PhoneChildrenActions & {
   /** Announcements to read once the teacher has been told. */
   notices?: ReactNode;
 };
-type Step = { name: "phone" | "signedIn" | "told" } | { name: "children"; family: PhoneFamilyView } | { name: "form"; isKnown: boolean };
+type Step = { name: "phone" | "signedIn" | "told" } | { name: "children"; family: PhoneFamilyView } | { name: "form"; isKnown: boolean; isFirstTime?: boolean };
 
 /** Phone number first, then the children, then "Sign in" or "Receive children". */
 export function PhoneHome({ services, today, find, signIn, receive, register, notices }: PhoneHomeProps) {
@@ -47,7 +47,17 @@ export function PhoneHome({ services, today, find, signIn, receive, register, no
     );
   }
   if (step.name === "form" && canRegister) {
-    return <FamilyRegisterForm phone={phone} isKnown={step.isKnown} today={today} register={register} onSaved={show} onBack={startAgain} />;
+    return (
+      <FamilyRegisterForm
+        phone={phone}
+        isKnown={step.isKnown}
+        today={today}
+        register={register}
+        onPhoneChange={step.isFirstTime ? setPhone : undefined}
+        onSaved={show}
+        onBack={step.isFirstTime ? start : startAgain}
+      />
+    );
   }
   if (step.name === "form") {
     return (
@@ -104,14 +114,27 @@ export function PhoneHome({ services, today, find, signIn, receive, register, no
         <h1 className="font-display text-6xl leading-none">Welcome</h1>
         <p className="mt-4 text-xl text-muted-foreground">Enter your phone number to sign in or receive your children.</p>
       </div>
-      <TextField
-        label="Your phone number"
-        type="tel"
-        autoComplete="tel"
-        value={phone}
-        onChange={(event) => setPhone(event.target.value)}
-        className="h-16 text-2xl md:text-2xl"
-      />
+      <div className="grid gap-2">
+        <TextField
+          label="Your phone number"
+          type="tel"
+          autoComplete="tel"
+          value={phone}
+          onChange={(event) => setPhone(event.target.value)}
+          className="h-16 text-2xl md:text-2xl"
+        />
+        {canRegister ? (
+          <Button
+            type="button"
+            variant="link"
+            className="w-fit px-0 text-lg text-brand-ink underline"
+            disabled={lookup.pending}
+            onClick={() => setStep({ name: "form", isKnown: false, isFirstTime: true })}
+          >
+            First time here? Register your child
+          </Button>
+        ) : null}
+      </div>
       <FormError message={lookup.error} />
       <Button type="submit" size="kiosk" disabled={phone.trim().length < 5} loading={lookup.pending}>
         {lookup.pending ? "Checking" : "Continue"}
