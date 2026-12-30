@@ -21,9 +21,10 @@ export const correctionSchema = z.object({
 });
 
 export const checkInIdSchema = z.object({ checkInId: z.uuid() });
+export const enterCodeSchema = z.object({ serviceId: z.uuid(), code: z.string().regex(/^\d{4}$/, "Enter the 4 numbers of the code.") });
 export const releaseSchema = z.object({
   items: z
-    .array(z.object({ checkInId: z.uuid(), collectorId: z.uuid("Choose who is collecting."), identityChecked: z.boolean() }))
+    .array(z.object({ checkInId: z.uuid(), collectorId: z.uuid("Choose who is collecting.").nullable(), identityChecked: z.boolean() }))
     .min(1, "Choose at least one child.")
     .max(500),
 });

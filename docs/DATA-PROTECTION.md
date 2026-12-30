@@ -14,6 +14,7 @@ Atrium holds children's names, birth dates, photos, addresses, health and allerg
 6. **What if parents disagree, or a guardian brings the child?** Decide who may give consent, and how staff check.
    After scanning the code at the door, a person can now register children themselves, and someone the parent sent can say that the parent agrees. Decide whether that is enough, or whether staff must ask the parent afterwards.
    Anyone who has scanned the code and types a parent's phone number sees the first names and classes of that family's children. Decide whether that is acceptable.
+   The app also keeps the name and phone number of whoever signed each child in, including people the parent sent who are not on the family's list.
 7. **Who may see children's records and care notes?** Every worker in a campus can open every child's record there at any time: address, parents' phone numbers, allergies and medical notes. The church chose this on 23 December 2026. Ask your adviser whether every worker needs all of it, or only the children they look after that day. Atrium logs every viewing of care notes. Decide who checks that log, and how often.
 8. **What about WhatsApp?** Birthday wishes and follow-ups open WhatsApp with the parent's number. Tell parents about this.
 9. **What do workers agree to?** Workers' phone numbers, birthdays and photos are held too, and every other worker in the campus can see the phone numbers and attendance.

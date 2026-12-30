@@ -78,7 +78,7 @@ describe("scanning the kiosk's code", () => {
     jar.set("atrium_visit", pass);
     jar.set("atrium_pass", visit);
     expect(await t.data.visits.getVisitor()).toBeNull();
-    expect(await t.data.visits.getPass()).toBeNull();
+    expect(await t.data.visits.getPasses()).toEqual([]);
     jar.clear();
     await t.data.auth.signIn("kiosk.ilorin@example.com", TEST_PASSWORD);
     expect(await t.data.auth.getActor()).not.toBeNull();
@@ -123,8 +123,9 @@ describe("guessing pickup codes on phones", () => {
 
 describe("the family a phone remembers", () => {
   it("shows only kiosk details, and says when pickup was asked for", async () => {
-    await signInOnPhone();
-    const { actor, pass } = (await t.data.visits.getPass())!;
+    const { phone: actor, pass: given } = await signInOnPhone();
+    const [pass] = await t.data.visits.getPasses();
+    expect(pass).toEqual(given);
     const family = (await t.data.kiosk.family(actor, pass))!;
     expect(family.pickupAsked).toBe(false);
     expect(family.children).toHaveLength(2);
@@ -144,6 +145,13 @@ describe("the family a phone remembers", () => {
       await t.data.pickups.releaseManually(admin, child.checkInId, { collectorId: null, otherName: "Test Person", reason: "Test" });
     }
     expect(await t.data.kiosk.family(phone, pass)).toBeNull();
+  });
+
+  it("can hold several codes, each once", async () => {
+    const { phone, pass } = await signInOnPhone();
+    const later = { pickupCodeId: "11111111-1111-4111-8111-111111111111", code: "0042" };
+    for (const item of [later, later]) await t.data.visits.savePass(phone, item);
+    expect(await t.data.visits.getPasses()).toEqual([pass, later]);
   });
 
   it("is forgotten when the parent asks", async () => {

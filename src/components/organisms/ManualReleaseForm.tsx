@@ -6,6 +6,7 @@ import { SelectField } from "@/components/molecules/SelectField";
 import { TextField } from "@/components/molecules/TextField";
 import { PickupWarning, type ViewWarning } from "@/components/organisms/PickupWarning";
 import { Button } from "@/components/ui/button";
+import { formatPhone } from "@/lib/phone";
 import { useAction } from "@/hooks/use-action";
 import type { ServerAction } from "@/lib/action-result";
 
@@ -21,6 +22,8 @@ type ManualReleaseFormProps = {
   childName: string;
   collectors: { id: string; fullName: string; relationship: string }[];
   hasWarning: boolean;
+  signedInBy: { fullName: string; phone: string } | null;
+  countryCode: string;
   viewWarning: ViewWarning;
   release: ServerAction<ManualRelease>;
   onReleased: () => void;
@@ -28,8 +31,9 @@ type ManualReleaseFormProps = {
 
 const OTHER = "other";
 
-/** For someone who is not on the list, or a family that cannot ask by phone. The HOD and admins only. */
-export function ManualReleaseForm({ checkInId, childName, collectors, hasWarning, viewWarning, release, onReleased }: ManualReleaseFormProps) {
+/** For someone who is not on the list, or a person who has lost their pickup code. The HOD and admins only. */
+export function ManualReleaseForm(props: ManualReleaseFormProps) {
+  const { checkInId, childName, collectors, hasWarning, signedInBy, countryCode, viewWarning, release, onReleased } = props;
   const [collector, setCollector] = useState("");
   const [ready, setReady] = useState(!hasWarning);
   const { run, pending, error } = useAction(release, { success: `${childName} has been signed out`, onSuccess: onReleased });
@@ -49,6 +53,12 @@ export function ManualReleaseForm({ checkInId, childName, collectors, hasWarning
       }}
     >
       {hasWarning ? <PickupWarning checkInId={checkInId} viewWarning={viewWarning} onShown={() => setReady(true)} /> : null}
+      {signedInBy ? (
+        <p>
+          Signed in by {signedInBy.fullName}, {formatPhone(signedInBy.phone, countryCode)}. If someone else is collecting, call the parent on the
+          number saved for the family first.
+        </p>
+      ) : null}
       <SelectField
         label="Who is collecting?"
         placeholder="Choose a person"

@@ -2,9 +2,13 @@
 
 import { useState, type ReactNode } from "react";
 import { FormError } from "@/components/molecules/FormError";
+import { PickupCode } from "@/components/molecules/PickupCode";
 import { TextField } from "@/components/molecules/TextField";
 import { FamilyRegisterForm } from "@/components/organisms/FamilyRegisterForm";
-import { PhoneChildren, type PhoneChildrenActions, type PhoneFamilyView } from "@/components/organisms/PhoneChildren";
+import { PhoneChildren, type PhoneChildrenActions, type PhoneFamilyView, type SentPerson } from "@/components/organisms/PhoneChildren";
+import { PhonePass, type PhonePassView } from "@/components/organisms/PhonePass";
+import { PhoneReceive } from "@/components/organisms/PhoneReceive";
+import { PhoneSentForm } from "@/components/organisms/PhoneSentForm";
 import { Button } from "@/components/ui/button";
 import type { FamilyRegistrationValues } from "@/features/kiosk/schemas";
 import { useAction } from "@/hooks/use-action";
@@ -15,24 +19,32 @@ type PhoneHomeProps = PhoneChildrenActions & {
   services: { id: string; name: string; startTime: string; canSignIn: boolean }[];
   /** The date at the campus. */
   today: string;
+  /** The codes this phone was given, for children who are still here. */
+  passes: PhonePassView[];
+  receive: ServerAction<{ code: string }, unknown>;
   find: ServerAction<{ phone: string }, PhoneFamilyView>;
   register: ServerAction<FamilyRegistrationValues, PhoneFamilyView>;
   /** Announcements to read once the teacher has been told. */
   notices?: ReactNode;
 };
-type Step = { name: "phone" | "signedIn" | "told" } | { name: "children"; family: PhoneFamilyView } | { name: "form"; isKnown: boolean; isFirstTime?: boolean };
+type Step =
+  | { name: "phone" | "told" | "code" | "sent" }
+  | { name: "signedIn"; code: string }
+  | { name: "children"; family: PhoneFamilyView; phone: string; sent: SentPerson | null }
+  | { name: "form"; isKnown: boolean; isFirstTime?: boolean };
 
-/** Phone number first, then the children, then "Sign in" or "Receive children". */
-export function PhoneHome({ services, today, find, signIn, receive, register, notices }: PhoneHomeProps) {
+/** Signing in: phone number, children, pickup code. Collecting: the pickup code. */
+export function PhoneHome({ services, today, passes, find, signIn, receive, register, notices }: PhoneHomeProps) {
   const { phone, setPhone, remember, forget } = useSavedPhone();
   const [step, setStep] = useState<Step>({ name: "phone" });
   const canRegister = services.some((service) => service.canSignIn);
   const show = (family: PhoneFamilyView) => {
     remember();
-    setStep({ name: "children", family });
+    setStep({ name: "children", family, phone, sent: null });
   };
   const lookup = useAction(find, { onSuccess: (family) => (family.isKnown ? show(family) : setStep({ name: "form", isKnown: false })) });
   const start = () => setStep({ name: "phone" });
+  const told = () => setStep({ name: "told" });
   const startAgain = () => {
     forget();
     start();
@@ -73,16 +85,21 @@ export function PhoneHome({ services, today, find, signIn, receive, register, no
   if (step.name === "children") {
     return (
       <PhoneChildren
-        phone={phone}
+        phone={step.phone}
+        sent={step.sent}
         family={step.family}
         services={services}
         signIn={signIn}
-        receive={receive}
-        onSignedIn={() => setStep({ name: "signedIn" })}
-        onTold={() => setStep({ name: "told" })}
-        onAddChild={canRegister ? () => setStep({ name: "form", isKnown: true }) : undefined}
-        onUseAnother={startAgain}
+        onSignedIn={(code) => setStep({ name: "signedIn", code })}
+        onAddChild={canRegister && !step.sent ? () => setStep({ name: "form", isKnown: true }) : undefined}
+        onUseAnother={step.sent ? start : startAgain}
       />
+    );
+  }
+  if (step.name === "code") return <PhoneReceive receive={receive} onTold={told} onBack={start} />;
+  if (step.name === "sent" && canRegister) {
+    return (
+      <PhoneSentForm find={find} onFound={(family, parentPhone, sent) => setStep({ name: "children", family, phone: parentPhone, sent })} onBack={start} />
     );
   }
   if (step.name === "signedIn" || step.name === "told") {
@@ -93,8 +110,9 @@ export function PhoneHome({ services, today, find, signIn, receive, register, no
         <p role="status" className="text-xl">
           {isTold
             ? "Please go to the classroom. A teacher will check who is collecting before your children leave."
-            : "Take your children to their class. When you come back for them, scan the code at the door again."}
+            : "Keep this code. You need it to collect the children, and only you can collect them. This phone shows it when you scan the code at the door again."}
         </p>
+        {step.name === "signedIn" ? <PickupCode code={step.code} /> : null}
         {isTold ? notices : null}
         <Button size="kiosk" onClick={start}>
           Done
@@ -112,7 +130,14 @@ export function PhoneHome({ services, today, find, signIn, receive, register, no
     >
       <div>
         <h1 className="font-display text-6xl leading-none">Welcome</h1>
-        <p className="mt-4 text-xl text-muted-foreground">Enter your phone number to sign in or receive your children.</p>
+        {passes.length > 0 ? (
+          <div className="my-8 grid gap-8">
+            {passes.map((pass) => (
+              <PhonePass key={pass.code} pass={pass} receive={receive} onTold={told} />
+            ))}
+          </div>
+        ) : null}
+        <p className="mt-4 text-xl text-muted-foreground">Enter your phone number to sign in your children.</p>
       </div>
       <div className="grid gap-2">
         <TextField
@@ -134,10 +159,24 @@ export function PhoneHome({ services, today, find, signIn, receive, register, no
             First time here? Register your child
           </Button>
         ) : null}
+        {canRegister ? (
+          <Button
+            type="button"
+            variant="link"
+            className="w-fit px-0 text-lg text-brand-ink underline"
+            disabled={lookup.pending}
+            onClick={() => setStep({ name: "sent" })}
+          >
+            Bringing someone else&apos;s children?
+          </Button>
+        ) : null}
       </div>
       <FormError message={lookup.error} />
       <Button type="submit" size="kiosk" disabled={phone.trim().length < 5} loading={lookup.pending}>
         {lookup.pending ? "Checking" : "Continue"}
+      </Button>
+      <Button type="button" size="kiosk" variant="outline" onClick={() => setStep({ name: "code" })}>
+        I have a pickup code
       </Button>
     </form>
   );

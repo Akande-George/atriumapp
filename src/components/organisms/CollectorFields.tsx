@@ -6,7 +6,15 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { formatPhone } from "@/lib/phone";
 
 export type CollectorOption = { id: string; fullName: string; relationship: string; phone: string; photoFileId: string | null; isUnchecked: boolean };
-export type ReleaseChild = { checkInId: string; familyId: string; name: string; hasWarning: boolean; collectors: CollectorOption[] };
+export type ReleaseChild = {
+  checkInId: string;
+  familyId: string;
+  name: string;
+  hasWarning: boolean;
+  collectors: CollectorOption[];
+  /** The only person who may collect. Null when a teacher marked the child. */
+  signedInBy: { codeId: string; fullName: string; relationship: string; phone: string } | null;
+};
 export type CollectorChoice = { collectorId: string; checked: boolean };
 type CollectorFieldsProps = {
   /** Children of one family. */

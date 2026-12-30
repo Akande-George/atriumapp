@@ -206,6 +206,11 @@ export type PickupCode = RecordBase & {
   familyId: Id;
   code: string;
   status: "open" | "closed";
+  /** The only person who may collect with this code. Null for a code given to a whole family. */
+  signedInByName: string | null;
+  signedInByPhone: string | null;
+  signedInByRelationship: string | null;
+  signedInDevice: string | null;
 };
 
 export type Worker = RecordBase & {

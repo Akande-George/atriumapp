@@ -14,7 +14,9 @@ export interface VisitProvider {
   start(token: string): Promise<boolean>;
   /** Null when the phone has not scanned a code in the last few minutes. */
   getVisitor(): Promise<Actor | null>;
+  /** Added to the ones the phone has, because one phone can sign children in more than once. */
   savePass(actor: Actor, pass: FamilyPass): Promise<void>;
-  getPass(): Promise<{ actor: Actor; pass: FamilyPass } | null>;
+  /** Oldest first. The phone may have been given them at another kiosk, so each is checked when it is used. */
+  getPasses(): Promise<FamilyPass[]>;
   forget(): Promise<void>;
 }

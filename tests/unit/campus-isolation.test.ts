@@ -62,7 +62,8 @@ beforeEach(async () => {
   const foreignChild = before.children.find((item) => item.campusId === ilorin.campusId && item.status === "active")!;
   const { familyId } = foreignChild;
   await data.children.update(ilorin, foreignChild.id, { ...child, firstName: MARKER, dateOfBirth: foreignChild.dateOfBirth }, care);
-  const { code } = await data.signIns.signIn(ilorin, openService, familyId, [foreignChild.id], true);
+  const sent = { name: "Lee Example", phone: "+2348000009999" };
+  const { code } = await data.signIns.signIn(ilorin, openService, familyId, [foreignChild.id], sent);
   const collector = before.guardians.find((item) => item.familyId === familyId)!;
   const phone = collector.phone;
   await data.families.savePickup(ilorin, familyId, null, { fullName: "Uncle Sample", relationship: "Uncle", phone: "+2348000008888" });
@@ -262,6 +263,7 @@ beforeEach(async () => {
     },
     pickups: {
       listSignedIn: { refused: (a) => data.pickups.listSignedIn(a, openService) },
+      enterCode: { refused: (a) => data.pickups.enterCode(a, openService, code) },
       viewWarning: { refused: (a) => data.pickups.viewWarning(a, checkInId) },
       release: { refused: (a) => data.pickups.release(a, checkInId, collector.id) },
       releaseMany: { refused: (a) => data.pickups.releaseMany(a, [{ checkInId, collectorId: collector.id, identityChecked: true }]) },
@@ -275,7 +277,6 @@ beforeEach(async () => {
       family: { nothingForeign: (a) => data.kiosk.family(a, { pickupCodeId: foreignCode.id, code: foreignCode.code }) },
       familyByPhone: { nothingForeign: (a) => data.kiosk.familyByPhone(a, phone) },
       signInByPhone: { refused: (a) => data.kiosk.signInByPhone(a, openService, phone, [foreignChild.id]) },
-      receiveByPhone: { refused: (a) => data.kiosk.receiveByPhone(a, phone), as: "conflict" },
       registerFamily: {
         nothingForeign: (a) =>
           data.kiosk.registerFamily(a, {
@@ -287,12 +288,12 @@ beforeEach(async () => {
       },
       setFirstPin: { refused: (a) => data.kiosk.setFirstPin(a, { phone, code: foreignCode.code, pin: "9753" }), as: "invalid" },
       // Checked on its own below, because a wrong code is "invalid", not "not found".
-      requestPickup: { nothingForeign: (a) => data.kiosk.requestPickup(a, code!).catch(() => null) },
+      requestPickup: { nothingForeign: (a) => data.kiosk.requestPickup(a, code).catch(() => null) },
     },
     signIns: {
       openServices: { nothingForeign: (a) => data.signIns.openServices(a) },
       options: { refused: (a) => data.signIns.options(a, openService, familyId) },
-      signIn: { refused: (a) => data.signIns.signIn(a, openService, familyId, [foreignChild.id]) },
+      signIn: { refused: (a) => data.signIns.signIn(a, openService, familyId, [foreignChild.id], sent) },
     },
     workers: {
       list: { nothingForeign: (a) => data.workers.list(a) },
@@ -370,8 +371,8 @@ beforeEach(async () => {
     "own service, their child": (a) => data.attendance.mark(a, ownService, foreignChild.id, "present"),
     "own service, their worker": (a) => data.workerAttendance.mark(a, ownService, worker.id, { status: "present" }),
     "own service, their child, by phone": (a) => data.kiosk.signInByPhone(a, ownService, phone, [foreignChild.id]),
-    "own service, their family": (a) => data.signIns.signIn(a, ownService, familyId, [foreignChild.id]),
-    "own family, their child": (a) => data.signIns.signIn(a, ownService, own("families"), [foreignChild.id]),
+    "own service, their family": (a) => data.signIns.signIn(a, ownService, familyId, [foreignChild.id], sent),
+    "own family, their child": (a) => data.signIns.signIn(a, ownService, own("families"), [foreignChild.id], sent),
     "own family, their guardian": (a) => data.families.saveGuardian(a, own("families"), collector.id, guardian),
     "own family, their pickup person": (a) => data.families.savePickup(a, own("families"), pickupId, guardian),
     "own worker, their account": (a) => data.workers.update(a, own("workers"), { ...workerInput, staffId }),

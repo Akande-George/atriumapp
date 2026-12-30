@@ -399,6 +399,11 @@ export function createChildRepository(store: DataStore, storage: FileStorage): C
         // The parents' details are only kept while they have a child here.
         if (!rows.children.some((item) => item.familyId === child.familyId)) {
           files.push(...rows.authorised_pickups.filter((item) => item.familyId === child.familyId).map((item) => item.photoFileId));
+          // One person can bring children of two families with one code. It then stays with the other family.
+          for (const code of rows.pickup_codes.filter((item) => item.familyId === child.familyId)) {
+            const other = rows.check_ins.find((item) => item.pickupCodeId === code.id && item.familyId !== child.familyId);
+            if (other) tx.update("pickup_codes", code.id, { familyId: other.familyId });
+          }
           for (const table of ["guardians", "authorised_pickups", "pickup_codes"] as const) {
             for (const row of rows[table].filter((item) => item.familyId === child.familyId)) tx.remove(table, row.id);
           }

@@ -5,7 +5,7 @@ import { data } from "@/data";
 import type { PhoneFamily } from "@/data/contracts";
 import { runAction } from "@/features/action";
 import type { ActionResult } from "@/lib/action-result";
-import { familyRegistrationSchema, phoneSchema, phoneSignInSchema, toFamilyRegistration } from "./schemas";
+import { familyRegistrationSchema, phoneSchema, phoneSignInSchema, pickupCodeSchema, toFamilyRegistration } from "./schemas";
 
 /** For a parent's own phone. The scan says which kiosk, and so which campus, never the browser. */
 const visitor = {
@@ -19,17 +19,21 @@ export async function phoneFindFamilyAction(input: z.input<typeof phoneSchema>):
   return runAction({ ...visitor, schema: phoneSchema, input, run: (actor, { phone }) => data.kiosk.familyByPhone(actor, phone) });
 }
 
-export async function phoneSignInAction(input: z.input<typeof phoneSignInSchema>): Promise<ActionResult<PhoneFamily>> {
+export async function phoneSignInAction(input: z.input<typeof phoneSignInSchema>): Promise<ActionResult<{ code: string }>> {
   return runAction({
     ...visitor,
     schema: phoneSignInSchema,
     input,
-    run: (actor, { serviceId, phone, childIds }) => data.kiosk.signInByPhone(actor, serviceId, phone, childIds),
+    run: async (actor, { serviceId, phone, childIds, sent }) => {
+      const pass = await data.kiosk.signInByPhone(actor, serviceId, phone, childIds, sent);
+      await data.visits.savePass(actor, pass);
+      return { code: pass.code };
+    },
   });
 }
 
-export async function phoneReceiveAction(input: z.input<typeof phoneSchema>): Promise<ActionResult<PhoneFamily>> {
-  return runAction({ ...visitor, schema: phoneSchema, input, run: (actor, { phone }) => data.kiosk.receiveByPhone(actor, phone) });
+export async function phoneReceiveAction(input: z.input<typeof pickupCodeSchema>): Promise<ActionResult<{ firstNames: string[] }>> {
+  return runAction({ ...visitor, schema: pickupCodeSchema, input, run: (actor, { code }) => data.kiosk.requestPickup(actor, code) });
 }
 
 export async function phoneRegisterAction(input: z.input<typeof familyRegistrationSchema>): Promise<ActionResult<PhoneFamily>> {

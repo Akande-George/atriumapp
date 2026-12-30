@@ -1,13 +1,13 @@
 import "server-only";
 import { randomInt } from "node:crypto";
-import type { FamilyLogin, KioskChild, KioskRepository, KioskService, PhoneFamily, SignInRepository } from "@/data/contracts";
+import type { BroughtBy, FamilyLogin, KioskChild, KioskRepository, KioskService, PhoneFamily, SignInRepository } from "@/data/contracts";
 import { AppError, notFoundError } from "@/lib/errors";
 import { assertCan, campusOf } from "@/lib/permissions";
 import { normalisePhone } from "@/lib/phone";
 import { hashPin, verifyPin } from "@/lib/pin";
 import type { Actor, AttendanceSource, Child, Family, Id, PickupCode, Service } from "@/types";
 import { campusRow, canSeeChild, childName, findFamily, todayAt, toPhone } from "./access";
-import { ASKED_BY_PHONE, signIn } from "./attendance";
+import { NOT_LISTED, signIn } from "./attendance";
 import { addChild, classFor, plain } from "./children";
 import { savePin } from "./families";
 import { addTry, dailyFamilyKey, dailyLoginKey, PHONE_DEVICE, triesUsed } from "./limits";
@@ -111,7 +111,7 @@ function signInFamily(tx: Transaction, service: Service, familyId: Id, children:
   const { rows } = tx;
   const states = children.map((child) => stateOf(rows, service.id, child.id));
   if (states.includes("collected")) throw new AppError("conflict", "A child you chose has already been collected from this service.");
-  const code = rows.pickup_codes.find((item) => item.serviceId === service.id && item.familyId === familyId);
+  const code = rows.pickup_codes.find((item) => item.serviceId === service.id && item.familyId === familyId && !item.signedInByName);
   const isOpen = code?.status === "open";
   const alreadyShown = isOpen && tx.now.getTime() - Date.parse(code.updatedAt) > REPEAT_WINDOW_MS;
   if (alreadyShown && states.every((state) => state === "signed_in")) {
@@ -122,7 +122,17 @@ function signInFamily(tx: Transaction, service: Service, familyId: Id, children:
     ? code
     : code
       ? tx.update("pickup_codes", code.id, { code: newCode(rows, service), status: "open" })
-      : tx.insert("pickup_codes", { campusId: service.campusId, serviceId: service.id, familyId, code: newCode(rows, service), status: "open" });
+      : tx.insert("pickup_codes", {
+          campusId: service.campusId,
+          serviceId: service.id,
+          familyId,
+          code: newCode(rows, service),
+          status: "open",
+          signedInByName: null,
+          signedInByPhone: null,
+          signedInByRelationship: null,
+          signedInDevice: null,
+        });
   for (const child of children) signIn(tx, service, child, source, current.id);
   for (const checkIn of rows.check_ins) {
     if (checkIn.serviceId === service.id && checkIn.familyId === familyId && !checkIn.signedOutAt && !checkIn.pickupCodeId) {
@@ -130,6 +140,64 @@ function signInFamily(tx: Transaction, service: Service, familyId: Id, children:
     }
   }
   return { code: alreadyShown ? null : current.code, pickupCodeId: current.id };
+}
+
+type Signer = { name: string; phone: string; relationship: string };
+
+/** Signs children in and gives a code to the person who brought them. Only that person can collect with it. */
+function signInWithCode(tx: Transaction, actor: Actor, service: Service, children: Child[], signer: Signer, source: AttendanceSource) {
+  const { rows } = tx;
+  const checkIns = rows.check_ins.filter((item) => item.serviceId === service.id && children.some((child) => child.id === item.childId));
+  if (checkIns.some((item) => item.signedOutAt)) throw new AppError("conflict", "A child you chose has already been collected from this service.");
+  // Sent twice, because the first reply was lost. Only the same phone or screen may see the code again, and only for a short time.
+  const last = rows.pickup_codes.find((item) => item.id === checkIns[0]?.pickupCodeId);
+  const isRepeat =
+    last?.status === "open" &&
+    last.signedInDevice === actor.deviceId &&
+    last.signedInByName === signer.name &&
+    last.signedInByPhone === signer.phone &&
+    checkIns.length === children.length &&
+    checkIns.every((item) => item.pickupCodeId === last.id) &&
+    tx.now.getTime() - Date.parse(last.createdAt) <= REPEAT_WINDOW_MS;
+  if (isRepeat) return { code: last.code, pickupCodeId: last.id };
+  if (checkIns.some((item) => item.pickupCodeId)) {
+    throw new AppError("conflict", "A child you chose is already signed in. Please ask someone at the desk.");
+  }
+  // A child the teacher marked is here already, so a person nobody knows must not get a code for them.
+  if (checkIns.length > 0 && signer.relationship === NOT_LISTED) {
+    throw new AppError("conflict", "A teacher has already marked a child you chose. Please ask someone at the desk.");
+  }
+  const { id, code } = tx.insert("pickup_codes", {
+    campusId: service.campusId,
+    serviceId: service.id,
+    familyId: children[0].familyId,
+    code: newCode(rows, service),
+    status: "open",
+    signedInByName: signer.name,
+    signedInByPhone: signer.phone,
+    signedInByRelationship: signer.relationship,
+    signedInDevice: actor.deviceId,
+  });
+  for (const checkIn of checkIns) tx.update("check_ins", checkIn.id, { pickupCodeId: id });
+  for (const child of children) signIn(tx, service, child, source, id);
+  return { code, pickupCodeId: id };
+}
+
+const peopleOf = (rows: Rows, familyIds: Id[]) =>
+  [...rows.guardians, ...rows.authorised_pickups].filter((item) => familyIds.includes(item.familyId));
+
+/** The name on record for a number. People who share one number are all named, so the teacher can check. */
+function listedSigner(rows: Rows, familyIds: Id[], phone: string): Signer | null {
+  const people = peopleOf(rows, familyIds).filter((item) => item.phone === phone);
+  if (people.length === 0) return null;
+  const join = (values: string[]) => [...new Set(values)].join(" or ");
+  return { name: join(people.map((item) => item.fullName)), phone, relationship: join(people.map((item) => item.relationship)) };
+}
+
+/** Someone the parent sent. If their own number is on the family's list, they are that person. */
+function sentSigner(rows: Rows, campusId: Id, familyIds: Id[], { name, phone: typed }: { name: string; phone: string }): Signer {
+  const phone = toPhone(rows, campusId, typed);
+  return listedSigner(rows, familyIds, phone) ?? { name: name.trim(), phone, relationship: NOT_LISTED };
 }
 
 function chosenFrom(children: Child[], childIds: Id[]): Child[] {
@@ -191,7 +259,7 @@ function checkLogin(tx: Transaction, actor: Actor, campusId: Id, { phone: typed,
 }
 
 /** Finds an open pickup code. Every wrong one counts towards the limits, so nobody can guess. The problem is returned, as above. */
-function checkCode(tx: Transaction, actor: Actor, campusId: Id, code: string, wrongCode: string, fits: (found: PickupCode) => boolean = () => true) {
+export function checkCode(tx: Transaction, actor: Actor, campusId: Id, code: string, wrongCode: string, fits: (found: PickupCode) => boolean = () => true) {
   const { rows } = tx;
   const key = `code:${actor.deviceId}`;
   const isPhone = actor.deviceId.startsWith(PHONE_DEVICE);
@@ -243,23 +311,22 @@ function phoneFamily({ rows, now }: Transaction, campusId: Id, familyIds: Id[]):
       const waiting = checkIns.filter((item) => !item.signedOutAt);
       const free = open.filter((service) => service.canSignIn && !checkIns.some((item) => item.serviceId === service.id)).map((service) => service.id);
       const about = { id: child.id, firstName: child.preferredName ?? child.firstName, className: className(rows, child) };
+      // Marked by a teacher, with no code yet. The person who brought them can still sign them in and get one.
+      const uncoded = waiting.length === 1 && !waiting[0].pickupCodeId && open.find((service) => service.id === waiting[0].serviceId && service.canSignIn);
+      if (uncoded) return { ...about, signInTo: [uncoded.id], state: "ready" };
       if (waiting.length > 0) return { ...about, signInTo: [], state: waiting.every((item) => item.pickupRequestedAt) ? "asked" : "signed_in" };
       return { ...about, signInTo: free, state: free.length === 0 && checkIns.length > 0 ? "collected" : "ready" };
     }),
   };
 }
 
-/** Tells the teacher that these families are here. Returns how many children are waiting. */
-function askByPhone(tx: Transaction, campusId: Id, familyIds: Id[]): number {
-  const { rows } = tx;
-  const open = new Set(rows.services.filter((item) => item.campusId === campusId && item.status === "open").map((item) => item.id));
-  const waiting = rows.check_ins.filter((item) => open.has(item.serviceId) && familyIds.includes(item.familyId) && !item.signedOutAt);
+/** Tells the teacher that the person with this code is here. It never signs a child out. */
+export function askWithCode(tx: Transaction, found: PickupCode): Id[] {
+  const waiting = tx.rows.check_ins.filter((item) => item.pickupCodeId === found.id && !item.signedOutAt);
   for (const checkIn of waiting) {
-    if (!checkIn.pickupRequestedAt) {
-      tx.update("check_ins", checkIn.id, { pickupRequestedAt: tx.now.toISOString(), releaseReason: ASKED_BY_PHONE });
-    }
+    if (!checkIn.pickupRequestedAt) tx.update("check_ins", checkIn.id, { pickupRequestedAt: tx.now.toISOString() });
   }
-  return waiting.length;
+  return waiting.map((item) => item.childId);
 }
 
 /** The error that a check throws, if any. */
@@ -318,16 +385,13 @@ export function createKioskRepository(store: DataStore): KioskRepository {
         const { rows } = tx;
         const found = checkCode(tx, actor, campusId, code, "That code is not right. Check it, or ask someone at the desk.");
         if (found instanceof AppError) return found;
-        const waiting = rows.check_ins.filter((item) => item.pickupCodeId === found.id && !item.signedOutAt);
-        if (waiting.length === 0) return new AppError("conflict", "None of your children are signed in. Please ask someone at the desk.");
-        for (const checkIn of waiting) {
-          if (!checkIn.pickupRequestedAt) tx.update("check_ins", checkIn.id, { pickupRequestedAt: tx.now.toISOString() });
-        }
+        const childIds = askWithCode(tx, found);
+        if (childIds.length === 0) return new AppError("conflict", "None of your children are signed in. Please ask someone at the desk.");
         const firstName = (childId: Id) => {
           const child = rows.children.find((item) => item.id === childId);
           return child?.preferredName ?? child?.firstName ?? "";
         };
-        return { firstNames: waiting.map((item) => firstName(item.childId)) };
+        return { firstNames: childIds.map(firstName) };
       }),
 
     familyByPhone: async (actor, typed) =>
@@ -336,27 +400,17 @@ export function createKioskRepository(store: DataStore): KioskRepository {
         return familyIds instanceof AppError ? familyIds : phoneFamily(tx, campusId, familyIds);
       }),
 
-    signInByPhone: async (actor, serviceId, typed, childIds) =>
+    signInByPhone: async (actor, serviceId, typed, childIds, sent) =>
       attempt(actor, (tx, campusId) => {
         const service = serviceForSignIn(tx, actor, serviceId);
         const familyIds = lookUpNumber(tx, actor, campusId, typed);
         if (familyIds instanceof AppError) return familyIds;
         const children = chosenFrom(familyIds.flatMap((familyId) => activeChildren(tx.rows, familyId)), childIds);
-        if (children.some((child) => stateOf(tx.rows, service.id, child.id) === "collected")) {
-          return new AppError("conflict", "A child you chose has already been collected from this service.");
-        }
-        for (const child of children) signIn(tx, service, child, "kiosk", null);
-        return phoneFamily(tx, campusId, familyIds);
-      }),
-
-    receiveByPhone: async (actor, typed) =>
-      attempt(actor, (tx, campusId) => {
-        const familyIds = lookUpNumber(tx, actor, campusId, typed);
-        if (familyIds instanceof AppError) return familyIds;
-        if (askByPhone(tx, campusId, familyIds) === 0) {
-          return new AppError("conflict", "None of your children are signed in. Please ask someone at the desk.");
-        }
-        return phoneFamily(tx, campusId, familyIds);
+        const phone = toPhone(tx.rows, campusId, typed);
+        const signer = sent ? sentSigner(tx.rows, campusId, familyIds, sent) : listedSigner(tx.rows, familyIds, phone);
+        if (!signer) return askDesk();
+        if (sent && signer.phone === phone) return new AppError("invalid", "Enter your own phone number, not the parent's.");
+        return signInWithCode(tx, actor, service, children, signer, "kiosk");
       }),
 
     registerFamily: async (actor, { phone: typed, name, children, family }) =>
@@ -497,30 +551,33 @@ export function createSignInRepository(store: DataStore): SignInRepository {
         const service = findService(rows, actor, serviceId);
         return {
           hasPin: findFamily(rows, actor, familyId).pinHash !== null,
+          people: peopleOf(rows, [familyId]).map(({ id, fullName, relationship }) => ({ id, fullName, relationship })),
           children: familyChildren(rows, actor, familyId).map((child) => ({
             id: child.id,
             name: childName(child),
             className: className(rows, child),
-            state: stateOf(rows, service.id, child.id),
+            // One a teacher marked has no code yet, so they can still be signed in here.
+            state: rows.check_ins.some((item) => item.serviceId === service.id && item.childId === child.id && !item.signedOutAt && !item.pickupCodeId)
+              ? "ready"
+              : stateOf(rows, service.id, child.id),
           })),
         };
       });
     },
 
-    async signIn(actor, serviceId, familyId, childIds, giveCode = false) {
+    async signIn(actor, serviceId, familyId, childIds, broughtBy) {
       assertCan(actor, "signin.assist");
       return store.write(actor.staffId, (tx) => {
         const service = serviceForSignIn(tx, actor, serviceId);
         const children = chosenFrom(familyChildren(tx.rows, actor, familyId), childIds);
         if (children.some((child) => child.campusId !== service.campusId)) throw notFoundError();
-        if (!giveCode) {
-          if (children.some((child) => stateOf(tx.rows, service.id, child.id) === "collected")) {
-            throw new AppError("conflict", "A child you chose has already been collected from this service.");
-          }
-          for (const child of children) signIn(tx, service, child, "desk", null);
-          return { code: null };
-        }
-        const { code } = signInFamily(tx, service, familyId, children, "desk");
+        const { rows } = tx;
+        const listed = "personId" in broughtBy ? peopleOf(rows, [familyId]).find((item) => item.id === broughtBy.personId) : undefined;
+        if ("personId" in broughtBy && !listed) throw notFoundError();
+        const signer = listed
+          ? { name: listed.fullName, phone: listed.phone, relationship: listed.relationship }
+          : sentSigner(rows, service.campusId, [familyId], broughtBy as Exclude<BroughtBy, { personId: Id }>);
+        const { code } = signInWithCode(tx, actor, service, children, signer, "desk");
         return { code };
       });
     },

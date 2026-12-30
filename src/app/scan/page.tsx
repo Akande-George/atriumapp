@@ -28,6 +28,16 @@ export default async function ScanPage() {
   }
 
   const [campus, services] = await Promise.all([data.campuses.get(visitor, visitor.campusId), data.kiosk.openServices(visitor)]);
+  const given = await data.visits.getPasses();
+  const passes = (
+    await Promise.all(
+      given.map(async (pass) => {
+        const family = await data.kiosk.family(visitor, pass);
+        const here = family?.children.filter((child) => child.state === "signed_in") ?? [];
+        return { code: pass.code, firstNames: here.map((child) => child.firstName), isAsked: family?.pickupAsked ?? false };
+      }),
+    )
+  ).filter((pass) => pass.firstNames.length > 0);
   const slug = campusSlug(campus.name);
   const { notices } = await data.announcements.publicNotices(slug);
   return (
@@ -36,6 +46,7 @@ export default async function ScanPage() {
       <PhoneHome
         services={services}
         today={todayIn(campus.timezone)}
+        passes={passes}
         find={phoneFindFamilyAction}
         signIn={phoneSignInAction}
         receive={phoneReceiveAction}

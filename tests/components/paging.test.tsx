@@ -87,6 +87,7 @@ describe("lists of more than 20", () => {
       signedInAt: "09:00",
       requestedAt: null,
       needsCode: true,
+      signedInBy: null,
       hasWarning: false,
       collectors: [],
     }));
@@ -116,6 +117,7 @@ describe("lists of more than 20", () => {
       signedInAt: "09:00",
       requestedAt,
       needsCode: true,
+      signedInBy: null,
       hasWarning: false,
       collectors: [],
     });

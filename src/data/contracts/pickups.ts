@@ -17,8 +17,10 @@ export type SignedInChild = {
   signedInAt: ClockTime;
   /** Set once the family has asked for the child. */
   requestedAt: ClockTime | null;
-  /** The family has a pickup code, so they must ask for the child before release. */
+  /** There is a pickup code, so it must be entered before release. */
   needsCode: boolean;
+  /** The only person who may collect. Null when a teacher marked the child, and then the list below is used. */
+  signedInBy: { codeId: Id; fullName: string; relationship: string; phone: string } | null;
   /** There is a "do not release to" note. Read it with `viewWarning`. */
   hasWarning: boolean;
   /** Parents first, then the authorised pickup list. */
@@ -26,7 +28,8 @@ export type SignedInChild = {
 };
 
 /** `identityChecked` is the worker's word that they checked the person. */
-export type ReleaseInput = { checkInId: Id; collectorId: Id; identityChecked: boolean };
+/** `collectorId` is null for the person who signed the child in. */
+export type ReleaseInput = { checkInId: Id; collectorId: Id | null; identityChecked: boolean };
 
 export type ManualReleaseInput = {
   /** Null for someone who is not on the list. */
@@ -38,13 +41,16 @@ export type ManualReleaseInput = {
 export interface PickupRepository {
   /** Children still signed in, in the classes this person covers. Pickup requests come first. */
   listSignedIn(actor: Actor, serviceId: Id): Promise<SignedInChild[]>;
+  /** For a person without a phone, who tells the worker their code. Wrong codes are counted, as on phones. */
+  enterCode(actor: Actor, serviceId: Id, code: string): Promise<void>;
   /** The "do not release to" note. Logged each time. */
   viewWarning(actor: Actor, checkInId: Id): Promise<string | null>;
   /**
-   * The only way a child is signed out. The collector must be a parent or on the pickup list. `identityChecked` is the worker's word that
+   * The only way a child is signed out. A child with a pickup code goes only to the person who signed them in,
+   * after the code is entered. Otherwise the collector must be a parent or on the pickup list. `identityChecked` is the worker's word that
    * they checked the person. It is refused without that when the collector is unchecked.
    */
-  release(actor: Actor, checkInId: Id, collectorId: Id, identityChecked?: boolean): Promise<void>;
+  release(actor: Actor, checkInId: Id, collectorId: Id | null, identityChecked?: boolean): Promise<void>;
   /** The same for several children, also from different families. All are signed out, or none. */
   releaseMany(actor: Actor, items: ReleaseInput[]): Promise<void>;
   /** For someone not on the list, after checking who the person is. The reason goes in the audit log. */

@@ -37,7 +37,7 @@ type PickupListProps = {
   signOutGoneHome?: SignOutGoneHome;
 };
 
-/** They have an old pickup code, so the family has to ask first. A leader can still sign them out. */
+/** The pickup code has not been entered yet. A leader can still sign them out. */
 const waitsForFamily = (item: SignedInChild) => item.needsCode && !item.requestedAt;
 
 export function PickupList({ items, countryCode, viewWarning, release, releaseManually, signOutGoneHome }: PickupListProps) {
@@ -113,12 +113,13 @@ export function PickupList({ items, countryCode, viewWarning, release, releaseMa
                   ) : (
                     <span className="text-muted-foreground">Signed in at {item.signedInAt}</span>
                   )}
+                  {item.signedInBy ? <span className="text-muted-foreground">Signed in by {item.signedInBy.fullName}</span> : null}
                   {item.hasWarning ? <StatusDot tone="danger" label="Pickup warning" className="font-medium text-destructive" /> : null}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
                 {waiting ? (
-                  <p className="self-center text-sm text-muted-foreground">Waiting for the family</p>
+                  <p className="self-center text-sm text-muted-foreground">Waiting for the code</p>
                 ) : (
                   <Button
                     variant={item.requestedAt ? "default" : "outline"}
@@ -132,9 +133,9 @@ export function PickupList({ items, countryCode, viewWarning, release, releaseMa
                   <Button
                     variant="ghost"
                     onClick={() => setReleasing({ items: [item], how: "someoneElse" })}
-                    aria-label={`Release ${item.name} to someone else`}
+                    aria-label={item.needsCode ? `Release ${item.name} without the code` : `Release ${item.name} to someone else`}
                   >
-                    Someone else
+                    {item.needsCode ? "No code" : "Someone else"}
                   </Button>
                 ) : null}
               </div>
@@ -181,7 +182,7 @@ export function PickupList({ items, countryCode, viewWarning, release, releaseMa
           />
         ) : null}
         {single && releasing?.how === "someoneElse" && releaseManually ? (
-          <ManualReleaseForm {...single} childName={single.name} viewWarning={viewWarning} release={releaseManually} onReleased={close} />
+          <ManualReleaseForm {...single} countryCode={countryCode} childName={single.name} viewWarning={viewWarning} release={releaseManually} onReleased={close} />
         ) : null}
       </FormDialog>
     </div>

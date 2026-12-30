@@ -11,8 +11,8 @@ import { findService, summarise } from "./services";
 import type { DataStore, Transaction } from "./store";
 import type { Rows } from "./tables";
 
-/** Kept with the sign-in, so the record does not say that a code was used. */
-export const ASKED_BY_PHONE = "Asked for with a phone number";
+/** The relationship of a person who is not a parent or on the pickup list. */
+export const NOT_LISTED = "Not on the list";
 const NEW_WITHIN_DAYS = 6;
 const byTime = (a: Service, b: Service) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`);
 
@@ -186,9 +186,17 @@ export function createAttendanceRepository(store: DataStore): AttendanceReposito
         }
         if (status === "present") {
           if (service.date > todayAt(rows, service.campusId, tx.now)) throw new AppError("invalid", "This service has not started yet.");
-          const code = rows.pickup_codes.find(
-            (item) => item.serviceId === serviceId && item.familyId === child.familyId && item.status === "open",
-          );
+          // The newest one, but never the code of a person who is not on the family's list.
+          const code = rows.pickup_codes
+            .filter(
+              (item) =>
+                item.serviceId === serviceId &&
+                item.familyId === child.familyId &&
+                item.status === "open" &&
+                item.signedInByRelationship !== NOT_LISTED,
+            )
+            .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+            .at(-1);
           signIn(tx, service, child, "register", code?.id ?? null);
           return;
         }

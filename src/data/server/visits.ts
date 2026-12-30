@@ -2,7 +2,7 @@ import "server-only";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { jwtVerify, SignJWT, type JWTPayload } from "jose";
 import { cookies } from "next/headers";
-import type { VisitProvider } from "@/data/contracts";
+import type { FamilyPass, VisitProvider } from "@/data/contracts";
 import { assertCan } from "@/lib/permissions";
 import type { Actor, Id } from "@/types";
 import { sessionKey } from "./auth";
@@ -15,6 +15,8 @@ import { isConfigured } from "./supabase";
 const TOKEN_SECONDS = 2 * 60;
 const VISIT_SECONDS = 20 * 60;
 const PASS_SECONDS = 12 * 60 * 60;
+/** Keeps the cookie small. */
+const MOST_PASSES = 8;
 const MAC_BYTES = 16;
 
 const COOKIES = { visit: "atrium_visit", pass: "atrium_pass" } as const;
@@ -61,6 +63,11 @@ export function createVisits(store: DataStore): VisitProvider {
     return actor && { actor, details: verified.payload };
   }
 
+  async function readPasses(): Promise<FamilyPass[]> {
+    const passes = (await read("pass"))?.details.passes;
+    return Array.isArray(passes) ? (passes as FamilyPass[]) : [];
+  }
+
   return {
     // Kept short, because a QR code with less in it is easier to scan.
     async createToken(actor) {
@@ -89,15 +96,11 @@ export function createVisits(store: DataStore): VisitProvider {
 
     async savePass(actor, { pickupCodeId, code }) {
       assertCan(actor, "kiosk.use");
-      await save("pass", actor.staffId, PASS_SECONDS, { pickupCodeId, code });
+      const others = (await readPasses()).filter((item) => item.pickupCodeId !== pickupCodeId);
+      await save("pass", actor.staffId, PASS_SECONDS, { passes: [...others, { pickupCodeId, code }].slice(-MOST_PASSES) });
     },
 
-    async getPass() {
-      const found = await read("pass");
-      const { pickupCodeId, code } = found?.details ?? {};
-      if (!found || typeof pickupCodeId !== "string" || typeof code !== "string") return null;
-      return { actor: found.actor, pass: { pickupCodeId, code } };
-    },
+    getPasses: readPasses,
 
     async forget() {
       const jar = await cookies();

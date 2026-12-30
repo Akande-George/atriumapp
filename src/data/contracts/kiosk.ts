@@ -32,9 +32,13 @@ export type FamilyRegistration = {
   } | null;
 };
 
+/** Not on the family's list, so they are named by hand. */
+export type SentPerson = { name: string; phone: string };
+export type BroughtBy = { personId: Id } | SentPerson;
+
 /**
- * Parents use a phone number only, on request. The methods with a PIN or a pickup code have no screen now. They are kept, with their tests,
- * because the PIN was left out "for now".
+ * Parents sign in with a phone number and collect with the pickup code they were given. The methods with a PIN have no screen now. They
+ * are kept, with their tests, because the PIN was left out "for now".
  */
 export interface KioskRepository {
   /** Open services at this kiosk's campus. Signing in is only for today's. */
@@ -47,10 +51,11 @@ export interface KioskRepository {
   requestPickup(actor: Actor, code: string): Promise<{ firstNames: string[] }>;
   /** Every active child this number may bring or collect, as a parent or as someone on the pickup list. */
   familyByPhone(actor: Actor, phone: string): Promise<PhoneFamily>;
-  /** Signs children in with no pickup code. Safe to send twice. */
-  signInByPhone(actor: Actor, serviceId: Id, phone: string, childIds: Id[]): Promise<PhoneFamily>;
-  /** Tells the teacher that the family is here for every child who is signed in. It never signs a child out. */
-  receiveByPhone(actor: Actor, phone: string): Promise<PhoneFamily>;
+  /**
+   * Signs children in and gives a new pickup code to the person who brought them. `sent` is someone the parent sent, and `phone` is then
+   * the parent's number. Safe to send twice from the same phone.
+   */
+  signInByPhone(actor: Actor, serviceId: Id, phone: string, childIds: Id[], sent?: SentPerson | null): Promise<{ code: string; pickupCodeId: Id }>;
   /** For children nobody has registered. It does not sign them in. People can only be added with a new family. */
   registerFamily(actor: Actor, input: FamilyRegistration): Promise<PhoneFamily>;
   /** For a parent whose family has no PIN. Needs their own number and the pickup code they were given today. Staff replace a PIN. */
@@ -64,7 +69,7 @@ export type SignInOption = { id: Id; name: string; className: string; state: Kio
 /** For staff signing children in on a parent's behalf. */
 export interface SignInRepository {
   openServices(actor: Actor): Promise<KioskService[]>;
-  options(actor: Actor, serviceId: Id, familyId: Id): Promise<{ hasPin: boolean; children: SignInOption[] }>;
-  /** Gives a pickup code only when asked to. No screen asks now, because there is nowhere to type one. */
-  signIn(actor: Actor, serviceId: Id, familyId: Id, childIds: Id[], giveCode?: boolean): Promise<{ code: string | null }>;
+  options(actor: Actor, serviceId: Id, familyId: Id): Promise<{ hasPin: boolean; people: { id: Id; fullName: string; relationship: string }[]; children: SignInOption[] }>;
+  /** Returns the pickup code to give to the person who brought them. Only that person can collect with it. */
+  signIn(actor: Actor, serviceId: Id, familyId: Id, childIds: Id[], broughtBy: BroughtBy): Promise<{ code: string }>;
 }

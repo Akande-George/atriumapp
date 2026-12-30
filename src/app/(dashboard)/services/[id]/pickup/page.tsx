@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { AutoRefresh } from "@/components/molecules/AutoRefresh";
 import { EmptyState } from "@/components/molecules/EmptyState";
+import { EnterCodeForm } from "@/components/molecules/EnterCodeForm";
 import { PickupList } from "@/components/organisms/PickupList";
 import { DetailPageTemplate } from "@/components/templates/DetailPageTemplate";
 import { data } from "@/data";
-import { releaseChildrenAction, releaseManuallyAction, signOutGoneHomeAction, viewPickupWarningAction } from "@/features/services/actions";
+import { enterPickupCodeAction, releaseChildrenAction, releaseManuallyAction, signOutGoneHomeAction, viewPickupWarningAction } from "@/features/services/actions";
 import { loadOrStop, requireCampusPage } from "@/features/session";
 import { formatDate } from "@/lib/dates";
 import { can } from "@/lib/permissions";
@@ -34,14 +35,17 @@ export default async function PickupPage({ params }: PageProps<"/services/[id]/p
       {children.length === 0 ? (
         <EmptyState title="Everyone has been collected" description="Children appear here once they are signed in." />
       ) : (
-        <PickupList
-          items={children}
-          countryCode={campus.phoneCountryCode}
-          viewWarning={viewPickupWarningAction}
-          release={releaseChildrenAction}
-          signOutGoneHome={can(actor, "release.manual") ? signOutGoneHomeAction : undefined}
-          releaseManually={can(actor, "release.manual") ? releaseManuallyAction : undefined}
-        />
+        <>
+          {children.some((child) => child.needsCode && !child.requestedAt) ? <EnterCodeForm serviceId={id} enterCode={enterPickupCodeAction} /> : null}
+          <PickupList
+            items={children}
+            countryCode={campus.phoneCountryCode}
+            viewWarning={viewPickupWarningAction}
+            release={releaseChildrenAction}
+            signOutGoneHome={can(actor, "release.manual") ? signOutGoneHomeAction : undefined}
+            releaseManually={can(actor, "release.manual") ? releaseManuallyAction : undefined}
+          />
+        </>
       )}
     </DetailPageTemplate>
   );

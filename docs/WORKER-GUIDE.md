@@ -10,9 +10,12 @@
 ## When a family arrives
 
 1. The kiosk shows only a QR code. The parent scans it with their phone and types their phone number.
-2. Their children appear. They choose who is here, then "Sign in". There is no PIN and no pickup code.
+2. Their children appear. They choose who is here, then "Sign in". Their phone then shows a 4-digit pickup code.
 3. **New number?** A short form opens on their phone. After saving it, they sign the children in.
-4. **No phone, or the phone does not work?** Send them to reception, where a worker opens "Sign-in". Search first, in case the family is already there. If not, choose "Register first-timer".
+4. **No phone, or the phone does not work?** Send them to reception, where a worker opens "Sign-in". Search first, in case the family is already there. If not, choose "Register first-timer". Say who is bringing the children, then give that person the code. Write it down for them if they have no phone.
+5. **Someone else is bringing the children?** After scanning, they choose "Bringing someone else's children?" and enter the parent's number, then their own name and number. The code is theirs.
+
+**Whoever signs a child in must be the one who collects.** The code belongs to that person only.
 
 ## In class (teachers)
 
@@ -23,16 +26,17 @@
 
 ## When a parent collects a child
 
-1. The person scans the code at the door again, types their phone number and chooses "Receive children". You then see "Family is here". A parent without a phone can come straight to you.
+1. The person scans the code at the door again and chooses "Receive children" with their pickup code. You then see "Family is here". If they have no phone, ask for the code and type it under "Pickup", then "Enter code".
 2. Open "Pickup" in the service. Read any warning first.
-3. Look at the person. Check that they are on the list, choose their name, then "Confirm pickup".
-   - **Several children?** Tick them in the list and choose "Sign out". Say who is collecting for each family.
+3. Look at the person. The app shows who signed the child in. If it is the same person, tick that you have checked, then "Confirm pickup".
+   - **Several children?** Tick them in the list and choose "Sign out". Check each person who signed them in.
    - **Already gone home, but still in the list?** The HOD or an admin chooses "Select all" and signs them out together, after checking that every child has left.
-   - **"Family is here" only means that someone typed the phone number.** It does not show who they are. You do that check.
+   - **"Family is here" only means that someone has the code.** It does not show who they are. You do that check.
+   - **You marked the child present yourself, and nobody signed them in?** There is no code. Choose who is collecting from the family's list.
    - **"Not checked by a worker yet"** means that the person or the child was registered on a phone, not by a worker. Make sure the child knows them. If they say the parent sent them, call the parent first.
 4. Hand over the child only after the screen says it is done.
 
-**Not sure, or a person not on the list?** Do not release the child. Call the HOD, who checks who the person is and writes the reason.
+**Not sure, code lost, or a different person?** Do not release the child, even to the other parent. Call the HOD, who calls the person who signed the child in, or the parent, on the number already saved. The HOD then chooses "No code" and writes the reason.
 
 ## At the end
 

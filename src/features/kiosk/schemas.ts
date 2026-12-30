@@ -6,7 +6,9 @@ const phone = z.string().trim().min(5, "Enter your phone number.").max(30, "Ente
 const childIds = z.array(z.uuid()).min(1, "Choose at least one child.").max(20);
 
 export const phoneSchema = z.object({ phone });
-export const phoneSignInSchema = z.object({ phone, serviceId, childIds });
+const sentPerson = z.object({ name: z.string().trim().min(1, "Enter your name.").max(80, "Keep this under 80 characters."), phone });
+export const phoneSignInSchema = z.object({ phone, serviceId, childIds, sent: sentPerson.nullable() });
+export const pickupCodeSchema = z.object({ code: z.string().regex(/^\d{4}$/, "Enter the 4 numbers of the code.") });
 
 /** Lets each check below run at once, so every missing answer shows on the first try. */
 const always = { when: () => true };
@@ -69,4 +71,7 @@ export function toFamilyRegistration({ phone, name, children, isKnown, relation,
   };
 }
 export const signInOptionsSchema = z.object({ serviceId: z.uuid(), familyId: z.uuid() });
-export const deskSignInSchema = signInOptionsSchema.extend({ childIds });
+export const deskSignInSchema = signInOptionsSchema.extend({
+  childIds,
+  broughtBy: z.union([z.object({ personId: z.uuid() }), sentPerson], "Say who is bringing the children."),
+});

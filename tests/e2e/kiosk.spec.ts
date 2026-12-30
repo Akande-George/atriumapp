@@ -29,16 +29,22 @@ const fillChild = async (screen: Page, group: string, firstName: string) => {
   await box.getByLabel("Last name").fill("Mockperson");
   await box.getByLabel("Date of birth").fill(`${new Date().getFullYear() - 5}-01-01`);
 };
-async function signInFamily(phone: Page, number: string) {
+/** The pickup code on the screen. */
+const codeOn = async (screen: Page) => (await screen.getByText(/^\d{4}$/).innerText()).trim();
+/** Returns the pickup code. */
+async function signInFamily(phone: Page, number: string): Promise<string> {
   await enterPhone(phone, number);
   await expect(phone.getByRole("heading", { name: "Your children" })).toBeVisible();
   for (const box of await phone.getByRole("checkbox").all()) await box.check();
   await phone.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(phone.getByRole("heading", { name: "Signed in" })).toBeVisible();
+  const code = await codeOn(phone);
   await phone.getByRole("button", { name: "Done" }).click();
+  return code;
 }
-async function receive(phone: Page, number: string) {
-  await enterPhone(phone, number);
+async function receive(phone: Page, code: string) {
+  await phone.getByRole("button", { name: "I have a pickup code" }).click();
+  await phone.getByLabel("Pickup code").fill(code);
   await phone.getByRole("button", { name: "Receive children" }).click();
   await expect(phone.getByRole("heading", { name: "We have told the teacher" })).toBeVisible();
 }
@@ -94,7 +100,7 @@ test("the kiosk shows only a large code, whole on every screen", async ({ page }
   }
 });
 
-test("a parent signs in and later receives the children, with a phone number only", async ({ page, browser }) => {
+test("a parent signs in with a phone number, and collects with the code this phone was given", async ({ page, browser }) => {
   const service = await openKiosk(page);
   const phone = await scan(page, browser);
   await expect(phone.getByLabel("Your phone number")).toHaveValue("");
@@ -109,16 +115,23 @@ test("a parent signs in and later receives the children, with a phone number onl
   await check(phone);
   await phone.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(phone.getByRole("heading", { name: "Signed in" })).toBeVisible();
+  const code = await codeOn(phone);
   await check(phone);
+  // The code is never in the address.
   expect(phone.url()).toMatch(/\/scan$/);
 
-  // Later the phone scans again. It still knows the number.
+  // Later the phone scans again. It still knows the number and the code.
   await page.reload();
   await scan(page, browser, phone);
   await expect(phone.getByLabel("Your phone number")).toHaveValue(FAMILY);
+  // A phone number alone no longer collects anyone.
   await phone.getByRole("button", { name: "Continue" }).click();
-  await expect(phone.getByRole("button", { name: "Receive children" })).toBeVisible();
+  await expect(phone.getByText(/^To collect, use the pickup code/)).toBeVisible();
+  await expect(phone.getByRole("button", { name: "Receive children" })).toHaveCount(0);
   await expect(phone.getByRole("checkbox")).toHaveCount(1);
+  await check(phone);
+  await phone.reload();
+  await expect(phone.getByText(code, { exact: true })).toBeVisible();
   await check(phone);
   for (const button of await phone.getByRole("button").all()) {
     const box = (await button.boundingBox())!;
@@ -128,11 +141,12 @@ test("a parent signs in and later receives the children, with a phone number onl
   await expect(phone.getByRole("heading", { name: "We have told the teacher" })).toBeVisible();
   await check(phone);
   await phone.getByRole("button", { name: "Done" }).click();
-  await phone.getByRole("button", { name: "Continue" }).click();
+  await phone.reload();
   await expect(phone.getByText("The teacher knows you are here")).toBeVisible();
   await expect(phone.getByRole("button", { name: "Receive children" })).toHaveCount(0);
 
   // A borrowed phone forgets the number.
+  await phone.getByRole("button", { name: "Continue" }).click();
   await phone.getByRole("button", { name: /Use another number/ }).click();
   await expect(phone.getByLabel("Your phone number")).toHaveValue("");
   await phone.reload();
@@ -163,9 +177,10 @@ test("a scan opens nothing else in the app, and ends", async ({ page, browser })
 test("a worker signs out several children together, from two families", async ({ page, browser }) => {
   const service = await openKiosk(page);
   const phone = await scan(page, browser);
-  for (const number of [FAMILY, SECOND_FAMILY]) await signInFamily(phone, number);
-  for (const number of [FAMILY, SECOND_FAMILY]) {
-    await receive(phone, number);
+  const codes: string[] = [];
+  for (const number of [FAMILY, SECOND_FAMILY]) codes.push(await signInFamily(phone, number));
+  for (const code of codes) {
+    await receive(phone, code);
     await phone.getByRole("button", { name: "Done" }).click();
   }
   await phone.context().close();
@@ -186,12 +201,13 @@ test("a worker signs out several children together, from two families", async ({
 
   const dialog = page.getByRole("dialog");
   const confirm = dialog.getByRole("button", { name: `Sign out ${total} children` });
-  const groups = dialog.getByRole("group", { name: /^Who is collecting/ });
+  const groups = dialog.getByRole("group", { name: /^Collecting / });
   await expect(groups).toHaveCount(2);
-  await groups.nth(0).getByRole("radio").first().check();
+  // There is nobody to choose. The worker checks each person who signed the children in.
+  await expect(dialog.getByRole("radio")).toHaveCount(0);
+  await groups.nth(0).getByLabel("I have checked that this is the same person").check();
   await expect(confirm).toBeDisabled();
-  await groups.nth(1).getByRole("radio").first().check();
-  await expect(groups.nth(0).getByRole("radio").first()).toBeChecked();
+  await groups.nth(1).getByLabel("I have checked that this is the same person").check();
   await expectAccessible(page);
   await expect(dialog.getByText("Loading the warning")).toHaveCount(0);
   await confirm.click();
@@ -237,9 +253,9 @@ test("a parent who is receiving children sees the announcements for parents", as
   }
   await change(page, "Kiosk");
   const phone = await scan(page, browser);
-  await signInFamily(phone, FAMILY);
+  const code = await signInFamily(phone, FAMILY);
   await expect(phone.getByText("Test parents meeting")).toHaveCount(0);
-  await receive(phone, FAMILY);
+  await receive(phone, code);
   await expect(phone.getByRole("heading", { name: "Test parents meeting" })).toBeVisible();
   await expect(phone.getByText("Test workers only")).toHaveCount(0);
   await check(phone);
@@ -281,6 +297,7 @@ test("a new family registers on the phone, signs in and is received", async ({ p
   await chooseEveryone(phone);
   await phone.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(phone.getByRole("heading", { name: "Signed in" })).toBeVisible();
+  const code = await codeOn(phone);
   await phone.getByRole("button", { name: "Done" }).click();
 
   // Someone the parent sent, for another family, on the same phone.
@@ -300,8 +317,7 @@ test("a new family registers on the phone, signs in and is received", async ({ p
   await phone.getByRole("button", { name: "Sign in", exact: true }).click();
   await phone.getByRole("button", { name: "Done" }).click();
 
-  // The uncle receives them with his own number.
-  await receive(phone, "0800 555 0022");
+  await receive(phone, code);
   await phone.context().close();
 
   await change(page, "Worker");
@@ -310,14 +326,18 @@ test("a new family registers on the phone, signs in and is received", async ({ p
   for (const name of ["Zuri", "Kito"]) await page.getByRole("checkbox", { name: `Choose ${name} Mockperson` }).check();
   await page.getByRole("button", { name: "Sign out 2 children" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("radio", { name: /Sam Example/ }).check();
+  // The uncle is on the list, but the mother signed them in.
+  await expect(dialog.getByText("Robin Mockperson")).toBeVisible();
+  await expect(dialog.getByText("Sam Example")).toHaveCount(0);
   const confirm = dialog.getByRole("button", { name: "Sign out 2 children" });
   await expect(confirm).toBeDisabled();
   await expectAccessible(page);
-  await dialog.getByLabel("I have checked who this person is").check();
+  await dialog.getByLabel("I have checked that this is the same person").check();
   await confirm.click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^Record pickup for/ })).toHaveCount(1);
+  // The other child waits for their own code.
+  await expect(page.getByRole("button", { name: /^Record pickup for/ })).toHaveCount(0);
+  await expect(page.getByText("Waiting for the code")).toHaveCount(1);
 });
 
 test("a first-timer opens the form from the link, without a number checked first", async ({ page, browser }) => {
@@ -381,6 +401,51 @@ test("someone who may collect signs the children in with their own number", asyn
   await phone.context().close();
 });
 
+test("someone the parent sent signs the children in, and only they can collect", async ({ page, browser }) => {
+  const service = await openKiosk(page);
+  const phone = await scan(page, browser);
+  await phone.getByRole("button", { name: "Bringing someone else's children?" }).click();
+  await check(phone);
+  await expect(phone.getByRole("button", { name: "Continue" })).toBeDisabled();
+  await phone.getByLabel("The parent's phone number").fill("0800 555 9999");
+  await phone.getByLabel("Your full name").fill("Sam Example");
+  await phone.getByLabel("Your phone number").fill("0800 555 0041");
+  await phone.getByRole("button", { name: "Continue" }).click();
+  await expect(phone.getByText(/We do not know the parent's number/)).toBeVisible();
+  await phone.getByLabel("The parent's phone number").fill(FAMILY);
+  await phone.getByRole("button", { name: "Continue" }).click();
+  await expect(phone.getByRole("heading", { name: "Choose the children" })).toBeVisible();
+  await expect(phone.getByRole("button", { name: "Add a child who is not registered" })).toHaveCount(0);
+  await chooseEveryone(phone);
+  await check(phone);
+  await phone.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(phone.getByRole("heading", { name: "Signed in" })).toBeVisible();
+  const code = await codeOn(phone);
+  // The parent's number is not kept on this phone.
+  await phone.reload();
+  await expect(phone.getByLabel("Your phone number")).toHaveValue("");
+  await expect(phone.getByText(code, { exact: true })).toBeVisible();
+  await phone.context().close();
+
+  // Their phone is off, so they tell the worker the code.
+  await change(page, "Worker");
+  await page.goto(`${service}/pickup`);
+  await expect(page.getByText("Waiting for the code")).toHaveCount(2);
+  await page.getByLabel("Pickup code").fill(code);
+  await check(page);
+  await page.getByRole("button", { name: "Enter code" }).click();
+  await expect(page.getByText(/Family is here/)).toHaveCount(2);
+  await page.getByRole("button", { name: /^Record pickup for/ }).first().click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Sam Example")).toBeVisible();
+  await expect(dialog.getByText(/Not on the list/)).toBeVisible();
+  await expect(dialog.getByRole("radio")).toHaveCount(0);
+  await expectAccessible(page);
+  await dialog.getByLabel("I have checked that this is the same person").check();
+  await dialog.getByRole("button", { name: "Confirm pickup" }).click();
+  await expect(page.getByText(/Family is here/)).toHaveCount(1);
+});
+
 test("with two services open, the parent says which one", async ({ page, browser }) => {
   await signIn(page, "Ilorin", "Campus admin");
   await openService(page, "First service");
@@ -407,17 +472,25 @@ test("a worker signs in for a parent, and only a leader can release to someone n
   await page.getByRole("button", { name: "Search" }).click();
   await page.getByRole("button", { name: /Alex Samplewood/ }).click();
   await chooseEveryone(page);
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeDisabled();
+  await page.getByLabel("Who is bringing them?").selectOption({ label: "Someone else" });
+  await page.getByLabel("Their full name").fill("Lee Example");
+  await page.getByLabel("Their phone number").fill("0800 555 0042");
+  await check(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByText(/^Signed in\. To collect/)).toBeVisible();
+  await expect(page.getByText(/^Signed in\. Give this code/)).toBeVisible();
+  expect(await codeOn(page)).toMatch(/^\d{4}$/);
+  await check(page);
 
   await page.goto(`${service}/pickup`);
-  // No code is given, so a parent without a phone can go straight to the teacher.
-  await expect(page.getByRole("button", { name: /^Record pickup for/ })).toHaveCount(2);
-  await expect(page.getByRole("button", { name: /to someone else$/ })).toHaveCount(0);
+  // A worker cannot go on without the code.
+  await expect(page.getByText("Waiting for the code")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: /^Record pickup for/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /without the code$/ })).toHaveCount(0);
 
   await change(page, "HOD");
   await page.goto(`${service}/pickup`);
-  await page.getByRole("button", { name: /to someone else$/ }).first().click();
+  await page.getByRole("button", { name: /without the code$/ }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Who is collecting?").selectOption({ label: "Someone else" });
   await dialog.getByLabel("Their full name").fill("Robin Samplechild");
@@ -425,7 +498,7 @@ test("a worker signs in for a parent, and only a leader can release to someone n
   await dialog.getByLabel("I have checked who this person is").check();
   await dialog.getByRole("button", { name: "Release child" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^Record pickup for/ })).toHaveCount(1);
+  await expect(page.getByText("Waiting for the code")).toHaveCount(1);
 });
 
 test("a pickup warning must be read before release", async ({ page }) => {

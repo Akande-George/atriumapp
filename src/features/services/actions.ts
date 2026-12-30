@@ -9,6 +9,7 @@ import type { Id } from "@/types";
 import {
   checkInIdSchema,
   correctionSchema,
+  enterCodeSchema,
   goneHomeSchema,
   manualReleaseSchema,
   markSchema,
@@ -83,6 +84,15 @@ export async function viewPickupWarningAction(input: z.input<typeof checkInIdSch
     input,
     changesPage: false,
     run: (actor, { checkInId }) => data.pickups.viewWarning(actor, checkInId),
+  });
+}
+
+export async function enterPickupCodeAction(input: z.input<typeof enterCodeSchema>): Promise<ActionResult> {
+  return runAction({
+    permission: "pickup.confirm",
+    schema: enterCodeSchema,
+    input,
+    run: (actor, { serviceId, code }) => data.pickups.enterCode(actor, serviceId, code),
   });
 }
 

@@ -1,17 +1,16 @@
-import type { ListedCollector, PickupRepository, ReleaseInput } from "@/data/contracts";
+import type { ListedCollector, PickupRepository, ReleaseInput, SignedInChild } from "@/data/contracts";
 import { clockIn } from "@/lib/dates";
 import { AppError, notFoundError } from "@/lib/errors";
 import { assertCan } from "@/lib/permissions";
 import type { Actor, AuthorisedPickup, CheckIn, Guardian, Id } from "@/types";
 import { campusRow, canSeeChild, findChild } from "./access";
-import { ASKED_BY_PHONE, endCodeIfDone } from "./attendance";
+import { endCodeIfDone, NOT_LISTED } from "./attendance";
 import { audit } from "./audit";
 import { describeChild } from "./children";
+import { askWithCode, checkCode } from "./kiosk";
 import { findService } from "./services";
 import type { DataStore, Transaction } from "./store";
 import type { Rows } from "./tables";
-
-const NOT_LISTED = "Not on the list";
 
 /** Parents and the authorised pickup list. Nobody else can be picked as the collector. */
 export function collectorsFor(rows: Rows, { familyId, childId }: Pick<CheckIn, "familyId" | "childId">): ListedCollector[] {
@@ -64,9 +63,19 @@ function assertWarningSeen(rows: Rows, actor: Actor, checkIn: CheckIn): void {
   if (!seen) throw new AppError("conflict", "Read the pickup warning for this child first. Close this window and open it again.");
 }
 
+/** Who signed the child in and holds the code. Null when there is no code, or it was given to a whole family. */
+function signerOf(rows: Rows, { pickupCodeId }: CheckIn): SignedInChild["signedInBy"] {
+  const code = rows.pickup_codes.find((item) => item.id === pickupCodeId);
+  if (!code?.signedInByName) return null;
+  return { codeId: code.id, fullName: code.signedInByName, phone: code.signedInByPhone ?? "", relationship: code.signedInByRelationship ?? NOT_LISTED };
+}
+
 function releaseOne(tx: Transaction, actor: Actor, { checkInId, collectorId, identityChecked }: ReleaseInput): void {
   const checkIn = findCheckIn(tx.rows, actor, checkInId);
-  const collector = collectorsFor(tx.rows, checkIn).find((item) => item.id === collectorId);
+  const signer = signerOf(tx.rows, checkIn);
+  // Only the person who signed the child in may collect. For anyone else, a leader releases by hand.
+  if (signer && collectorId !== null) throw new AppError("invalid", "Only the person who signed this child in can collect them. Ask the HOD.");
+  const collector = signer ? { ...signer, isUnchecked: true } : collectorsFor(tx.rows, checkIn).find((item) => item.id === collectorId);
   if (!collector) throw new AppError("invalid", "Choose someone from the pickup list.");
   if (checkIn.signedOutAt) {
     // A second tap after a lost reply is fine. A different collector is not.
@@ -74,7 +83,7 @@ function releaseOne(tx: Transaction, actor: Actor, { checkInId, collectorId, ide
     throw new AppError("conflict", "A child you chose has already been collected. Close this window and look at the list again.");
   }
   if (checkIn.pickupCodeId && !checkIn.pickupRequestedAt) {
-    throw new AppError("conflict", "Ask the family to scan the code at the door and choose \"Receive children\" first.");
+    throw new AppError("conflict", "Enter the pickup code first. If they do not have it, ask the HOD.");
   }
   assertWarningSeen(tx.rows, actor, checkIn);
   if (collector.isUnchecked && !identityChecked) {
@@ -86,7 +95,7 @@ function releaseOne(tx: Transaction, actor: Actor, { checkInId, collectorId, ide
     collectedByRelationship: collector.relationship,
     releasedByStaffId: actor.staffId,
     releasedByName: actor.name,
-    releaseMethod: checkIn.pickupCodeId && checkIn.releaseReason !== ASKED_BY_PHONE ? "code" : "register",
+    releaseMethod: checkIn.pickupCodeId ? "code" : "register",
   });
   endCodeIfDone(tx, checkIn.pickupCodeId);
 }
@@ -118,6 +127,7 @@ export function createPickupRepository(store: DataStore): PickupRepository {
                 signedInAt: clock(checkIn.signedInAt),
                 requestedAt: checkIn.pickupRequestedAt && clock(checkIn.pickupRequestedAt),
                 needsCode: checkIn.pickupCodeId !== null,
+                signedInBy: signerOf(rows, checkIn),
                 hasWarning: warningFor(rows, child.id) !== null,
                 collectors: collectorsFor(rows, checkIn),
               },
@@ -125,6 +135,19 @@ export function createPickupRepository(store: DataStore): PickupRepository {
           })
           .sort((a, b) => Number(b.requestedAt !== null) - Number(a.requestedAt !== null) || a.name.localeCompare(b.name));
       });
+    },
+
+    async enterCode(actor, serviceId, code) {
+      assertCan(actor, "pickup.confirm");
+      // Returned, not thrown, so that the count of wrong tries is saved.
+      const problem = await store.write(actor.staffId, (tx) => {
+        const service = findService(tx.rows, actor, serviceId);
+        const wrong = "That code is not right for this service. Check it, or ask the HOD.";
+        const found = checkCode(tx, actor, service.campusId, code, wrong, (item) => item.serviceId === serviceId);
+        if (found instanceof AppError) return { code: found.code, message: found.message };
+        return askWithCode(tx, found).length === 0 ? { code: "conflict" as const, message: "Nobody is waiting with this code." } : null;
+      });
+      if (problem) throw new AppError(problem.code, problem.message);
     },
 
     async viewWarning(actor, checkInId) {
