@@ -140,6 +140,7 @@
 - The children table shows the parent's phone number under "Contact", as a link to call. Phones show rows without it; the number is on the child's page.
 - Permanent delete also removes the child's attendance, sign-ins, consents and history, and the family if it was the last child.
 - A family can move only to a campus that is set up, and not while a child is signed in.
+- **Deleting a service** (`services.deletePermanently`, bottom of the service page, HOD and admins, asked for on 30 December 2026) removes its register, sign-ins, pickup codes, worker attendance, schedule, class reports and service reports, submitted ones too. Children, workers, lessons and saved overall reports stay. It is refused while a child is signed in. The audit log keeps the date and time only. A service with a submitted report needs `20261230110000_delete_a_service.sql`.
 - **Deleting a worker** (bin on the "Workers" list, for people who may add them) also deletes their attendance, duties and photo, and empties the teacher of their lessons. Past totals can change. Their sign-in account stays. "Make inactive" is for someone who only stopped serving.
 - Workers can be imported from a CSV file too, by the people who may add them. Same name and phone in the campus counts as already there, whether active or not. A shared phone alone is only noted. An import makes no sign-in accounts. Both imports use `ImportFile` and `features/import-file.ts`.
 - An import takes up to 500 rows. Rows with the same phone number become one family. Rows with a problem are listed and left out.

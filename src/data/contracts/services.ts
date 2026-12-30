@@ -20,6 +20,8 @@ export interface ServiceRepository {
   update(actor: Actor, id: Id, input: ServiceInput): Promise<void>;
   /** Refused while any child is signed in. Children with no record become absent. */
   close(actor: Actor, id: Id): Promise<void>;
+  /** Open or closed, with everything that belongs to it, submitted reports too. Refused while any child is signed in. */
+  deletePermanently(actor: Actor, id: Id, typedName: string): Promise<void>;
 }
 
 export type RegisterRow = CountedChild & {

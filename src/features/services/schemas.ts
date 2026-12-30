@@ -11,6 +11,7 @@ export const serviceSchema = z.object({
 export type ServiceValues = z.input<typeof serviceSchema>;
 export const serviceUpdateSchema = serviceSchema.extend({ id: z.uuid() });
 export const serviceIdSchema = z.object({ id: z.uuid() });
+export const deleteServiceSchema = z.object({ id: z.uuid(), typedName: z.string().trim().min(1, "Type the name to confirm.").max(60) });
 
 export const markSchema = z.object({ serviceId: z.uuid(), childId: z.uuid(), status: status.nullable() });
 export const correctionSchema = z.object({

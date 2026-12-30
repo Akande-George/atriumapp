@@ -234,6 +234,7 @@ beforeEach(async () => {
       create: { nothingForeign: (a) => data.services.create(a, { ...today, name: "Another" }) },
       update: { refused: (a) => data.services.update(a, openService, { ...today, name: "Changed" }) },
       close: { refused: (a) => data.services.close(a, openService) },
+      deletePermanently: { refused: (a) => data.services.deletePermanently(a, openService, today.name) },
     },
     schedules: {
       list: { nothingForeign: (a) => data.schedules.list(a) },

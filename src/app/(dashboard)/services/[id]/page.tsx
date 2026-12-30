@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { StatusDot } from "@/components/atoms/StatusDot";
 import { AttendanceRegister } from "@/components/organisms/AttendanceRegister";
+import { DeleteService } from "@/components/organisms/DeleteService";
 import { ServiceControls } from "@/components/organisms/ServiceControls";
 import { DetailPageTemplate } from "@/components/templates/DetailPageTemplate";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -10,6 +11,7 @@ import { data } from "@/data";
 import {
   closeServiceAction,
   correctAttendanceAction,
+  deleteServiceAction,
   loadRegisterAction,
   markAttendanceAction,
   updateServiceAction,
@@ -100,6 +102,9 @@ export default async function ServicePage({ params }: PageProps<"/services/[id]"
         load={loadRegisterAction}
         correct={!isOpen && can(actor, "attendance.correct") ? correctAttendanceAction : undefined}
       />
+      {can(actor, "services.delete") ? (
+        <DeleteService serviceId={id} name={name} date={formatDate(date, "long")} present={service.present} deleteService={deleteServiceAction} />
+      ) : null}
     </DetailPageTemplate>
   );
 }

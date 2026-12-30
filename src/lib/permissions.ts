@@ -17,6 +17,7 @@ export const PERMISSIONS = {
   "staff.manage": ADMINS,
   "setup.manage": ADMINS,
   "services.manage": ADMINS,
+  "services.delete": ADMINS,
   "schedules.manage": ADMINS,
   "workers.manage": ADMINS,
   "announcements.manage": ADMINS,

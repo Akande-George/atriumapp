@@ -287,6 +287,7 @@ export type AuditAction =
   | "family.transferred"
   | "release.manual"
   | "attendance.corrected"
+  | "service.deleted"
   | "data.exported"
   | "staff.invited"
   | "staff.updated"

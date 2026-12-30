@@ -315,3 +315,71 @@ describe("pickup", () => {
     expect((await t.rows()).audit_logs.at(-1)).toMatchObject({ action: "care_notes.viewed", entityId: item.childId });
   });
 });
+
+describe("deleting a service", () => {
+  const TABLES = [
+    "check_ins", "pickup_codes", "child_attendance", "worker_attendance", "class_reports", "service_reports", "service_duties", "service_posts", "service_schedules",
+  ] as const;
+  const counts = async (wanted: (serviceId: Id) => boolean) => {
+    const rows = await t.rows();
+    return Object.fromEntries(TABLES.map((name) => [name, rows[name].filter((item) => wanted(item.serviceId)).length]));
+  };
+
+  it("removes everything that belongs to it, a submitted report too, and nothing else", async () => {
+    const admin = t.actor("campus_admin");
+    const id = await openService();
+    const [child] = await childrenFor(admin);
+    const lee = { name: "Lee Example", phone: "0800 555 0099" };
+    const { code } = await t.data.signIns.signIn(admin, id, child.familyId, [child.id], lee);
+    await t.data.pickups.enterCode(admin, id, code);
+    const [item] = await t.data.pickups.listSignedIn(admin, id);
+    if (item.hasWarning) await t.data.pickups.viewWarning(admin, item.checkInId);
+    await t.data.pickups.release(admin, item.checkInId, null, true);
+    await t.data.schedules.saveDetails(admin, id, { team: "Test team", arrivalTime: null, dressCode: null, note: null });
+    const { service_posts, workers } = await t.rows();
+    const post = service_posts.find((row) => row.serviceId === id)!;
+    await t.data.schedules.addPeople(admin, post.id, [workers.find((row) => row.campusId === admin.campusId && row.status === "active")!.id]);
+    const texts = { lesson: "Test", response: null, observations: null, challenges: null, suggestions: null, itemsToReplace: null };
+    await t.store.write(admin.staffId, (tx) =>
+      void tx.insert("class_reports", { ...texts, campusId: admin.campusId!, serviceId: id, classId: child.classId, savedByName: "Test" }),
+    );
+    await t.data.services.close(admin, id);
+    await t.data.serviceReports.submit(admin, id, { highlights: "Test", challenges: null, needs: null, remarks: null });
+    for (const [name, count] of Object.entries(await counts((serviceId) => serviceId === id))) expect(count, name).toBeGreaterThan(0);
+
+    const others = await counts((serviceId) => serviceId !== id);
+    const before = await t.rows();
+    await t.data.services.deletePermanently(admin, id, " midweek SERVICE ");
+    const after = await t.rows();
+    expect(after.services.some((row) => row.id === id)).toBe(false);
+    expect(Object.values(await counts((serviceId) => serviceId === id)).every((count) => count === 0)).toBe(true);
+    expect(await counts((serviceId) => serviceId !== id)).toEqual(others);
+    for (const name of ["children", "families", "workers", "lessons", "overall_reports"] as const) expect(after[name]).toHaveLength(before[name].length);
+    const log = after.audit_logs.at(-1)!;
+    expect(log).toMatchObject({ action: "service.deleted", entityId: id });
+    expect(log.detail).toContain(TODAY);
+    await expect(t.data.services.get(admin, id)).rejects.toMatchObject(notFound);
+    // The name is free again.
+    await expect(openService()).resolves.toBeTruthy();
+  });
+
+  it("is refused while a child is signed in, and with the wrong name", async () => {
+    const admin = t.actor("campus_admin");
+    const id = await openService();
+    const [child] = await childrenFor(admin);
+    await expect(t.data.services.deletePermanently(admin, id, "Another service")).rejects.toMatchObject({ code: "invalid" });
+    await t.data.attendance.mark(admin, id, child.id, "present");
+    await expect(t.data.services.deletePermanently(admin, id, input.name)).rejects.toMatchObject(conflict);
+    expect(await recordOf(id, child.id)).toHaveLength(1);
+  });
+
+  it("is for the HOD and admins only", async () => {
+    for (const role of ["worker", "kiosk"] as Role[]) {
+      await expect(t.data.services.deletePermanently(t.actor(role), await lastService().then((item) => item.id), "Any")).rejects.toMatchObject(forbidden);
+    }
+    for (const role of LEADERS) {
+      const id = await openService();
+      await expect(t.data.services.deletePermanently(t.actor(role), id, input.name)).resolves.toBeUndefined();
+    }
+  });
+});

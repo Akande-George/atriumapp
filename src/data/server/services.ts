@@ -4,6 +4,7 @@ import { assertCan, campusOf } from "@/lib/permissions";
 import type { Actor, Id, Service } from "@/types";
 import { campusRow, isInCampus, todayAt } from "./access";
 import { markRestAbsent } from "./attendance";
+import { audit } from "./audit";
 import { startSchedule } from "./schedule-rules";
 import type { DataStore } from "./store";
 import type { Rows } from "./tables";
@@ -28,6 +29,19 @@ export function summarise(rows: Rows, service: Service): ServiceSummary {
     signedIn: rows.check_ins.filter((item) => item.serviceId === id && !item.signedOutAt).length,
   };
 }
+
+/** Everything that belongs to one service. A record comes before the ones it points to. */
+const BELONGS_TO_SERVICE = [
+  "check_ins",
+  "pickup_codes",
+  "child_attendance",
+  "worker_attendance",
+  "class_reports",
+  "service_reports",
+  "service_duties",
+  "service_posts",
+  "service_schedules",
+] as const;
 
 const nameTaken = (rows: Rows, campusId: Id, date: string, name: string, exceptId?: Id): boolean =>
   rows.services.some(
@@ -95,6 +109,26 @@ export function createServiceRepository(store: DataStore): ServiceRepository {
           tx.update("pickup_codes", code.id, { status: "closed" });
         }
         tx.update("services", id, { status: "closed", closedAt: tx.now.toISOString() });
+      });
+    },
+
+    async deletePermanently(actor, id, typedName) {
+      assertCan(actor, "services.delete");
+      await store.write(actor.staffId, (tx) => {
+        const service = findService(tx.rows, actor, id);
+        if (typedName.trim().toLowerCase() !== service.name.trim().toLowerCase()) throw new AppError("invalid", "The name does not match.");
+        if (summarise(tx.rows, service).signedIn > 0) {
+          throw new AppError("conflict", "Children are still signed in to this service. Record each pickup first.");
+        }
+        for (const table of BELONGS_TO_SERVICE) {
+          for (const row of tx.rows[table].filter((item) => item.serviceId === id)) tx.remove(table, row.id);
+        }
+        tx.remove("services", id);
+        audit(tx, actor, "service.deleted", {
+          campusId: service.campusId,
+          entityId: id,
+          detail: `Service on ${service.date} at ${service.startTime} permanently deleted with all its records`,
+        });
       });
     },
   };

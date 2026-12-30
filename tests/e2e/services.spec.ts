@@ -150,3 +150,38 @@ test.describe("another campus", () => {
     }
   });
 });
+
+test("a leader deletes a service and its data, after typing its name", async ({ page }) => {
+  await signIn(page, "Ilorin", "Campus admin");
+  const service = await openService(page, "Mistaken service");
+  await page.getByRole("button", { name: /^Mark .* present$/ }).first().click();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Delete service" }).click();
+  const dialog = page.getByRole("dialog");
+  const remove = async (name: string) => {
+    await dialog.getByLabel('Type "Mistaken service" to confirm').fill(name);
+    await dialog.getByRole("button", { name: "Delete permanently" }).click();
+  };
+  await remove("Something else");
+  await expect(dialog.getByText("The name does not match.")).toBeVisible();
+  await remove("Mistaken service");
+  await expect(dialog.getByText(/^Children are still signed in/)).toBeVisible();
+  await expectAccessible(page);
+
+  await page.goto(service);
+  await page.getByRole("button", { name: /Undo$/ }).first().click();
+  await expect(page.getByText("Saving", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Delete service" }).click();
+  await remove("Mistaken service");
+  await page.waitForURL(/\/services$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByText("Mistaken service")).toHaveCount(0);
+
+  await page.context().clearCookies();
+  await signIn(page, "Ilorin", "Worker");
+  await page.goto("/services");
+  await page.getByRole("main").getByRole("link", { name: /^View / }).first().click();
+  await page.waitForURL(/\/services\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Delete service" })).toHaveCount(0);
+});

@@ -1,5 +1,6 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import type { z } from "zod";
 import { data } from "@/data";
 import type { Register } from "@/data/contracts";
@@ -9,6 +10,7 @@ import type { Id } from "@/types";
 import {
   checkInIdSchema,
   correctionSchema,
+  deleteServiceSchema,
   enterCodeSchema,
   goneHomeSchema,
   manualReleaseSchema,
@@ -44,6 +46,18 @@ export async function closeServiceAction(input: z.input<typeof serviceIdSchema>)
     input,
     run: (actor, { id }) => data.services.close(actor, id),
   });
+}
+
+export async function deleteServiceAction(input: z.input<typeof deleteServiceSchema>): Promise<ActionResult> {
+  const result = await runAction({
+    permission: "services.delete",
+    schema: deleteServiceSchema,
+    input,
+    changesPage: false,
+    run: (actor, { id, typedName }) => data.services.deletePermanently(actor, id, typedName),
+  });
+  if (result.ok) redirect("/services");
+  return result;
 }
 
 /** Each tap is saved on its own. The register keeps its own state, so the page is not loaded again. */
