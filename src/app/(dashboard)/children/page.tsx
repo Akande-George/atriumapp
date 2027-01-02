@@ -2,11 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/molecules/EmptyState";
 import { ChildList } from "@/components/organisms/ChildList";
+import { RegistrationLink } from "@/components/organisms/RegistrationLink";
 import { ListPageTemplate } from "@/components/templates/ListPageTemplate";
 import { Button } from "@/components/ui/button";
 import { data } from "@/data";
 import { exportChildrenAction } from "@/features/children/actions";
+import { publicAddress } from "@/features/kiosk/scan-address";
 import { requirePage } from "@/features/session";
+import { campusSlug } from "@/lib/campus-link";
 import { can } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Children" };
@@ -14,11 +17,13 @@ export const metadata: Metadata = { title: "Children" };
 export default async function ChildrenPage() {
   const actor = await requirePage("children.view");
   const canManage = can(actor, "children.manage");
-  const [children, moves, followUps] = await Promise.all([
+  const [children, moves, followUps, campus] = await Promise.all([
     data.children.list(actor),
     canManage ? data.children.listMoves(actor) : null,
     actor.campusId && can(actor, "followUps.view") ? data.attendance.followUps(actor).then((result) => result.children) : [],
+    actor.campusId ? data.campuses.get(actor, actor.campusId) : null,
   ]);
+  const registerAddress = campus ? await publicAddress(`/register/${campusSlug(campus.name)}`) : null;
   const due = moves ? moves.moveUp.length + moves.graduate.length : 0;
 
   return (
@@ -40,6 +45,7 @@ export default async function ChildrenPage() {
                 </Button>
               </>
             ) : null}
+            {registerAddress ? <RegistrationLink address={registerAddress} /> : null}
           </div>
         ) : undefined
       }

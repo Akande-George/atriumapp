@@ -34,6 +34,8 @@ export const familyRegistrationSchema = z
       .max(8),
     pickups: z.array(personSchema.pick({ fullName: true, relationship: true, phone: true })).max(5),
     consent: z.boolean(),
+    /** Asked for only when a child turned out to be registered by the other parent. */
+    joinPhone: text(30).optional(),
   })
   .refine((value) => value.isKnown || value.relation, { path: ["relation"], message: "Choose who you are.", ...always })
   .refine((value) => value.relation !== "pickup" || value.relationship?.trim(), {
@@ -48,6 +50,11 @@ export const familyRegistrationSchema = z
     ...always,
   })
   .refine((value) => value.consent === true, { path: ["consent"], message: "We cannot save the details without this.", ...always });
+/** The link is for parents and guardians. Someone they sent registers at the door, with the children. */
+export const linkRegistrationSchema = familyRegistrationSchema.refine((value) => value.relation !== "pickup", {
+  path: ["relation"],
+  message: "Choose who you are.",
+});
 export type FamilyRegistrationValues = z.input<typeof familyRegistrationSchema>;
 export type FamilyRegistrationOutput = z.output<typeof familyRegistrationSchema>;
 
@@ -55,12 +62,13 @@ export type FamilyRegistrationOutput = z.output<typeof familyRegistrationSchema>
 export const isParent = (relation: string) => relation === "Mother" || relation === "Father";
 
 /** What the repository needs. People added by anyone but a parent are left out. */
-export function toFamilyRegistration({ phone, name, children, isKnown, relation, ...value }: FamilyRegistrationOutput) {
+export function toFamilyRegistration({ phone, name, children, isKnown, relation, joinPhone, ...value }: FamilyRegistrationOutput) {
   const isSent = relation === "pickup";
   return {
     phone,
     name,
     children,
+    joinPhone: joinPhone || null,
     family: isKnown
       ? null
       : {

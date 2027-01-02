@@ -1,10 +1,10 @@
 "use server";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
 import { data } from "@/data";
+import { clientAddress } from "@/features/client-address";
 import { getActor } from "@/features/session";
 import type { ActionResult } from "@/lib/action-result";
 import { AppError } from "@/lib/errors";
@@ -35,16 +35,6 @@ export async function setPasswordAction(input: z.input<typeof setPasswordSchema>
   const parsed = setPasswordSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: "Use 10 to 72 characters." };
   return enter(() => data.auth.setPassword(parsed.data.link, parsed.data.password));
-}
-
-/**
- * Vercel sets its own header, which a browser cannot. Elsewhere the last entry is the one the nearest proxy added,
- * so the app must sit behind a proxy that writes it.
- */
-async function clientAddress(): Promise<string | null> {
-  const sent = await headers();
-  const list = sent.get(process.env.VERCEL ? "x-vercel-forwarded-for" : "x-forwarded-for");
-  return list?.split(",").at(-1)?.trim() || null;
 }
 
 /** Gives the same answer whether or not the address has an account. */

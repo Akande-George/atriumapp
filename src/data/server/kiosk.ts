@@ -1,6 +1,16 @@
 import "server-only";
 import { randomInt } from "node:crypto";
-import type { BroughtBy, FamilyLogin, KioskChild, KioskRepository, KioskService, PhoneFamily, SignInRepository } from "@/data/contracts";
+import type {
+  BroughtBy,
+  FamilyLogin,
+  FamilyRegistration,
+  FamilyRegistrationResult,
+  KioskChild,
+  KioskRepository,
+  KioskService,
+  PhoneFamily,
+  SignInRepository,
+} from "@/data/contracts";
 import { AppError, notFoundError } from "@/lib/errors";
 import { assertCan, campusOf } from "@/lib/permissions";
 import { normalisePhone } from "@/lib/phone";
@@ -8,9 +18,10 @@ import { hashPin, verifyPin } from "@/lib/pin";
 import type { Actor, AttendanceSource, Child, Family, Id, PickupCode, Service } from "@/types";
 import { campusRow, canSeeChild, childName, findFamily, todayAt, toPhone } from "./access";
 import { NOT_LISTED, signIn } from "./attendance";
+import { audit } from "./audit";
 import { addChild, classFor, plain } from "./children";
 import { savePin } from "./families";
-import { addTry, dailyFamilyKey, dailyLoginKey, PHONE_DEVICE, triesUsed } from "./limits";
+import { addTry, dailyFamilyKey, dailyLoginKey, LINK_DEVICE, PHONE_DEVICE, triesUsed } from "./limits";
 import { findService } from "./services";
 import type { DataStore, Transaction } from "./store";
 import type { Rows } from "./tables";
@@ -47,7 +58,11 @@ const NUMBERS_PER_DEVICE = 60;
 const UNKNOWN_NUMBERS_ALL_PHONES = 150;
 const UNKNOWN_NUMBERS_ALL_PHONES_PER_DAY = 1000;
 const REGISTRATIONS_PER_DEVICE = 10;
-/** Counted apart for a kiosk and for phones. */
+/** The link knows only the network, and many parents can share one. */
+const REGISTRATIONS_PER_NETWORK = 60;
+/** Wrong numbers given to join one family, in a day. After that, only the desk can help. */
+const WRONG_JOINS_PER_DAY = 5;
+/** Counted apart for a kiosk, for phones at the door and for the registration link. */
 const REGISTRATIONS_PER_DAY = 400;
 /** A lost reply can be asked for again within this time. After that, a code cannot be shown a second time. */
 const REPEAT_WINDOW_MS = 2 * 60_000;
@@ -61,6 +76,10 @@ const phonesLimit = () => new AppError("rate_limited", "Too many wrong tries on 
 
 /** Compared when a phone number is unknown, so both kinds of wrong answer take the same time. */
 const NO_PIN = hashPin("none");
+
+const isLink = (actor: Actor) => actor.deviceId.startsWith(LINK_DEVICE);
+/** Each has its own limits. */
+const channelOf = (actor: Actor) => (isLink(actor) ? "link" : actor.deviceId.startsWith(PHONE_DEVICE) ? "phones" : "kiosk");
 
 function listOpenServices(rows: Rows, campusId: Id, now: Date): KioskService[] {
   const today = todayAt(rows, campusId, now);
@@ -286,7 +305,7 @@ function familiesWith(rows: Rows, campusId: Id, phone: string): Id[] {
 function lookUpNumber(tx: Transaction, actor: Actor, campusId: Id, typed: string): Id[] | AppError {
   const { rows } = tx;
   const isPhone = actor.deviceId.startsWith(PHONE_DEVICE);
-  const [burstKey, dayKey] = [`collect-phones:${campusId}`, `collect-phones-day:${campusId}`];
+  const [burstKey, dayKey] = [`collect-${channelOf(actor)}:${campusId}`, `collect-${channelOf(actor)}-day:${campusId}`];
   if (addTry(tx, `collect:${actor.deviceId}`, DEVICE_WINDOW_MINUTES) > NUMBERS_PER_DEVICE) return deviceLimit();
   if (isPhone && triesUsed(rows, burstKey, tx.now) >= UNKNOWN_NUMBERS_ALL_PHONES) return phonesLimit();
   if (isPhone && triesUsed(rows, dayKey, tx.now) >= UNKNOWN_NUMBERS_ALL_PHONES_PER_DAY) return lockedForToday();
@@ -343,6 +362,43 @@ function mistakeIn(check: () => void): AppError | null {
 const NO_CARE = { medicalNotes: null, specialNeeds: null, emergencyContactName: null, emergencyContactPhone: null, doNotReleaseTo: null };
 /** Never says why, so nobody learns here who is registered. */
 const askDesk = () => new AppError("conflict", "We cannot do this here. Please ask someone at the desk to help you.");
+
+type TypedChild = FamilyRegistration["children"][number];
+const fullName = (child: Pick<Child, "firstName" | "lastName">) => `${plain(child.firstName)} ${plain(child.lastName)}`;
+const isNamed = (child: Child, typed: TypedChild) =>
+  [child.firstName, child.preferredName ?? child.firstName].some((firstName) => fullName({ ...child, firstName }) === fullName(typed));
+
+/** Which of these children are in a family here already. All of them must be in the same one. */
+function matchChildren(rows: Rows, campusId: Id, children: TypedChild[]): { familyId?: Id; children: TypedChild[] } | AppError {
+  const familyIds = new Set<Id>();
+  const matched: TypedChild[] = [];
+  for (const child of children) {
+    const namesakes = rows.children.filter((item) => item.campusId === campusId && isNamed(item, child));
+    if (namesakes.length === 0) continue;
+    const same = namesakes.filter((item) => item.dateOfBirth === child.dateOfBirth);
+    if (same.length === 0) {
+      return new AppError("conflict", "A child with this name is registered with another date of birth. Check the date, or ask someone at the desk.");
+    }
+    if (same.some((item) => item.status !== "active")) return askDesk();
+    for (const item of same) familyIds.add(item.familyId);
+    matched.push(child);
+  }
+  return familyIds.size > 1 ? askDesk() : { familyId: [...familyIds][0], children: matched };
+}
+
+/** A name and a birthday are easy to find out, so the number of a parent in the family is needed too. */
+function problemWithJoining(tx: Transaction, campusId: Id, familyId: Id, parentPhone: string): AppError | null {
+  const { rows } = tx;
+  const key = `join-day:${campusId}:${familyId}`;
+  if (triesUsed(rows, key, tx.now) >= WRONG_JOINS_PER_DAY) return askDesk();
+  if (!rows.guardians.some((item) => item.familyId === familyId && item.phone === parentPhone)) {
+    addTry(tx, key, DAY_MINUTES);
+    return new AppError("invalid", "That is not the number we have. Check it, or ask someone at the desk.");
+  }
+  // There is someone a child here must not go home with. A person decides who joins this family.
+  const childIds = rows.children.filter((item) => item.familyId === familyId).map((item) => item.id);
+  return rows.child_care_notes.some((item) => childIds.includes(item.childId) && item.doNotReleaseTo) ? askDesk() : null;
+}
 
 export function createKioskRepository(store: DataStore): KioskRepository {
   /** Saves counts of wrong tries first, then reports the problem. */
@@ -413,15 +469,15 @@ export function createKioskRepository(store: DataStore): KioskRepository {
         return signInWithCode(tx, actor, service, children, signer, "kiosk");
       }),
 
-    registerFamily: async (actor, { phone: typed, name, children, family }) =>
-      attempt(actor, (tx, campusId) => {
+    registerFamily: async (actor, { phone: typed, name, children, family, joinPhone }) =>
+      attempt(actor, (tx, campusId): FamilyRegistrationResult | AppError => {
         const { rows } = tx;
-        if (!listOpenServices(rows, campusId, tx.now).some((service) => service.canSignIn)) {
+        if (!isLink(actor) && !listOpenServices(rows, campusId, tx.now).some((service) => service.canSignIn)) {
           return new AppError("conflict", "No service is open today. Please ask someone at the desk.");
         }
-        const kind = actor.deviceId.startsWith(PHONE_DEVICE) ? "phones" : "kiosk";
-        if (addTry(tx, `register:${actor.deviceId}`, DEVICE_WINDOW_MINUTES) > REGISTRATIONS_PER_DEVICE) return deviceLimit();
-        if (addTry(tx, `register-day:${kind}:${campusId}`, DAY_MINUTES) > REGISTRATIONS_PER_DAY) return askDesk();
+        const mostForms = isLink(actor) ? REGISTRATIONS_PER_NETWORK : REGISTRATIONS_PER_DEVICE;
+        if (addTry(tx, `register:${actor.deviceId}`, DEVICE_WINDOW_MINUTES) > mostForms) return deviceLimit();
+        if (addTry(tx, `register-day:${channelOf(actor)}:${campusId}`, DAY_MINUTES) > REGISTRATIONS_PER_DAY) return askDesk();
 
         // Everything is checked before anything is saved. The answers themselves come first, and a mistake in them is returned, not thrown.
         // Otherwise a form with one wrong answer could look for names and numbers without being counted.
@@ -429,30 +485,52 @@ export function createKioskRepository(store: DataStore): KioskRepository {
         const mistake = mistakeIn(() => {
           for (const child of children) classFor(rows, campusId, tx.now, { ...child, dateJoined: today });
           const others = [...(family?.parent ? [family.parent] : []), ...(family?.pickups ?? [])];
-          for (const raw of [typed, ...others.map((item) => item.phone)]) toPhone(rows, campusId, raw);
+          for (const raw of [typed, ...others.map((item) => item.phone), ...(joinPhone ? [joinPhone] : [])]) toPhone(rows, campusId, raw);
         });
         if (mistake) return mistake;
         const phone = toPhone(rows, campusId, typed);
         const known = familiesWith(rows, campusId, phone);
-        if (known.length > 1 || (known.length === 0 && !family) || children.length === 0) return askDesk();
-        const fullName = (child: { firstName: string; lastName: string }) => `${plain(child.firstName)} ${plain(child.lastName)}`;
+        if ((known.length === 0 && !family) || children.length === 0) return askDesk();
         const names = children.map(fullName);
         if (new Set(names).size !== names.length) return new AppError("invalid", "Two of the children have the same name. Enter each child once.");
-        // Sent twice, because the first reply was lost. The children are already saved.
-        const saved = rows.children.filter((child) => child.familyId === known[0] && names.includes(fullName(child)));
-        if (saved.length === names.length) return phoneFamily(tx, campusId, known);
-        // A child who is here already belongs to a family. Entering them again must not give someone else a way to collect them.
-        const taken = rows.children
-          .filter((child) => child.campusId === campusId)
-          .flatMap((child) => [fullName(child), fullName({ ...child, firstName: child.preferredName ?? child.firstName })]);
-        if (names.some((item) => taken.includes(item))) return askDesk();
+
+        // Children this person has already, also when the form is sent twice because the first reply was lost.
+        const isMine = (child: TypedChild) => rows.children.some((item) => known.includes(item.familyId) && isNamed(item, child));
+        const others = children.filter((child) => !isMine(child));
+        if (others.length === 0) return { saved: true, family: phoneFamily(tx, campusId, known) };
+        const match = matchChildren(rows, campusId, others);
+        if (match instanceof AppError) return match;
+        const added = others.filter((child) => !match.children.includes(child));
+        // With two families, we cannot tell which one a new child belongs to.
+        if (known.length > 1 && added.length > 0) return askDesk();
         const parent = known.length === 0 && family?.parent ? { name: family.parent.name, phone: toPhone(rows, campusId, family.parent.phone) } : null;
         if (parent?.phone === phone) return new AppError("invalid", "Enter the parent's own phone number, not yours.");
         if (parent && familiesWith(rows, campusId, parent.phone).length > 0) return askDesk();
 
-        let familyId = known[0];
-        for (const { allergies, ...child } of children) {
-          const added = addChild(tx, actor, campusId, {
+        if (match.familyId) {
+          // Only a parent or guardian can join. Someone a parent sent, or who may only collect, is helped at the desk.
+          const me = rows.guardians.find((item) => item.campusId === campusId && item.phone === phone);
+          const relationship = known.length > 0 ? me?.relationship : family?.relationship;
+          if (parent || !relationship) return askDesk();
+          if (!joinPhone) return { saved: false, childNames: match.children.map((child) => `${child.firstName} ${child.lastName}`) };
+          const problem = problemWithJoining(tx, campusId, match.familyId, toPhone(rows, campusId, joinPhone));
+          if (problem) return problem;
+          tx.insert("guardians", {
+            campusId,
+            familyId: match.familyId,
+            fullName: me?.fullName ?? name,
+            relationship,
+            phone,
+            whatsapp: phone,
+            email: null,
+            isPrimary: false,
+          });
+          audit(tx, actor, "family.updated", { campusId, entityId: match.familyId, detail: "Parent joined while registering a child" });
+        }
+
+        let familyId = known[0] ?? match.familyId;
+        for (const { allergies, ...child } of added) {
+          const saved = addChild(tx, actor, campusId, {
             ...child,
             otherName: null,
             preferredName: null,
@@ -468,15 +546,15 @@ export function createKioskRepository(store: DataStore): KioskRepository {
             photoConsent: null,
             consentGivenBy: parent ? `${name}, for ${parent.name}` : name,
           });
-          familyId = added.familyId;
+          familyId = saved.familyId;
         }
-        if (known.length === 0 && family) {
+        if (known.length === 0 && !match.familyId && family) {
           const people = parent ? [{ fullName: name, relationship: family.relationship, phone }] : family.pickups;
           for (const person of people) {
             tx.insert("authorised_pickups", { ...person, phone: toPhone(rows, campusId, person.phone), campusId, familyId, photoFileId: null });
           }
         }
-        return phoneFamily(tx, campusId, [familyId]);
+        return { saved: true, family: phoneFamily(tx, campusId, familiesWith(rows, campusId, phone)) };
       }),
 
     setFirstPin: async (actor, { phone: typed, code, pin }) =>

@@ -14,6 +14,11 @@ export interface VisitProvider {
   start(token: string): Promise<boolean>;
   /** Null when the phone has not scanned a code in the last few minutes. */
   getVisitor(): Promise<Actor | null>;
+  /**
+   * Someone who opened a campus's public registration link, without scanning. They act as that campus's kiosk, so what they save shows as
+   * not checked. Null when there is no such campus, or it has no kiosk account. `client` is their network address.
+   */
+  getLinkVisitor(slug: string, client: string | null): Promise<Actor | null>;
   /** Added to the ones the phone has, because one phone can sign children in more than once. */
   savePass(actor: Actor, pass: FamilyPass): Promise<void>;
   /** Oldest first. The phone may have been given them at another kiosk, so each is checked when it is used. */

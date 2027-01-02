@@ -17,7 +17,7 @@ All of these must pass before a phase ends. Never skip, delete or weaken a test 
 - Server Components by default. Changes go through Server Actions that validate with Zod and check permission every time.
 - Pages and server actions use repositories from `@/data`. Components never import data. ESLint enforces this.
 - `src/data/server` holds the repositories. A `store.write` callback can run more than once, so it must do nothing outside its transaction.
-- Take the campus from the session, never from the browser. A head admin's chosen campus is checked on the server.
+- Take the campus from the session, never from the browser. A head admin's chosen campus is checked on the server. Only the public pages (`/notices`, `/register`) take it from the address.
 - A record in another campus is "not found", so its existence is not revealed.
 - Atomic imports only go downward: ui, atoms, molecules, organisms, templates, then route files in `src/app`.
 - One component per file, PascalCase, typed props. Look for an existing component first.

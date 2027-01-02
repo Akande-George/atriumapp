@@ -106,6 +106,19 @@ describe("scanning the kiosk's code", () => {
   });
 });
 
+describe("the registration link", () => {
+  it("acts as the campus's kiosk without a scan, and is closed without one", async () => {
+    expect(await t.data.visits.getLinkVisitor("ilorin", "203.0.113.7")).toMatchObject({
+      role: "kiosk",
+      campusId: kiosk.campusId,
+      deviceId: "phone:link:203.0.113.7",
+    });
+    for (const slug of ["nowhere", "", "Ilorin"]) expect(await t.data.visits.getLinkVisitor(slug, null)).toBeNull();
+    await t.store.write(null, (tx) => void tx.update("staff_profiles", kiosk.staffId, { status: "inactive" }));
+    expect(await t.data.visits.getLinkVisitor("ilorin", null)).toBeNull();
+  });
+});
+
 describe("guessing pickup codes on phones", () => {
   it("stops phones after 20 wrong codes, however often they scan, and never the kiosk", async () => {
     const { pass } = await signInOnPhone();

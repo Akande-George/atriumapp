@@ -4,13 +4,13 @@ import { useState, type ReactNode } from "react";
 import { FormError } from "@/components/molecules/FormError";
 import { PickupCode } from "@/components/molecules/PickupCode";
 import { TextField } from "@/components/molecules/TextField";
-import { FamilyRegisterForm } from "@/components/organisms/FamilyRegisterForm";
+import { FamilyRegisterForm, type RegisterFamily } from "@/components/organisms/FamilyRegisterForm";
 import { PhoneChildren, type PhoneChildrenActions, type PhoneFamilyView, type SentPerson } from "@/components/organisms/PhoneChildren";
 import { PhonePass, type PhonePassView } from "@/components/organisms/PhonePass";
 import { PhoneReceive } from "@/components/organisms/PhoneReceive";
 import { PhoneSentForm } from "@/components/organisms/PhoneSentForm";
+import { RegisterPhoneForm } from "@/components/organisms/RegisterPhoneForm";
 import { Button } from "@/components/ui/button";
-import type { FamilyRegistrationValues } from "@/features/kiosk/schemas";
 import { useAction } from "@/hooks/use-action";
 import { useSavedPhone } from "@/hooks/use-saved-phone";
 import type { ServerAction } from "@/lib/action-result";
@@ -23,15 +23,15 @@ type PhoneHomeProps = PhoneChildrenActions & {
   passes: PhonePassView[];
   receive: ServerAction<{ code: string }, unknown>;
   find: ServerAction<{ phone: string }, PhoneFamilyView>;
-  register: ServerAction<FamilyRegistrationValues, PhoneFamilyView>;
+  register: RegisterFamily<PhoneFamilyView>;
   /** Announcements to read once the teacher has been told. */
   notices?: ReactNode;
 };
 type Step =
-  | { name: "phone" | "told" | "code" | "sent" }
+  | { name: "phone" | "firstTime" | "told" | "code" | "sent" }
   | { name: "signedIn"; code: string }
   | { name: "children"; family: PhoneFamilyView; phone: string; sent: SentPerson | null }
-  | { name: "form"; isKnown: boolean; isFirstTime?: boolean };
+  | { name: "form"; isKnown: boolean };
 
 /** Signing in: phone number, children, pickup code. Collecting: the pickup code. */
 export function PhoneHome({ services, today, passes, find, signIn, receive, register, notices }: PhoneHomeProps) {
@@ -58,6 +58,18 @@ export function PhoneHome({ services, today, passes, find, signIn, receive, regi
       </>
     );
   }
+  if (step.name === "firstTime" && canRegister) {
+    return (
+      <RegisterPhoneForm
+        phone={phone}
+        onPhoneChange={setPhone}
+        onSubmit={() => lookup.run({ phone })}
+        pending={lookup.pending}
+        error={lookup.error}
+        onBack={start}
+      />
+    );
+  }
   if (step.name === "form" && canRegister) {
     return (
       <FamilyRegisterForm
@@ -65,9 +77,8 @@ export function PhoneHome({ services, today, passes, find, signIn, receive, regi
         isKnown={step.isKnown}
         today={today}
         register={register}
-        onPhoneChange={step.isFirstTime ? setPhone : undefined}
         onSaved={show}
-        onBack={step.isFirstTime ? start : startAgain}
+        onBack={startAgain}
       />
     );
   }
@@ -154,7 +165,7 @@ export function PhoneHome({ services, today, passes, find, signIn, receive, regi
             variant="link"
             className="w-fit px-0 text-lg text-brand-ink underline"
             disabled={lookup.pending}
-            onClick={() => setStep({ name: "form", isKnown: false, isFirstTime: true })}
+            onClick={() => setStep({ name: "firstTime" })}
           >
             First time here? Register your child
           </Button>

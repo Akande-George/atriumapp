@@ -20,6 +20,13 @@ for (const width of [360, 768, 1280]) {
   });
 }
 
+test("the printable register shows each parent's phone number", async ({ page }) => {
+  await signIn(page, "Ilorin", "Campus admin");
+  await page.goto(`${await openService(page)}/print`);
+  await expect(page.getByRole("columnheader", { name: "Parent's phone" }).first()).toBeVisible();
+  await expect(page.getByRole("cell", { name: /^0800 000 \d{4}$/ }).first()).toBeVisible();
+});
+
 test("names are shown in full on a small phone", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await signIn(page, "Ilorin", "Campus admin");

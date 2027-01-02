@@ -12,7 +12,8 @@ export const metadata: Metadata = { title: "Printable register" };
 export default async function PrintRegisterPage({ params }: PageProps<"/services/[id]/print">) {
   const actor = await requireCampusPage("services.view");
   const { id } = await params;
-  const { service, rows, classes } = await loadOrStop(data.attendance.register(actor, id));
+  const [{ service, rows, classes }, children] = await Promise.all([loadOrStop(data.attendance.register(actor, id)), data.children.list(actor)]);
+  const phones = new Map(children.map((child) => [child.id, child.guardianPhoneText]));
   const cell = "border border-foreground/40 px-2 py-2 text-left";
 
   return (
@@ -34,6 +35,7 @@ export default async function PrintRegisterPage({ params }: PageProps<"/services
                 <tr>
                   <th className={cell}>Name</th>
                   <th className={cell}>Age</th>
+                  <th className={cell}>Parent&apos;s phone</th>
                   <th className={cell}>Care notes</th>
                   <th className={`${cell} w-24`}>Mark</th>
                   <th className={`${cell} min-w-28`}>Collected by</th>
@@ -46,6 +48,7 @@ export default async function PrintRegisterPage({ params }: PageProps<"/services
                     <tr key={row.childId} className="break-inside-avoid">
                       <td className={cell}>{row.name}</td>
                       <td className={cell}>{row.ageYears}</td>
+                      <td className={`${cell} whitespace-nowrap`}>{phones.get(row.childId)}</td>
                       <td className={cell}>{row.hasCareAlert ? "Yes, ask" : ""}</td>
                       <td className={cell}>{row.status ? ATTENDANCE_LABELS[row.status] : ""}</td>
                       <td className={cell} />

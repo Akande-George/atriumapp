@@ -30,7 +30,11 @@ export type FamilyRegistration = {
     /** Others who may collect. */
     pickups: { fullName: string; relationship: string; phone: string }[];
   } | null;
+  /** The number of a parent who is registered already. Given to join their family, when a child turned out to be in it. */
+  joinPhone?: string | null;
 };
+/** Not saved when some children are registered with another parent. Those are named as they were typed, and the person may then join. */
+export type FamilyRegistrationResult = { saved: true; family: PhoneFamily } | { saved: false; childNames: string[] };
 
 /** Not on the family's list, so they are named by hand. */
 export type SentPerson = { name: string; phone: string };
@@ -56,8 +60,12 @@ export interface KioskRepository {
    * the parent's number. Safe to send twice from the same phone.
    */
   signInByPhone(actor: Actor, serviceId: Id, phone: string, childIds: Id[], sent?: SentPerson | null): Promise<{ code: string; pickupCodeId: Id }>;
-  /** For children nobody has registered. It does not sign them in. People can only be added with a new family. */
-  registerFamily(actor: Actor, input: FamilyRegistration): Promise<PhoneFamily>;
+  /**
+   * It does not sign children in. Others who may collect can only be added with a new family. A child with the same name and birthday is
+   * not saved twice: the parent joins that family, once they give the number of a parent who is in it. Needs a service open today, except
+   * from the registration link.
+   */
+  registerFamily(actor: Actor, input: FamilyRegistration): Promise<FamilyRegistrationResult>;
   /** For a parent whose family has no PIN. Needs their own number and the pickup code they were given today. Staff replace a PIN. */
   setFirstPin(actor: Actor, input: FamilyLogin & { code: string }): Promise<void>;
   /** For the phone that was given the code. Null once everyone is collected or the service is closed. */

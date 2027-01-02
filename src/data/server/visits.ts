@@ -3,11 +3,12 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { jwtVerify, SignJWT, type JWTPayload } from "jose";
 import { cookies } from "next/headers";
 import type { FamilyPass, VisitProvider } from "@/data/contracts";
+import { campusSlug } from "@/lib/campus-link";
 import { assertCan } from "@/lib/permissions";
 import type { Actor, Id } from "@/types";
 import { sessionKey } from "./auth";
 import { resolveActor } from "./identity";
-import { PHONE_DEVICE } from "./limits";
+import { clientKey, LINK_DEVICE, PHONE_DEVICE } from "./limits";
 import type { DataStore } from "./store";
 import { isConfigured } from "./supabase";
 
@@ -92,6 +93,15 @@ export function createVisits(store: DataStore): VisitProvider {
 
     async getVisitor() {
       return (await read("visit"))?.actor ?? null;
+    },
+
+    async getLinkVisitor(slug, client) {
+      if (!isConfigured()) return null;
+      return store.read((rows) => {
+        const campus = rows.campuses.find((item) => item.active && item.setupComplete && campusSlug(item.name) === slug);
+        const kiosk = campus && rows.staff_profiles.find((item) => item.role === "kiosk" && item.status === "active" && item.campusId === campus.id);
+        return kiosk ? resolveActor(rows, kiosk.id, { deviceId: `${LINK_DEVICE}${clientKey(client)}` }) : null;
+      });
     },
 
     async savePass(actor, { pickupCodeId, code }) {

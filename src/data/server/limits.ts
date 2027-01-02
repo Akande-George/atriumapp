@@ -9,6 +9,8 @@ const hashed = (key: string) => createHash("sha256").update(key).digest("hex");
 
 /** Marks a parent's phone, so phones can be limited together without stopping the kiosk itself. */
 export const PHONE_DEVICE = "phone:";
+/** A phone that opened the registration link. Counted apart, so the public link can never stop the phones at the door. */
+export const LINK_DEVICE = `${PHONE_DEVICE}link:`;
 
 /** How many tries this key has used in its current window. */
 export function triesUsed(rows: Rows, key: string, now: Date): number {

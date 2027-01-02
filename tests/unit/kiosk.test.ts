@@ -662,7 +662,12 @@ describe("children nobody has registered", () => {
     family: { relationship: "Mother", parent: null, pickups: [{ fullName: "Sam Example", relationship: "Uncle", phone: "0800 555 0022" }] },
     ...more,
   });
-  const save = (more: Partial<FamilyRegistration> = {}, actor = kiosk) => t.data.kiosk.registerFamily(actor, input(more));
+  const send = (more: Partial<FamilyRegistration> = {}, actor = kiosk) => t.data.kiosk.registerFamily(actor, input(more));
+  const save = async (more: Partial<FamilyRegistration> = {}, actor = kiosk) => {
+    const result = await send(more, actor);
+    if (!result.saved) throw new Error("Not saved: a child is registered already");
+    return result.family;
+  };
   /** Registered, signed in and asked for, as on a parent's phone. */
   const saveAndReceive = async (more: Partial<FamilyRegistration> = {}) => {
     const { children } = await save(more);
@@ -763,7 +768,7 @@ describe("children nobody has registered", () => {
     const [sample] = (await t.rows()).children.filter((item) => item.campusId === kiosk.campusId);
     // Another birthday or other capitals do not make it another child.
     const again = child(` ${sample.firstName.toUpperCase()} `, { lastName: sample.lastName, dateOfBirth: "2019-05-05" });
-    await expect(save({ children: [again] })).rejects.toMatchObject(desk);
+    await expect(save({ children: [again] })).rejects.toMatchObject({ code: "conflict", message: expect.stringContaining("another date of birth") });
     const sent = { relationship: "Aunt", parent: { name: "Someone", phone: login.phone }, pickups: [] };
     await expect(save({ family: sent })).rejects.toMatchObject(desk);
     await expect(save({ family: { ...sent, parent: { name: "Someone", phone: PHONE } } })).rejects.toMatchObject({ code: "invalid" });
@@ -785,6 +790,87 @@ describe("children nobody has registered", () => {
     await expect(t.data.pickups.release(t.actor("worker"), item.checkInId, null)).rejects.toMatchObject(conflict);
     const [family] = await t.data.families.search(t.actor("worker"), login.phone);
     expect(family.childNames).toHaveLength(4);
+  });
+
+  describe("whose other parent registered them", () => {
+    const FATHER = "0800 555 0041";
+    const father = { phone: FATHER, name: "Kim Mockperson", family: { relationship: "Father", parent: null, pickups: [] } };
+    const guardians = async () => (await t.rows()).guardians.filter((item) => item.phone === "+2348005550041");
+
+    it("are not saved again, and the parent joins with the first parent's number", async () => {
+      await save();
+      const before = await count();
+      const form = { ...father, children: [child(" ZURI "), child("Nia")] };
+      expect(await send(form)).toEqual({ saved: false, childNames: [" ZURI  Mockperson"] });
+      expect(await count()).toBe(before);
+      expect(await guardians()).toEqual([]);
+
+      const { children } = await save({ ...form, joinPhone: PHONE });
+      expect(children.map((item) => item.firstName)).toEqual(["Zuri", "Kito", "Nia"]);
+      expect(await count()).toBe(before + 1);
+      expect(await guardians()).toMatchObject([{ fullName: "Kim Mockperson", relationship: "Father", isPrimary: false }]);
+      // The reply was lost, so it is sent again.
+      await save({ ...form, joinPhone: PHONE });
+      expect(await guardians()).toHaveLength(1);
+      expect(await count()).toBe(before + 1);
+      expect((await t.rows()).audit_logs.some((item) => item.detail === "Parent joined while registering a child")).toBe(true);
+    });
+
+    it("leave the parent unchecked at pickup, and add nobody else", async () => {
+      await save();
+      await save({ ...father, family: { ...father.family, pickups: [{ fullName: "Lee Example", relationship: "Uncle", phone: "0800 555 0099" }] }, joinPhone: PHONE });
+      const { code } = await t.data.kiosk.signInByPhone(kiosk, serviceId, FATHER, (await t.data.kiosk.familyByPhone(kiosk, FATHER)).children.map((item) => item.id));
+      await t.data.kiosk.requestPickup(kiosk, code);
+      const [item] = await waiting();
+      expect(item.collectors.find((person) => person.fullName === "Kim Mockperson")).toMatchObject({ isUnchecked: true });
+      expect(item.collectors.some((person) => person.fullName === "Lee Example")).toBe(false);
+    });
+
+    it("stay closed after five wrong numbers, even to the right one", async () => {
+      await save();
+      // Someone who may only collect is not a parent, so their number does not open the family.
+      for (const joinPhone of ["0800 555 0022", "0800 555 0092", "0800 555 0093", "0800 555 0094", "0800 555 0095"]) {
+        await expect(save({ ...father, joinPhone })).rejects.toMatchObject({ code: "invalid" });
+      }
+      await expect(save({ ...father, joinPhone: PHONE }, { ...kiosk, deviceId: "fresh" })).rejects.toMatchObject(desk);
+      expect(await guardians()).toEqual([]);
+    });
+
+    it("are left to the desk when there is someone they must not go home with, or a sent person asks", async () => {
+      await save();
+      const sent = { relationship: "Driver", parent: { name: "Someone", phone: "0800 555 0043" }, pickups: [] };
+      await expect(save({ ...father, family: sent, joinPhone: PHONE })).rejects.toMatchObject(desk);
+      const { children, child_care_notes } = await t.rows();
+      const note = child_care_notes.find((item) => item.childId === children.at(-1)!.id)!;
+      await t.store.write(null, (tx) => void tx.update("child_care_notes", note.id, { doNotReleaseTo: "Kim" }));
+      await expect(save({ ...father, joinPhone: PHONE })).rejects.toMatchObject(desk);
+      expect(await guardians()).toEqual([]);
+    });
+
+    it("can be joined by a parent who has another family here", async () => {
+      await save();
+      const found = (await t.rows()).guardians.find((item) => item.phone === "+2348000000001")!;
+      const known = { phone: login.phone, name: "Typed Differently", family: null, children: [child("Zuri")] };
+      expect(await send(known)).toMatchObject({ saved: false });
+      expect((await save({ ...known, joinPhone: PHONE })).children).toHaveLength(4);
+      expect((await t.rows()).guardians.at(-1)).toMatchObject({ fullName: found.fullName, relationship: found.relationship });
+      // With two families, a new child could belong to either.
+      await expect(save({ ...known, children: [child("Nia")] })).rejects.toMatchObject(desk);
+    });
+  });
+
+  it("can be registered from the link when no service is open, with limits of its own", async () => {
+    await t.data.services.close(t.actor("campus_admin"), serviceId);
+    const link = { ...kiosk, deviceId: "phone:link:203.0.113.7" };
+    const { children } = await save({}, link);
+    expect(children).toHaveLength(2);
+    expect(children.every((item) => item.signInTo.length === 0)).toBe(true);
+    // Guessing numbers on the link does not stop phones at the door.
+    for (let index = 0; index < 150; index++) {
+      await t.data.kiosk.familyByPhone({ ...link, deviceId: `phone:link:${index}` }, `0800 666 ${String(index).padStart(4, "0")}`);
+    }
+    await expect(t.data.kiosk.familyByPhone({ ...link, deviceId: "phone:link:new" }, PHONE)).rejects.toMatchObject({ code: "rate_limited" });
+    expect((await t.data.kiosk.familyByPhone({ ...kiosk, deviceId: "phone:door" }, PHONE)).isKnown).toBe(true);
   });
 
   it("are saved once when the form is sent twice", async () => {

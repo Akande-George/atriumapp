@@ -2,7 +2,7 @@
 
 import type { z } from "zod";
 import { data } from "@/data";
-import type { PhoneFamily } from "@/data/contracts";
+import type { FamilyRegistrationResult, PhoneFamily } from "@/data/contracts";
 import { runAction } from "@/features/action";
 import type { ActionResult } from "@/lib/action-result";
 import { familyRegistrationSchema, phoneSchema, phoneSignInSchema, pickupCodeSchema, toFamilyRegistration } from "./schemas";
@@ -36,7 +36,7 @@ export async function phoneReceiveAction(input: z.input<typeof pickupCodeSchema>
   return runAction({ ...visitor, schema: pickupCodeSchema, input, run: (actor, { code }) => data.kiosk.requestPickup(actor, code) });
 }
 
-export async function phoneRegisterAction(input: z.input<typeof familyRegistrationSchema>): Promise<ActionResult<PhoneFamily>> {
+export async function phoneRegisterAction(input: z.input<typeof familyRegistrationSchema>): Promise<ActionResult<FamilyRegistrationResult>> {
   return runAction({
     ...visitor,
     schema: familyRegistrationSchema,

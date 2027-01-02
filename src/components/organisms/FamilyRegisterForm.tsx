@@ -2,24 +2,29 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { PlusIcon } from "lucide-react";
+import { useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { FormError } from "@/components/molecules/FormError";
 import { SelectField } from "@/components/molecules/SelectField";
 import { TextField } from "@/components/molecules/TextField";
+import { JoinFamilyForm } from "@/components/organisms/JoinFamilyForm";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { isParent, familyRegistrationSchema, type FamilyRegistrationOutput, type FamilyRegistrationValues } from "@/features/kiosk/schemas";
 import { useAction } from "@/hooks/use-action";
 import type { ServerAction } from "@/lib/action-result";
 
+/** Not saved when the other parent has registered some of the children. Those are named. */
+export type RegisterFamily<Family> = ServerAction<FamilyRegistrationValues, { saved: true; family: Family } | { saved: false; childNames: string[] }>;
+
 type FamilyRegisterFormProps<Family> = {
   phone: string;
   /** The number belongs to a family already. Only children can be added to it here, never people. */
   isKnown: boolean;
   today: string;
-  register: ServerAction<FamilyRegistrationValues, Family>;
-  /** Given when the form was opened before a number was checked. The form then asks for the number too. */
-  onPhoneChange?: (phone: string) => void;
+  /** Opened from the registration link, maybe at home. It is for parents and guardians only. */
+  isFromLink?: boolean;
+  register: RegisterFamily<Family>;
   onSaved: (family: Family) => void;
   onBack: () => void;
 };
@@ -35,8 +40,11 @@ const RELATIONS = [
 
 /** For children nobody has registered yet. The parent, or the person with them, fills it in on their own phone. */
 export function FamilyRegisterForm<Family>(props: FamilyRegisterFormProps<Family>) {
-  const { phone, isKnown, today, register: save, onPhoneChange, onSaved, onBack } = props;
-  const { run, pending, error } = useAction(save, { onSuccess: onSaved });
+  const { phone, isKnown, isFromLink = false, today, register: save, onSaved, onBack } = props;
+  const [registered, setRegistered] = useState<string[] | null>(null);
+  const { run, pending, error } = useAction(save, {
+    onSuccess: (result) => (result.saved ? onSaved(result.family) : setRegistered(result.childNames)),
+  });
   const {
     register,
     control,
@@ -63,6 +71,10 @@ export function FamilyRegisterForm<Family>(props: FamilyRegisterFormProps<Family
   const relation = useWatch({ control, name: "relation" });
   const isSent = relation === "pickup";
 
+  if (registered) {
+    return <JoinFamilyForm childNames={registered} values={getValues()} register={save} onSaved={onSaved} onBack={() => setRegistered(null)} />;
+  }
+
   return (
     <form noValidate className="page-enter grid grid-cols-1 gap-8" onSubmit={handleSubmit(() => run(getValues()))}>
       <div>
@@ -70,7 +82,7 @@ export function FamilyRegisterForm<Family>(props: FamilyRegisterFormProps<Family
         <p className="mt-4 text-lg text-muted-foreground">
           {isKnown
             ? "For a child who is not registered yet."
-            : `${onPhoneChange ? "" : "This phone number is new to us. "}Fill this in once. Then you can sign your children in.`}
+            : "This phone number is new to us. Fill this in once. Then you can sign your children in."}
         </p>
       </div>
 
@@ -123,21 +135,11 @@ export function FamilyRegisterForm<Family>(props: FamilyRegisterFormProps<Family
       <fieldset className="grid grid-cols-1 gap-4 rounded-xl border p-4">
         <legend className="px-1 text-lg font-semibold">You</legend>
         <TextField label="Your full name" autoComplete="off" error={errors.name?.message} {...register("name")} />
-        {onPhoneChange ? (
-          <TextField
-            label="Your phone number"
-            type="tel"
-            autoComplete="tel"
-            description="You will use this number each time you come."
-            error={errors.phone?.message}
-            {...register("phone", { onChange: (event) => onPhoneChange(event.target.value) })}
-          />
-        ) : null}
         {isKnown ? null : (
           <SelectField
             label="Who are you to them?"
             placeholder="Choose one"
-            options={RELATIONS}
+            options={isFromLink ? RELATIONS.filter((item) => item.value !== "pickup") : RELATIONS}
             error={errors.relation?.message}
             // Only a parent can name others, so any typed before changing the answer are dropped.
             {...register("relation", { onChange: (event) => !isParent(event.target.value) && pickups.replace([]) })}
@@ -212,7 +214,7 @@ export function FamilyRegisterForm<Family>(props: FamilyRegisterFormProps<Family
         {pending ? "Saving" : "Save and continue"}
       </Button>
       <Button type="button" size="kiosk" variant="outline" onClick={onBack}>
-        {onPhoneChange ? "Back" : "Use another number"}
+        Use another number
       </Button>
     </form>
   );
