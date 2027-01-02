@@ -226,6 +226,8 @@ export type Worker = RecordBase & {
   roleTitle: string;
   dateJoined: IsoDate;
   status: "active" | "inactive";
+  /** When they filled in their own details from the link. That works once. */
+  detailsFilledAt: string | null;
 };
 
 export const POST_KINDS = ["class", "door", "reception", "other"] as const;

@@ -146,3 +146,69 @@ test("a worker sees their own attendance, and everyone who serves", async ({ pag
   await page.goto("/workers");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Workers");
 });
+
+test("a worker finds their name from the link and fills in their details once", async ({ page, browser }) => {
+  await signIn(page, "Ilorin", "Campus admin");
+  await page.goto("/workers/new");
+  await page.getByLabel("Full name").fill("Michael Linkworker");
+  await page.getByLabel("Role").fill("Helper");
+  await page.getByLabel("Phone").fill("0800 000 0000");
+  await page.getByRole("button", { name: "Save worker" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Michael Linkworker" })).toBeVisible();
+  await page.goto("/workers");
+  await page.getByRole("button", { name: "Link for workers" }).click();
+  const address = (await page.getByRole("dialog").getByText(/\/worker-details\//).innerText()).trim();
+
+  const phone = await (await browser.newContext({ viewport: { width: 360, height: 740 } })).newPage();
+  const check = async () => {
+    await expectNoOverflow(phone);
+    await expectAccessible(phone);
+  };
+  await phone.goto(address);
+  // Two letters swapped, as people often type it.
+  await phone.getByLabel("Your name").pressSequentially("Micheal");
+  await expect(phone.getByRole("button", { name: "Michael Linkworker" })).toBeVisible();
+  await check();
+  await phone.getByRole("button", { name: "Michael Linkworker" }).click();
+  await expect(phone.getByLabel("Full name")).toHaveValue("Michael Linkworker");
+  await expect(phone.getByLabel("Phone")).toHaveValue("");
+  await phone.getByRole("button", { name: "Save my details" }).click();
+  await expect(phone.getByText("Enter your birthday.")).toBeVisible();
+  await check();
+  await phone.getByLabel("Role").fill("Teacher");
+  await phone.getByLabel("Phone").fill("0800 555 0088");
+  await phone.getByLabel("Day").fill("4");
+  await phone.getByLabel("Month").selectOption("5");
+  await phone.getByLabel("Date joined").fill("2025-01-05");
+  await phone.getByRole("button", { name: "Save my details" }).click();
+  await expect(phone.getByRole("heading", { name: "Thank you" })).toBeVisible();
+  await check();
+  await phone.getByRole("button", { name: "Fill in for another person" }).click();
+  await phone.getByLabel("Your name").pressSequentially("Linkworker");
+  await expect(phone.getByText("Filled in already. Ask a leader to change it.")).toBeVisible();
+  await expect(phone.getByRole("button", { name: "Michael Linkworker" })).toHaveCount(0);
+  await phone.goto(`${address}x`);
+  await expect(phone.getByRole("heading", { name: "This link no longer works" })).toBeVisible();
+  await phone.context().close();
+
+  await page.goto("/workers");
+  await page.getByLabel("Own details").selectOption("filled");
+  await page.getByRole("link", { name: /Michael Linkworker/ }).first().click();
+  await expect(page.getByText("0800 555 0088")).toBeVisible();
+  await expect(page.getByText("4 May")).toBeVisible();
+});
+
+test("a worker with an account marks worker attendance, but cannot correct a closed service", async ({ page }) => {
+  await signIn(page, "Ilorin", "Campus admin");
+  const service = await openService(page);
+  await signIn(page, "Ilorin", "Worker");
+  await page.goto(`${service}/workers`);
+  await page.getByRole("button", { name: /^Mark .* present$/ }).first().click();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Change schedule" })).toHaveCount(0);
+  await page.goto("/services");
+  const closed = await page.locator('main a[href^="/services/"]').evaluateAll((links) => links.map((link) => link.getAttribute("href")!).filter((href) => /^\/services\/[0-9a-f-]{36}$/.test(href)));
+  await page.goto(`${closed.find((href) => !service.endsWith(href))}/workers`);
+  await expect(page.getByText("Closed", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Correct|Mark) / })).toHaveCount(0);
+});

@@ -13,6 +13,7 @@ Atrium keeps everything in Supabase. There is no demo data and no demo sign-in.
    3. `20261223143536_server_functions.sql`
    4. `20261230100000_pickup_code_for_each_person.sql`
    5. `20261230110000_delete_a_service.sql`
+   6. `20270102120000_workers_fill_in_details.sql`
 3. Open "Authentication", then "Users". Add a user with your own email and a strong password. Tick the box that confirms the email.
 4. Open `supabase/setup/first-details.sql`, put your email and name in the two lines marked "CHANGE", and run it. It adds the campuses, the class list and you as head admin.
 5. Under "Authentication", in the sign-in settings, turn off new sign-ups. Only people you add should have an account.

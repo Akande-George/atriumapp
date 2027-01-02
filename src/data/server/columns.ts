@@ -6,7 +6,7 @@ const RENAMED: Partial<Record<TableName, Record<string, string>>> = {
   overall_reports: { from: "from_date", to: "to_date" },
 };
 /** The database writes these with an offset. We compare them as text, so they must all look the same. */
-const TIMES = new Set(["createdAt", "updatedAt", "pinLockedUntil", "closedAt", "signedInAt", "pickupRequestedAt", "signedOutAt", "submittedAt", "endsAt"]);
+const TIMES = new Set(["createdAt", "updatedAt", "pinLockedUntil", "closedAt", "signedInAt", "pickupRequestedAt", "signedOutAt", "submittedAt", "endsAt", "detailsFilledAt"]);
 /** Used by the store only. */
 const HIDDEN = new Set(["change_no", "entry_no"]);
 

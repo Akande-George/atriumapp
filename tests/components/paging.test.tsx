@@ -48,7 +48,7 @@ describe("lists of more than 20", () => {
       roleTitle: "Teacher",
       phone: "+2348000000000",
       status: "active" as const,
-      percentage: null, hasAccount: false,
+      percentage: null, hasAccount: false, hasFilledDetails: false,
     }));
     render(<WorkerList items={items} />);
     await next();

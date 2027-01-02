@@ -248,6 +248,7 @@ function seedCampusPeople(tx: Transaction, campus: Campus, plan: Required<Campus
       birthYear: null,
       roleTitle: index < accounts.length || index % 3 !== 0 ? "Teacher" : "Helper",
       dateJoined: addDays(lastSunday, -7 * (people.services + 20)),
+      detailsFilledAt: null,
       status: "active",
     });
     return { ...worker, classId, blockId: classId && blockOf(classId) };

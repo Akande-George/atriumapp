@@ -120,7 +120,7 @@
 ## Assumptions
 
 - "See everything else" was read as reading, plus the jobs of the day. So a worker can also mark children, sign families in, register first-timers, set a family's first PIN, confirm a pickup and write class reports.
-- A worker cannot edit or delete saved children, import or export, correct a closed register, release a child without the code, change lessons, change worker records or mark worker attendance, write service reports, or open staff accounts and settings. The church did not name these. They were kept with leaders as the safer choice.
+- A worker cannot edit or delete saved children, import or export, correct a closed register, release a child without the code, change lessons, change worker records, write service reports, or open staff accounts and settings. The church did not name these. They were kept with leaders as the safer choice.
 - A worker sees a service report after it is submitted, not the draft.
 - Workers see each other's phone numbers and attendance, because they can see everything in their campus.
 - A new service starts with the rows of the one before it and nobody in them.
@@ -146,6 +146,7 @@
 - A family can move only to a campus that is set up, and not while a child is signed in.
 - **Deleting a service** (`services.deletePermanently`, bottom of the service page, HOD and admins, asked for on 30 December 2026) removes its register, sign-ins, pickup codes, worker attendance, schedule, class reports and service reports, submitted ones too. Children, workers, lessons and saved overall reports stay. It is refused while a child is signed in. The audit log keeps the date and time only. A service with a submitted report needs `20261230110000_delete_a_service.sql`.
 - **Deleting a worker** (bin on the "Workers" list, for people who may add them) also deletes their attendance, duties and photo, and empties the teacher of their lessons. Past totals can change. Their sign-in account stays. "Make inactive" is for someone who only stopped serving.
+- **Link for workers to fill in their details** (`/worker-details/[token]`, `worker-links.ts`, `WorkerDetailsHome`, asked for on 2 January 2027): "Link for workers" on the Workers page. Signed for one campus, 30 days, no sign-in. They find themselves by name, because most phone numbers on the list were made up, and the details are saved straight away (both the user's choice; checking by a leader first was offered). It works once for each worker (`detailsFilledAt`), then only a leader can change them. Names are suggested, but no other detail is shown. A name that is not on the list is added as a new worker. The list can be filtered by who has filled it in. **Run `20270102120000_workers_fill_in_details.sql` before this goes live.** Until then the button does not show.
 - Workers can be imported from a CSV file too, by the people who may add them. Same name and phone in the campus counts as already there, whether active or not. A shared phone alone is only noted. An import makes no sign-in accounts. Both imports use `ImportFile` and `features/import-file.ts`.
 - An import takes up to 500 rows. Rows with the same phone number become one family. Rows with a problem are listed and left out.
 - A first-timer is a child who joined within 6 days of the service and has never been present before. An import without a "Date joined" counts as joining today.
@@ -161,7 +162,7 @@
 - Parents' notices show on the phone after "Receive children", not on the kiosk, because it shows only the code.
 - A manual release can be to someone who is not on the list. The name is saved with the sign-in, and only the reason goes in the audit log.
 - "Close kiosk" signs the kiosk out, which leads to the sign-in page.
-- The HOD and admins mark worker attendance and link sign-in accounts.
+- Anyone with an account marks worker attendance while the service is open, their own too (workers since 2 January 2027, on request). Only the HOD and admins correct it after closing, and link sign-in accounts.
 - **Worker attendance lists every active worker** of the campus, asked for on 2 January 2027, those on the schedule first. Closing a service marks only people on the schedule absent. Someone else counts only if they were marked, and cannot be added once the service is closed.
 - A worker with rows in two blocks at one service is counted once, in the block of their class.
 - Closing a service marks unmarked workers on its schedule absent, as it does for children. Late counts as served in totals and percentages.
@@ -236,6 +237,8 @@ Use a test project, never the real one. There are no ready-made records, so firs
 37. Open "Children", choose "Link for parents", copy it and open it in a private window. Register a child. Open it again with another number and enter the same child: confirm with the first number. On the child's page, both parents are listed
 
 38. Open a service, choose "Class reports", then "Link for workers". Open the link in a private window and type the phone number of someone on the schedule. Their class is chosen. Write the report and see it under "Class reports"
+
+39. Open "Workers", choose "Link for workers" and open it in a private window. Type part of a worker's name, choose it and fill in the details. The worker's page shows them, and the same name cannot be filled in again
 
 To try the QR code: open a service for today, sign in as Kiosk on the computer, and scan the code with a phone on the same Wi-Fi.
 36. Import workers: open "Workers", then "Import". Download the empty file, fill in a few made-up rows (one with a bad phone), choose it, check that the bad row is listed, then import. Choose the same file again: everyone is "already in this campus".

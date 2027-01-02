@@ -35,6 +35,10 @@ export const workerSchema = z
     message: "That date does not exist.",
   });
 export type WorkerValues = z.input<typeof workerSchema>;
+/** When workers fill in their own details, the birthday is asked for too. */
+export const ownDetailsSchema = workerSchema.refine(({ birthDay }) => birthDay !== null, { path: ["birthDay"], message: "Enter your birthday." });
+export const linkNameSchema = z.object({ typed: z.string().trim().max(80) });
+export const linkWorkerSchema = z.object({ workerId: z.uuid().nullable(), worker: ownDetailsSchema });
 
 export const workerUpdateSchema = z.object({ id: z.uuid(), worker: workerSchema });
 export const workerIdSchema = z.object({ id: z.uuid() });

@@ -6,6 +6,8 @@ export type WorkerSummary = Pick<Worker, "id" | "fullName" | "photoFileId" | "ro
   /** Present or late, out of every closed service that was not excused. */
   percentage: number | null;
   hasAccount: boolean;
+  /** They filled in their own details from the link. */
+  hasFilledDetails: boolean;
 };
 
 export type WorkerHistory = {
@@ -79,4 +81,23 @@ export interface WorkerAttendanceRepository {
   mark(actor: Actor, serviceId: Id, workerId: Id, mark: WorkerMark | null): Promise<WorkerMark | null>;
   /** For closed services. The reason goes in the audit log. */
   correct(actor: Actor, serviceId: Id, workerId: Id, status: WorkerAttendanceStatus, reason: string): Promise<void>;
+}
+
+export type LinkName = { id: Id; name: string; isFilled: boolean };
+/** No worker means someone whose name is not on the list. */
+export type LinkWorkerDetails = { workerId: Id | null; worker: Omit<WorkerInput, "staffId"> };
+
+/**
+ * For workers who are not signed in, to fill in their own details. The link is signed for one campus and works for 30 days.
+ * `client` is a network address, used to limit tries. Only names are given out, never the details we hold.
+ */
+export interface WorkerLinkRepository {
+  /** The secret part of the address. Null when the link could not work. */
+  create(actor: Actor): Promise<string | null>;
+  /** Null when the link is old or not ours. */
+  open(token: string): Promise<{ logoText: string } | null>;
+  /** At most 5, for what was typed so far. */
+  findNames(token: string, typed: string, client: string | null): Promise<LinkName[]>;
+  /** Saved straight away, once for each worker. Safe to send twice. */
+  submit(token: string, details: LinkWorkerDetails, client: string | null): Promise<{ saved: true }>;
 }

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkerInput } from "@/data/contracts";
 import { readBirthday } from "@/features/workers/import";
 import { workerSchema } from "@/features/workers/schemas";
@@ -191,13 +191,15 @@ describe("worker attendance", () => {
     expect((await t.data.workerAttendance.register(admin, serviceId)).rows[0].status).toBeNull();
   });
 
-  it("is read by workers but marked only by leaders, and never from another campus", async () => {
+  it("is read and marked by workers and leaders, corrected only by leaders, and never from another campus", async () => {
     const { serviceId, admin } = await openWithPeople();
     const register = await t.data.workerAttendance.register(admin, serviceId);
     const { workerId } = register.rows[0];
     const mark = (actor: Actor, id = workerId) => t.data.workerAttendance.mark(actor, serviceId, id, { status: "present" });
     expect(await t.data.workerAttendance.register(t.actor("worker"), serviceId)).toEqual(register);
-    await expect(mark(t.actor("worker"))).rejects.toMatchObject(forbidden);
+    await expect(mark(t.actor("worker"))).resolves.toMatchObject({ status: "present" });
+    await expect(mark(t.actor("worker", "Lagos"))).rejects.toMatchObject(notFound);
+    await expect(mark(t.actor("kiosk"))).rejects.toMatchObject(forbidden);
     await expect(t.data.workerAttendance.correct(t.actor("worker"), serviceId, workerId, "late", "Test")).rejects.toMatchObject(forbidden);
     await expect(t.data.workerAttendance.register(t.actor("kiosk"), serviceId)).rejects.toMatchObject(forbidden);
     await expect(mark(t.actor("campus_admin", "Lagos"))).rejects.toMatchObject(notFound);
@@ -237,5 +239,77 @@ describe("worker attendance", () => {
     expect(workerPercentage(["present", "late", "absent", "excused"])).toBe(67);
     expect(workerPercentage(["excused"])).toBeNull();
     expect(countWorkers(["present", "late", null])).toEqual({ served: 2, present: 1, late: 1, absent: 0, excused: 0, notMarked: 1 });
+  });
+});
+
+describe("the link for workers to fill in their details", () => {
+  const links = () => t.data.workerLinks;
+  const own = input({ fullName: "Adebayo Exampleson", phone: "0800 555 0071", birthDay: 4, birthMonth: 5 });
+  let admin: Actor;
+  let token: string;
+  let workerId: Id;
+  const send = (id: Id | null, more = {}, client: string | null = null) => links().submit(token, { workerId: id, worker: { ...own, ...more } }, client);
+  const saved = async (id: Id) => (await t.rows()).workers.find((item) => item.id === id)!;
+
+  beforeEach(async () => {
+    for (const name of ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY"]) vi.stubEnv(name, "not-used-in-this-test");
+    admin = t.actor("campus_admin");
+    workerId = await t.data.workers.create(admin, input({ fullName: "Adebayo Exampleson", email: "old@example.com" }));
+    token = (await links().create(admin))!;
+  });
+
+  it("suggests names only, from one campus, and never the details we hold", async () => {
+    const away = t.actor("campus_admin", "Lagos");
+    await t.data.workers.create(away, input({ fullName: "Adebayo Elsewhere" }));
+    expect(await links().findNames(token, "adebay", null)).toEqual([{ id: workerId, name: "Adebayo Exampleson", isFilled: false }]);
+    expect(await links().findNames(token, "ad", null)).toEqual([]);
+    await t.data.workers.setStatus(admin, workerId, "inactive");
+    expect(await links().findNames(token, "adebay", null)).toEqual([]);
+    await expect(send(workerId)).rejects.toMatchObject(invalid);
+  });
+
+  it("fills in the same worker once, and nobody can replace it", async () => {
+    const { serviceId } = await openWithPeople();
+    await t.data.workerAttendance.mark(admin, serviceId, workerId, { status: "present" });
+    const count = (await t.rows()).workers.length;
+    const account = t.actor("hod").staffId;
+    await send(workerId, { staffId: account, status: "inactive", email: null });
+    await send(workerId);
+    expect(await saved(workerId)).toMatchObject({ phone: "+2348005550071", birthDay: 4, staffId: null, status: "active", email: "old@example.com" });
+    expect((await saved(workerId)).detailsFilledAt).not.toBeNull();
+    await expect(send(workerId, { phone: "0800 555 0072" })).rejects.toMatchObject(conflict);
+    expect((await saved(workerId)).phone).toBe("+2348005550071");
+    const rows = await t.rows();
+    expect(rows.workers).toHaveLength(count);
+    expect(rows.worker_attendance.filter((item) => item.workerId === workerId)).toHaveLength(1);
+    expect((await links().findNames(token, "adebay", null))[0].isFilled).toBe(true);
+    expect((await t.data.workers.get(admin, workerId)).hasFilledDetails).toBe(true);
+  });
+
+  it("adds someone who is not on the list, but not a name that is", async () => {
+    await expect(send(null, { fullName: "exampleson  ADEBAYO" })).rejects.toMatchObject(conflict);
+    await send(null, { fullName: "Newly Exampleperson" });
+    await send(null, { fullName: "Newly Exampleperson" });
+    const added = (await t.rows()).workers.filter((item) => item.fullName === "Newly Exampleperson");
+    expect(added).toHaveLength(1);
+    expect(added[0]).toMatchObject({ campusId: admin.campusId, staffId: null, status: "active" });
+    await expect(send(workerId, { dateJoined: "2030-01-01" })).rejects.toMatchObject(invalid);
+    await expect(send(workerId, { phone: "12" })).rejects.toMatchObject(invalid);
+  });
+
+  it("opens one campus for 30 days, and only leaders can make it", async () => {
+    const [campusId, lastDay, signature] = token.split(".");
+    const away = t.campus("Lagos").id;
+    for (const changed of [`${away}.${lastDay}.${signature}`, `${campusId}.2099-01-01.${signature}`, `${token}.x`, campusId, ""]) {
+      expect(await links().open(changed)).toBeNull();
+    }
+    const [lagosWorker] = await t.data.workers.list(t.actor("campus_admin", "Lagos"));
+    await expect(send(lagosWorker.id)).rejects.toMatchObject(invalid);
+    await expect(links().create(t.actor("worker"))).rejects.toMatchObject(forbidden);
+    t.clock.set(new Date(`${lastDay}T12:00:00.000Z`));
+    expect(await links().open(token)).not.toBeNull();
+    t.clock.set(new Date(new Date(`${lastDay}T12:00:00.000Z`).getTime() + 24 * 60 * 60 * 1000));
+    expect(await links().open(token)).toBeNull();
+    await expect(send(workerId)).rejects.toMatchObject(notFound);
   });
 });

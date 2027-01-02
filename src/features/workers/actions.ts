@@ -94,7 +94,7 @@ export async function saveWorkerPhotoAction(form: FormData): Promise<ActionResul
 
 export async function loadWorkerRegisterAction(input: z.input<typeof serviceIdSchema>): Promise<ActionResult<Omit<WorkerRegister, "service">>> {
   return runAction({
-    permission: "workers.manage",
+    permission: "attendance.mark",
     schema: serviceIdSchema,
     input,
     changesPage: false,
@@ -107,7 +107,7 @@ export async function loadWorkerRegisterAction(input: z.input<typeof serviceIdSc
 
 export async function markWorkerAction(input: z.input<typeof workerMarkSchema>): Promise<ActionResult<WorkerMark | null>> {
   return runAction({
-    permission: "workers.manage",
+    permission: "attendance.mark",
     schema: workerMarkSchema,
     input,
     changesPage: false,

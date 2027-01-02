@@ -22,6 +22,7 @@ type WorkerEntry = {
   status: "active" | "inactive";
   percentage: number | null;
   hasAccount: boolean;
+  hasFilledDetails: boolean;
 };
 type WorkerListProps = {
   items: WorkerEntry[];
@@ -32,12 +33,14 @@ type WorkerListProps = {
 export function WorkerList({ items, deleteWorker }: WorkerListProps) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("active");
+  const [details, setDetails] = useState("");
   const [deleting, setDeleting] = useState<WorkerEntry | null>(null);
   const term = search.trim().toLowerCase();
   const shown = items.filter(
     (item) =>
       (!term || item.fullName.toLowerCase().includes(term) || phoneMatches(item.phone, term)) &&
-      (!status || item.status === status),
+      (!status || item.status === status) &&
+      (!details || item.hasFilledDetails === (details === "filled")),
   );
 
   return (
@@ -54,6 +57,16 @@ export function WorkerList({ items, deleteWorker }: WorkerListProps) {
           value={status}
           onChange={(event) => setStatus(event.target.value)}
         />
+        <FilterSelect
+          label="Own details"
+          placeholder="Anyone"
+          options={[
+            { value: "filled", label: "Filled in from the link" },
+            { value: "missing", label: "Not filled in yet" },
+          ]}
+          value={details}
+          onChange={(event) => setDetails(event.target.value)}
+        />
         <p role="status" className="ml-auto text-sm text-muted-foreground tabular-nums">
           {shown.length === 1 ? "1 worker" : `${shown.length} workers`}
         </p>
@@ -62,7 +75,7 @@ export function WorkerList({ items, deleteWorker }: WorkerListProps) {
         <p className="py-10 text-center text-muted-foreground">No workers match. Change the search or filters.</p>
       ) : (
         <RecordTable
-          resetKey={`${term} ${status}`}
+          resetKey={`${term} ${status} ${details}`}
           titleLabel="Name"
           columns={[{ label: "Role" }, { label: "Attendance", isNumber: true }]}
           rows={shown.map((item) => {

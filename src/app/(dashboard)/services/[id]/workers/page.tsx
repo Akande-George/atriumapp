@@ -42,7 +42,7 @@ export default async function ServiceWorkersPage({ params }: PageProps<"/service
         serviceId={id}
         isOpen={isOpen}
         register={register}
-        canChange={canManage}
+        canChange={can(actor, isOpen ? "attendance.mark" : "attendance.correct")}
         mark={markWorkerAction}
         load={loadWorkerRegisterAction}
         correct={correctWorkerAction}

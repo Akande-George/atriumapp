@@ -317,6 +317,13 @@ beforeEach(async () => {
       accountOptions: { nothingForeign: (a) => data.workers.accountOptions(a, worker.id) },
       mine: { nothingForeign: (a) => data.workers.mine(a) },
     },
+    workerLinks: {
+      create: { nothingForeign: (a) => data.workerLinks.create(a) },
+      // These take no person, only a signed link. A made-up one opens nothing.
+      open: { nothingForeign: () => data.workerLinks.open(`${worker.campusId}.2027-12-31.AAAAAAAAAAAAAAAAAAAAAA`) },
+      findNames: { refused: () => data.workerLinks.findNames(`${worker.campusId}.2027-12-31.x`, worker.fullName, null) },
+      submit: { refused: () => data.workerLinks.submit(`${worker.campusId}.2027-12-31.x`, { workerId: worker.id, worker: workerInput }, null) },
+    },
     birthdays: { list: { nothingForeign: (a) => data.birthdays.list(a, "2027-01-01", "2027-12-31") } },
     announcements: {
       list: { nothingForeign: (a) => data.announcements.list(a) },

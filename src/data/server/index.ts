@@ -29,6 +29,7 @@ import { inPlace } from "./place";
 import { DataStore } from "./store";
 import { supabaseDatabase, supabaseLogins, supabaseStorage, type Logins } from "./supabase";
 import { createVisits } from "./visits";
+import { createWorkerLinkRepository } from "./worker-links";
 import { createWorkerAttendanceRepository, createWorkerRepository } from "./workers";
 
 const shared = globalThis as typeof globalThis & { atriumStore?: DataStore };
@@ -61,6 +62,7 @@ export function createData(
     signIns: createSignInRepository(store),
     visits: createVisits(store),
     workers: createWorkerRepository(store, storage),
+    workerLinks: createWorkerLinkRepository(store),
     birthdays: createBirthdayRepository(store),
     announcements: createAnnouncementRepository(store, storage),
     series: createSeriesRepository(store),

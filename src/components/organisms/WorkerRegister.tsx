@@ -42,7 +42,7 @@ type RegisterData = {
 type WorkerRegisterProps = {
   serviceId: string;
   isOpen: boolean;
-  /** False for workers, who can only look. */
+  /** Everyone may mark an open service. Only leaders may correct a closed one. */
   canChange: boolean;
   register: RegisterData;
   mark: ServerAction<{ serviceId: string; workerId: string; mark: Mark | null }, Mark | null>;

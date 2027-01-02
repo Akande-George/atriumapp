@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isTooOld, suggestClass } from "@/lib/class-ages";
 import { parseCsv, toCsv } from "@/lib/csv";
 import { imageTypeOf } from "@/lib/image-type";
+import { isSameName, nameMatches } from "@/lib/names";
 import { formatPhone, normalisePhone, phoneMatches } from "@/lib/phone";
 
 describe("phone numbers", () => {
@@ -70,5 +71,18 @@ describe("image type", () => {
     expect(imageTypeOf(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe("image/jpeg");
     expect(imageTypeOf(new TextEncoder().encode("<svg onload=alert(1)>"))).toBeNull();
     expect(imageTypeOf(new Uint8Array())).toBeNull();
+  });
+});
+
+describe("finding a name", () => {
+  it.each(["ade", "Adebayo", "okafor mich", "Michael", "Micheal", "Adebayo Okafr", "ADÉBÁYỌ̀", "Okafor"])("finds it from %j", (typed) =>
+    expect(nameMatches("Adébáyọ̀ Michael Okafor", typed)).toBe(true),
+  );
+  it.each(["", "ad", "a d", "bayo", "Okonkwo", "Adebayo Grace", "xyz"])("does not find it from %j", (typed) =>
+    expect(nameMatches("Adébáyọ̀ Michael Okafor", typed)).toBe(false),
+  );
+  it("knows the same name in another order", () => {
+    expect(isSameName("Okafor  Adebayo", "Adébáyọ̀ okafor")).toBe(true);
+    expect(isSameName("Okafor Adebayo", "Okafor Adebay")).toBe(false);
   });
 });

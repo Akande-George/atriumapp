@@ -6,7 +6,7 @@ import { FormError } from "@/components/molecules/FormError";
 import { SelectField, type SelectOption } from "@/components/molecules/SelectField";
 import { TextField } from "@/components/molecules/TextField";
 import { Button } from "@/components/ui/button";
-import { workerSchema, type WorkerValues } from "@/features/workers/schemas";
+import { ownDetailsSchema, workerSchema, type WorkerValues } from "@/features/workers/schemas";
 import { useAction } from "@/hooks/use-action";
 import type { ServerAction } from "@/lib/action-result";
 import { MONTH_NAMES } from "@/lib/dates";
@@ -15,16 +15,19 @@ type WorkerFormProps = {
   initial: WorkerValues;
   /** Left out for people who may not manage accounts. */
   accounts?: SelectOption[];
-  save: ServerAction<WorkerValues>;
+  save: ServerAction<WorkerValues, unknown>;
+  /** True when workers fill in their own details. */
+  isOwn?: boolean;
+  onSaved?: () => void;
 };
 
-export function WorkerForm({ initial, accounts, save }: WorkerFormProps) {
-  const { run, pending, error } = useAction(save);
+export function WorkerForm({ initial, accounts, save, isOwn = false, onSaved }: WorkerFormProps) {
+  const { run, pending, error } = useAction(save, { onSuccess: onSaved });
   const {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm({ resolver: zodResolver(workerSchema, undefined, { raw: true }), defaultValues: initial });
+  } = useForm({ resolver: zodResolver(isOwn ? ownDetailsSchema : workerSchema, undefined, { raw: true }), defaultValues: initial });
 
   return (
     <form noValidate onSubmit={handleSubmit((values) => run(values as WorkerValues))} className="grid max-w-2xl grid-cols-1 gap-6">
@@ -35,7 +38,7 @@ export function WorkerForm({ initial, accounts, save }: WorkerFormProps) {
         <TextField label="Email (optional)" type="email" autoComplete="off" error={errors.email?.message} {...register("email")} />
       </div>
       <fieldset>
-        <legend className="mb-3 text-sm font-medium">Birthday (optional)</legend>
+        <legend className="mb-3 text-sm font-medium">{isOwn ? "Birthday (the year is optional)" : "Birthday (optional)"}</legend>
         <div className="grid grid-cols-3 gap-3">
           <TextField label="Day" inputMode="numeric" maxLength={2} error={errors.birthDay?.message} {...register("birthDay")} />
           <SelectField
@@ -48,7 +51,7 @@ export function WorkerForm({ initial, accounts, save }: WorkerFormProps) {
           <TextField label="Year" inputMode="numeric" maxLength={4} error={errors.birthYear?.message} {...register("birthYear")} />
         </div>
       </fieldset>
-      <TextField label="Date joined" type="date" error={errors.dateJoined?.message} {...register("dateJoined")} />
+      <TextField label="Date joined" description={isOwn ? "When you started serving. Your best guess is fine." : undefined} type="date" error={errors.dateJoined?.message} {...register("dateJoined")} />
       {accounts ? (
         <SelectField
           label="Sign-in account (optional)"
@@ -60,7 +63,7 @@ export function WorkerForm({ initial, accounts, save }: WorkerFormProps) {
       ) : null}
       <FormError message={error} />
       <Button type="submit" size="lg" className="w-fit" loading={pending}>
-        {pending ? "Saving" : "Save worker"}
+        {pending ? "Saving" : isOwn ? "Save my details" : "Save worker"}
       </Button>
     </form>
   );

@@ -13,7 +13,7 @@ import type { AttendanceRepository, ServiceRepository } from "./services";
 import type { KioskRepository, SignInRepository } from "./kiosk";
 import type { CampusRepository, ClassRepository, SetupRepository, StaffRepository } from "./organisation";
 import type { VisitProvider } from "./visits";
-import type { WorkerAttendanceRepository, WorkerRepository } from "./workers";
+import type { WorkerAttendanceRepository, WorkerLinkRepository, WorkerRepository } from "./workers";
 
 export type * from "./announcements";
 export type * from "./birthdays";
@@ -52,6 +52,7 @@ export type DataLayer = {
   signIns: SignInRepository;
   visits: VisitProvider;
   workers: WorkerRepository;
+  workerLinks: WorkerLinkRepository;
   birthdays: BirthdayRepository;
   announcements: AnnouncementRepository;
   series: SeriesRepository;

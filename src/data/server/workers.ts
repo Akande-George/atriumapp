@@ -15,6 +15,12 @@ import type { Rows } from "./tables";
 /** Active, and here by the day of the service. Only those on the schedule become absent when nobody marks them. */
 export const expectedAt = (worker: Worker, service: Service): boolean => worker.status === "active" && worker.dateJoined <= service.date;
 
+/** The same checks whoever fills them in. */
+export function checkDetails<Details extends Pick<Worker, "phone" | "dateJoined">>(tx: Transaction, campusId: Id, details: Details): Details {
+  if (details.dateJoined > todayAt(tx.rows, campusId, tx.now)) throw new AppError("invalid", "The date joined cannot be in the future.");
+  return { ...details, phone: toPhone(tx.rows, campusId, details.phone) };
+}
+
 export function findWorker(rows: Rows, actor: Actor, id: Id): Worker {
   const worker = rows.workers.find((item) => item.id === id);
   if (!worker || !isInCampus(actor, worker)) throw notFoundError();
@@ -50,6 +56,7 @@ function describe(rows: Rows, worker: Worker): WorkerSummary {
     initials: initialsOf(fullName),
     percentage: historyOf(rows, id).percentage,
     hasAccount: worker.staffId !== null,
+    hasFilledDetails: Boolean(worker.detailsFilledAt),
   };
 }
 
@@ -88,12 +95,11 @@ export function createWorkerRepository(store: DataStore, storage: FileStorage): 
         throw new AppError("invalid", "Choose an account from this campus that no other worker uses.");
       }
     }
-    if (details.dateJoined > todayAt(tx.rows, campusId, tx.now)) throw new AppError("invalid", "The date joined cannot be in the future.");
-    return { ...details, phone: toPhone(tx.rows, campusId, details.phone), ...(staffId === undefined ? {} : { staffId }) };
+    return { ...checkDetails(tx, campusId, details), ...(staffId === undefined ? {} : { staffId }) };
   }
 
   const add = (tx: Transaction, actor: Actor, campusId: Id, input: WorkerInput): Id =>
-    tx.insert("workers", { staffId: null, ...prepare(tx, actor, campusId, null, input), campusId, photoFileId: null, status: "active" }).id;
+    tx.insert("workers", { staffId: null, detailsFilledAt: null, ...prepare(tx, actor, campusId, null, input), campusId, photoFileId: null, status: "active" }).id;
 
   return {
     async list(actor) {
@@ -234,7 +240,7 @@ export function createWorkerAttendanceRepository(store: DataStore): WorkerAttend
     },
 
     async mark(actor, serviceId, workerId, mark) {
-      assertCan(actor, "workers.manage");
+      assertCan(actor, "attendance.mark");
       return store.write(actor.staffId, (tx) => {
         const { rows } = tx;
         const service = findService(rows, actor, serviceId);

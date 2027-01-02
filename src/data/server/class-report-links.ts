@@ -1,21 +1,21 @@
 import "server-only";
-import { createHmac, timingSafeEqual } from "node:crypto";
 import type { ClassReportLinkRepository } from "@/data/contracts";
 import { addDays } from "@/lib/dates";
 import { AppError } from "@/lib/errors";
 import { assertCan } from "@/lib/permissions";
 import { normalisePhone } from "@/lib/phone";
-import type { Id, Service, Worker } from "@/types";
+import type { Service, Worker } from "@/types";
 import { campusRow, todayAt } from "./access";
-import { sessionKey } from "./auth";
 import { classesAt, findClass, reportOf } from "./class-reports";
 import { addTry, clientKey, triesUsed, writeCounted } from "./limits";
+import { isSignedLink, signLink } from "./link-signature";
 import { classIdsOf, postName, postsFor } from "./schedule-rules";
 import { findService } from "./services";
 import type { DataStore } from "./store";
 import { isConfigured } from "./supabase";
 import type { Rows } from "./tables";
 
+const PURPOSE = "atrium-class-report-link";
 /** Late reports still get in, but an old link does not work for ever. */
 const DAYS_AFTER_SERVICE = 7;
 /** Numbers no worker has. Everyone in one church building can share a network. */
@@ -27,9 +27,6 @@ const DAY_MINUTES = 24 * 60;
 const oldLink = () => new AppError("not_found", "This link no longer works. Ask a leader for a new one.");
 
 export function createClassReportLinkRepository(store: DataStore): ClassReportLinkRepository {
-  const key = () => createHmac("sha256", sessionKey()).update("atrium-class-report-link").digest();
-  const mac = (serviceId: Id) => createHmac("sha256", key()).update(serviceId).digest().subarray(0, 16);
-
   const isCurrent = (rows: Rows, service: Service) => {
     const { active } = campusRow(rows, service.campusId);
     return active && todayAt(rows, service.campusId, store.now()) <= addDays(service.date, DAYS_AFTER_SERVICE);
@@ -38,8 +35,7 @@ export function createClassReportLinkRepository(store: DataStore): ClassReportLi
   /** The service comes only from a link we signed, so changing the address never opens another one. */
   function serviceOf(rows: Rows, token: string): Service | null {
     const [serviceId, signature, ...rest] = token.split(".");
-    const given = Buffer.from(signature ?? "", "base64url");
-    if (rest.length > 0 || given.length !== 16 || !timingSafeEqual(given, mac(serviceId))) return null;
+    if (rest.length > 0 || !isSignedLink(PURPOSE, serviceId, signature)) return null;
     const service = rows.services.find((item) => item.id === serviceId);
     return service && isCurrent(rows, service) ? service : null;
   }
@@ -78,7 +74,7 @@ export function createClassReportLinkRepository(store: DataStore): ClassReportLi
       assertCan(actor, "classReports.write");
       return store.read((rows) => {
         const service = findService(rows, actor, serviceId);
-        return isCurrent(rows, service) ? `${serviceId}.${mac(serviceId).toString("base64url")}` : null;
+        return isCurrent(rows, service) ? `${serviceId}.${signLink(PURPOSE, serviceId)}` : null;
       });
     },
 
