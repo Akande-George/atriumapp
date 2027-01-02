@@ -75,10 +75,12 @@ export function WorkerRegister({ serviceId, isOpen, canChange, register: initial
   const found = rows.filter(
     (row) =>
       (!term || row.name.toLowerCase().includes(term)) &&
-      (!show || (show === "unmarked" ? row.status === null : show === "served" ? served(row.status) : row.status === show)),
+      (!show || (show === "unmarked" ? row.status === null : show === "scheduled" ? row.place !== null : show === "served" ? served(row.status) : row.status === show)),
   );
   const { shown, pager } = usePages(found, `${term} ${show}`);
-  const total = countWorkers(rows.map((row) => row.status));
+  // Someone who is not on the schedule was not expected, so they count only once they are marked.
+  const counted = rows.filter((row) => row.place !== null || row.status !== null);
+  const total = countWorkers(counted.map((row) => row.status));
   const statuses = Object.entries(WORKER_ATTENDANCE_LABELS).map(([value, label]) => ({ value, label }));
 
   return (
@@ -90,7 +92,7 @@ export function WorkerRegister({ serviceId, isOpen, canChange, register: initial
         <StatCard label="Excused" value={total.excused} />
       </div>
 
-      <PageSection title="Workers" description={isOpen && canChange ? "Each tap is saved straight away, with the time now as the arrival time." : undefined}>
+      <PageSection title="Workers" description={isOpen && canChange ? "Each tap is saved straight away, with the time now as the arrival time. Closing the service marks only people on the schedule absent." : undefined}>
         {unsaved > 0 ? (
           <Alert variant="destructive">
             <AlertTitle>{unsaved === 1 ? "1 mark is not saved" : `${unsaved} marks are not saved`}</AlertTitle>
@@ -102,13 +104,13 @@ export function WorkerRegister({ serviceId, isOpen, canChange, register: initial
         <FilterSelect
           label="Show"
           placeholder="Everyone"
-          options={[{ value: "served", label: "Served" }, ...(isOpen ? [{ value: "unmarked", label: "Not marked" }] : []), ...statuses]}
+          options={[{ value: "scheduled", label: "On the schedule" }, { value: "served", label: "Served" }, ...(isOpen ? [{ value: "unmarked", label: "Not marked" }] : []), ...statuses]}
           value={show}
           onChange={(event) => setShow(event.target.value)}
         />
         </div>
         {shown.length === 0 ? (
-          <p className="py-10 text-center text-muted-foreground">{rows.length === 0 ? "Nobody is on the schedule for this service yet." : "No workers match."}</p>
+          <p className="py-10 text-center text-muted-foreground">{rows.length === 0 ? isOpen ? "There are no active workers in this campus yet." : "No worker was marked at this service." : "No workers match."}</p>
         ) : (
           <ul className="divide-y rounded-xl border px-3 sm:px-4">
             {shown.map((row) => {
@@ -123,7 +125,7 @@ export function WorkerRegister({ serviceId, isOpen, canChange, register: initial
                   </Avatar>
                   <div className="min-w-0 flex-1">
                     <p className="leading-snug font-medium break-words">{row.name}</p>
-                    <p className="text-sm text-muted-foreground">{[row.roleTitle, row.place].filter(Boolean).join(", ")}</p>
+                    <p className="text-sm text-muted-foreground">{[row.roleTitle, row.place ?? "Not on the schedule"].filter(Boolean).join(", ")}</p>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       {row.status && !(isOpen && canChange && row.status === "present") ? (
                         <StatusDot tone={ATTENDANCE_TONES[row.status]} label={WORKER_ATTENDANCE_LABELS[row.status]} className="text-xs" />
@@ -192,8 +194,8 @@ export function WorkerRegister({ serviceId, isOpen, canChange, register: initial
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {[...blocks, ...(rows.some((row) => row.blockId === null) ? [{ id: null, name: "No block" }] : [])].map((block) => {
-                  const count = countWorkers(rows.filter((row) => row.blockId === block.id).map((row) => row.status));
+                {[...blocks, ...(counted.some((row) => row.blockId === null) ? [{ id: null, name: "No block" }] : [])].map((block) => {
+                  const count = countWorkers(counted.filter((row) => row.blockId === block.id).map((row) => row.status));
                   return (
                     <TableRow key={block.id ?? "none"}>
                       <TableCell>{block.name}</TableCell>

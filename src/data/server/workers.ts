@@ -12,6 +12,7 @@ import { findService, summarise } from "./services";
 import type { DataStore, Transaction } from "./store";
 import type { Rows } from "./tables";
 
+/** Active, and here by the day of the service. Only those on the schedule become absent when nobody marks them. */
 export const expectedAt = (worker: Worker, service: Service): boolean => worker.status === "active" && worker.dateJoined <= service.date;
 
 export function findWorker(rows: Rows, actor: Actor, id: Id): Worker {
@@ -214,15 +215,16 @@ export function createWorkerAttendanceRepository(store: DataStore): WorkerAttend
         }
         if (service.status === "open") {
           const marked = new Set(records.map((item) => item.workerId));
-          for (const { worker, blockId } of expectedWorkers(rows, service)) {
+          for (const worker of rows.workers.filter((item) => item.campusId === service.campusId && expectedAt(item, service))) {
             if (marked.has(worker.id)) continue;
-            list.push(row(worker, { status: null, arrivalTime: null, blockId }));
+            list.push(row(worker, { status: null, arrivalTime: null, blockId: blockAt(rows, serviceId, worker.id) }));
           }
         }
         const usedBlockIds = new Set(list.map((item) => item.blockId));
         return {
           service: summarise(rows, service),
-          rows: list.sort((a, b) => a.name.localeCompare(b.name)),
+          // People on the schedule come first.
+          rows: list.sort((a, b) => Number(a.place === null) - Number(b.place === null) || a.name.localeCompare(b.name)),
           blocks: rows.blocks
             .filter((item) => usedBlockIds.has(item.id))
             .sort((a, b) => a.position - b.position)
@@ -245,8 +247,7 @@ export function createWorkerAttendanceRepository(store: DataStore): WorkerAttend
           if (record) tx.remove("worker_attendance", record.id);
           return null;
         }
-        const expected = expectedWorkers(rows, service).find((item) => item.worker.id === workerId);
-        if (!record && !expected) throw new AppError("invalid", "Put this person on the schedule for this service first.");
+        if (!record && !expectedAt(worker, service)) throw new AppError("invalid", "This person is not active, or joined after this service.");
         const today = todayAt(rows, service.campusId, tx.now);
         const served = mark.status === "present" || mark.status === "late";
         if (served && service.date > today) throw new AppError("invalid", "This service has not started yet.");

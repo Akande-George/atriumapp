@@ -6,10 +6,10 @@ import { PickupCode } from "@/components/molecules/PickupCode";
 import { TextField } from "@/components/molecules/TextField";
 import { FamilyRegisterForm, type RegisterFamily } from "@/components/organisms/FamilyRegisterForm";
 import { PhoneChildren, type PhoneChildrenActions, type PhoneFamilyView, type SentPerson } from "@/components/organisms/PhoneChildren";
+import { PhoneNumberForm } from "@/components/organisms/PhoneNumberForm";
 import { PhonePass, type PhonePassView } from "@/components/organisms/PhonePass";
 import { PhoneReceive } from "@/components/organisms/PhoneReceive";
 import { PhoneSentForm } from "@/components/organisms/PhoneSentForm";
-import { RegisterPhoneForm } from "@/components/organisms/RegisterPhoneForm";
 import { Button } from "@/components/ui/button";
 import { useAction } from "@/hooks/use-action";
 import { useSavedPhone } from "@/hooks/use-saved-phone";
@@ -60,7 +60,9 @@ export function PhoneHome({ services, today, passes, find, signIn, receive, regi
   }
   if (step.name === "firstTime" && canRegister) {
     return (
-      <RegisterPhoneForm
+      <PhoneNumberForm
+        title="Register your children"
+        intro="Start with your phone number. You will use it each time you come."
         phone={phone}
         onPhoneChange={setPhone}
         onSubmit={() => lookup.run({ phone })}

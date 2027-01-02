@@ -255,6 +255,16 @@ beforeEach(async () => {
       save: { refused: (a) => data.classReports.save(a, openService, foreignChild.classId, classTexts) },
       download: { refused: (a) => data.classReports.download(a, openService, null) },
     },
+    classReportLinks: {
+      create: { refused: (a) => data.classReportLinks.create(a, openService) },
+      // These take no person, only a signed link. A made-up one opens nothing.
+      open: { nothingForeign: () => data.classReportLinks.open(`${openService}.AAAAAAAAAAAAAAAAAAAAAA`) },
+      findWorkers: { refused: () => data.classReportLinks.findWorkers(openService, phone, null) },
+      submit: {
+        refused: () =>
+          data.classReportLinks.submit(openService, { phone, workerId: worker.id, classId: foreignChild.classId, texts: classTexts }, null),
+      },
+    },
     attendance: {
       register: { refused: (a) => data.attendance.register(a, openService) },
       mark: { refused: (a) => data.attendance.mark(a, openService, foreignChild.id, "excused") },

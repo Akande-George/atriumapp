@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { isIP } from "node:net";
 import type { Id } from "@/types";
-import type { Transaction } from "./store";
+import { AppError } from "@/lib/errors";
+import type { DataStore, Transaction } from "./store";
 import type { Rows } from "./tables";
 
 /** Keys are hashed, so the table never holds a phone number. */
@@ -11,6 +12,16 @@ const hashed = (key: string) => createHash("sha256").update(key).digest("hex");
 export const PHONE_DEVICE = "phone:";
 /** A phone that opened the registration link. Counted apart, so the public link can never stop the phones at the door. */
 export const LINK_DEVICE = `${PHONE_DEVICE}link:`;
+
+/** Saves counts of wrong tries first, then reports the problem. A thrown error would undo the count. */
+export async function writeCounted<Result>(store: DataStore, staffId: Id | null, run: (tx: Transaction) => Result | AppError): Promise<Result> {
+  const result = await store.write(staffId, (tx) => {
+    const outcome = run(tx);
+    return outcome instanceof AppError ? { problem: { code: outcome.code, message: outcome.message } } : { value: outcome };
+  });
+  if ("problem" in result && result.problem) throw new AppError(result.problem.code, result.problem.message);
+  return (result as { value: Result }).value;
+}
 
 /** How many tries this key has used in its current window. */
 export function triesUsed(rows: Rows, key: string, now: Date): number {

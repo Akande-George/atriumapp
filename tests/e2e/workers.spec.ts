@@ -121,6 +121,12 @@ test("a worker is added, marked late with a time, and shown as served", async ({
   const service = await openService(page);
   await putOnDuty(page, service, "Masterpiece 1", "Aatest Sampleworker");
   await page.getByRole("link", { name: "Worker attendance" }).click();
+  // Everyone in the campus is listed, and the one person on the schedule comes first.
+  await expect(page.locator("main li").first()).toContainText("Aatest Sampleworker");
+  await expect(page.locator("main li").nth(1)).toContainText("Not on the schedule");
+  await page.getByLabel("Show").selectOption("scheduled");
+  await expect(page.locator("main li")).toHaveCount(1);
+  await page.getByLabel("Show").selectOption("");
   await page.getByRole("button", { name: "Other marks for Aatest Sampleworker" }).click();
   await page.getByRole("menuitem", { name: "Mark late" }).click();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();

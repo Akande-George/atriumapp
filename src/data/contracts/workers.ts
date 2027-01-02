@@ -73,7 +73,7 @@ export type WorkerRegister = {
 };
 
 export interface WorkerAttendanceRepository {
-  /** Everyone on the schedule. */
+  /** Every active worker while the service is open, those on the schedule first. Once closed, everyone who has a record. */
   register(actor: Actor, serviceId: Id): Promise<WorkerRegister>;
   /** Safe to send twice. Null clears the mark. The time now is used when no arrival time is given. */
   mark(actor: Actor, serviceId: Id, workerId: Id, mark: WorkerMark | null): Promise<WorkerMark | null>;

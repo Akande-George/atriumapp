@@ -4,7 +4,9 @@ import { FormError } from "@/components/molecules/FormError";
 import { TextField } from "@/components/molecules/TextField";
 import { Button } from "@/components/ui/button";
 
-type RegisterPhoneFormProps = {
+type PhoneNumberFormProps = {
+  title: string;
+  intro: string;
   phone: string;
   onPhoneChange: (phone: string) => void;
   onSubmit: () => void;
@@ -13,8 +15,8 @@ type RegisterPhoneFormProps = {
   onBack?: () => void;
 };
 
-/** The first question when registering, because the number may be known already. */
-export function RegisterPhoneForm({ phone, onPhoneChange, onSubmit, pending, error, onBack }: RegisterPhoneFormProps) {
+/** The first question on a public page, because the number may be known already. */
+export function PhoneNumberForm({ title, intro, phone, onPhoneChange, onSubmit, pending, error, onBack }: PhoneNumberFormProps) {
   return (
     <form
       className="page-enter grid gap-6"
@@ -24,8 +26,8 @@ export function RegisterPhoneForm({ phone, onPhoneChange, onSubmit, pending, err
       }}
     >
       <div>
-        <h1 className="font-display text-5xl leading-none">Register your children</h1>
-        <p className="mt-4 text-xl text-muted-foreground">Start with your phone number. You will use it each time you come.</p>
+        <h1 className="font-display text-5xl leading-none">{title}</h1>
+        <p className="mt-4 text-xl text-muted-foreground">{intro}</p>
       </div>
       <TextField
         label="Your phone number"

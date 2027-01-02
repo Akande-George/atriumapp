@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { phoneSchema } from "@/features/kiosk/schemas";
 
 const text = z
   .string()
@@ -16,3 +17,5 @@ export const classReportTextsSchema = z.object({
 });
 export type ClassReportValues = z.input<typeof classReportTextsSchema>;
 export const classReportSchema = z.object({ serviceId: z.uuid(), classId: z.uuid(), texts: classReportTextsSchema });
+/** From the link for workers. The signed link says which service. */
+export const linkReportSchema = phoneSchema.extend({ workerId: z.uuid(), classId: z.uuid(), texts: classReportTextsSchema });

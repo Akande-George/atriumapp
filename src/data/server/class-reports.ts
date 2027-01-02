@@ -11,15 +11,21 @@ import { findService } from "./services";
 import type { DataStore } from "./store";
 import type { Rows } from "./tables";
 
-const reportOf = (rows: Rows, serviceId: Id, classId: Id) => rows.class_reports.find((item) => item.serviceId === serviceId && item.classId === classId);
+export const reportOf = (rows: Rows, serviceId: Id, classId: Id) => rows.class_reports.find((item) => item.serviceId === serviceId && item.classId === classId);
 
 /** Classes that met that day: the ones in the campus now, and any others on the old register. */
-function classesAt(rows: Rows, service: Service): SchoolClass[] {
+export function classesAt(rows: Rows, service: Service): SchoolClass[] {
   const ids = new Set([
     ...rows.campus_class_blocks.filter((item) => item.campusId === service.campusId).map((item) => item.classId),
     ...rows.child_attendance.filter((item) => item.serviceId === service.id).map((item) => item.classId),
   ]);
   return rows.classes.filter((item) => ids.has(item.id)).sort((a, b) => a.position - b.position);
+}
+
+export function findClass(rows: Rows, service: Service, classId: Id): SchoolClass {
+  const found = classesAt(rows, service).find((item) => item.id === classId);
+  if (!found) throw notFoundError();
+  return found;
 }
 
 function workersIn(rows: Rows, serviceId: Id, classId: Id): string[] {
@@ -82,12 +88,6 @@ function sheet(rows: Rows, actor: Actor, service: Service, schoolClass: SchoolCl
 }
 
 export function createClassReportRepository(store: DataStore): ClassReportRepository {
-  function findClass(rows: Rows, service: Service, classId: Id): SchoolClass {
-    const found = classesAt(rows, service).find((item) => item.id === classId);
-    if (!found) throw notFoundError();
-    return found;
-  }
-
   return {
     async list(actor, serviceId) {
       assertCan(actor, "classReports.write");

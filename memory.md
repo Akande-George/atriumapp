@@ -99,7 +99,7 @@
 - **Where a code can be entered:** on the phone that was given it (one tap), typed on any phone after a scan, or typed by a worker under "Pickup" (`pickups.enterCode`). It is shown again only to the same device within 2 minutes, never to another phone that knows the number.
 - **Marked by a teacher only:** there is no signer and no code, so the worker still chooses from the family's list. The parent can still sign that child in on the phone and get a code.
 - **Before this goes live** run `20261230100000_pickup_code_for_each_person.sql`. Without it, signing in fails.
-- **First-timer link:** "First time here? Register your child" sits under the number field on `/scan`, asked for on 30 December 2026. Since 2 January 2027 it asks for the phone number first (`RegisterPhoneForm`). A known number shows the children, a new one opens the form. It shows only while a service can take sign-ins.
+- **First-timer link:** "First time here? Register your child" sits under the number field on `/scan`, asked for on 30 December 2026. Since 2 January 2027 it asks for the phone number first (`PhoneNumberForm`). A known number shows the children, a new one opens the form. It shows only while a service can take sign-ins.
 - **Registration link for parents** (`/register/[campus]`, `RegisterHome`, `link-actions.ts`, asked for on 2 January 2027): public, and open on any day, with or without a service. Staff copy it from "Link for parents" on the Children page. The campus comes from the address, as on the notices page, and is looked up on the server (`visits.getLinkVisitor`). The person then acts as that campus's kiosk account, so the campus needs an active one. Renaming a campus changes its link. Anyone can type a number there, so it answers with first letters only. Its limits are counted apart from the phones at the door.
 - **A child the other parent registered:** the same name and birthday is not saved twice. The parent confirms and gives the number of a parent who is in that family (the user's choice), on the link and at the door. They become a parent of the whole family, "not checked" until a pickup. 5 wrong numbers a day close that family to joining, and only the desk can help. So does a "do not release to" note, a child who is not active, or someone who is not a parent or guardian. The same name with another birthday is asked to check the date.
 - **Limits on registering:** a known number can add children to its family, but never other people who may collect. Joining a family adds only the parent who joins. A number in two families cannot add a new child, because we cannot tell which family it belongs to.
@@ -127,6 +127,7 @@
 - Only people on the schedule are expected, so only they are marked absent when a service closes.
 - Someone whose attendance is marked cannot be taken off the schedule until the mark is cleared.
 - Anyone who works in the campus can write a class report, at any time.
+- **Class report link for workers** (`/class-report/[token]`, `class-report-links.ts`, `ClassReportLinkHome`, asked for on 2 January 2027): "Link for workers" on a service's "Class reports" page. It is signed for one service and stops 7 days after it. No sign-in: the worker gives the phone number on the Workers list (the user's choice), sees their duties from the schedule, and their class is chosen already. Someone who is not on the schedule is told so and can still choose a class. It shows counts, never children's names or a saved report, and it cannot change a report that is there. Nothing records which link was used; the report holds the worker's name.
 - Weeks run Monday to Sunday in the campus timezone.
 - The class list editor changes names and ages. It cannot add or remove classes, because all history points to these 10.
 - Head admin accounts cannot be made in the app.
@@ -161,8 +162,9 @@
 - A manual release can be to someone who is not on the list. The name is saved with the sign-in, and only the reason goes in the audit log.
 - "Close kiosk" signs the kiosk out, which leads to the sign-in page.
 - The HOD and admins mark worker attendance and link sign-in accounts.
+- **Worker attendance lists every active worker** of the campus, asked for on 2 January 2027, those on the schedule first. Closing a service marks only people on the schedule absent. Someone else counts only if they were marked, and cannot be added once the service is closed.
 - A worker with rows in two blocks at one service is counted once, in the block of their class.
-- Closing a service marks unmarked workers absent, as it does for children. Late counts as served in totals and percentages.
+- Closing a service marks unmarked workers on its schedule absent, as it does for children. Late counts as served in totals and percentages.
 - Marking a worker present or late saves the time now, in the campus timezone. It can be changed while the service is open.
 - The HOD and admins write and edit all announcements of their campus. A worker sees one for a class or block once they are on an open schedule there.
 - A block audience is offered only for one campus, because blocks differ between campuses.
@@ -232,6 +234,8 @@ Use a test project, never the real one. There are no ready-made records, so firs
 35. Turn that account off while it is signed in. Its next page is the sign-in page
 
 37. Open "Children", choose "Link for parents", copy it and open it in a private window. Register a child. Open it again with another number and enter the same child: confirm with the first number. On the child's page, both parents are listed
+
+38. Open a service, choose "Class reports", then "Link for workers". Open the link in a private window and type the phone number of someone on the schedule. Their class is chosen. Write the report and see it under "Class reports"
 
 To try the QR code: open a service for today, sign in as Kiosk on the computer, and scan the code with a phone on the same Wi-Fi.
 36. Import workers: open "Workers", then "Import". Download the empty file, fill in a few made-up rows (one with a bad phone), choose it, check that the bad row is listed, then import. Choose the same file again: everyone is "already in this campus".

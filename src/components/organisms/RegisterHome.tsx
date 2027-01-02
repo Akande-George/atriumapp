@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { FamilyRegisterForm, type RegisterFamily } from "@/components/organisms/FamilyRegisterForm";
-import { RegisterPhoneForm } from "@/components/organisms/RegisterPhoneForm";
+import { PhoneNumberForm } from "@/components/organisms/PhoneNumberForm";
 import { Button } from "@/components/ui/button";
 import { useAction } from "@/hooks/use-action";
 import { useSavedPhone } from "@/hooks/use-saved-phone";
@@ -31,7 +31,17 @@ export function RegisterHome({ today, find, register }: RegisterHomeProps) {
   };
 
   if (step.name === "phone") {
-    return <RegisterPhoneForm phone={phone} onPhoneChange={setPhone} onSubmit={() => lookup.run({ phone })} pending={lookup.pending} error={lookup.error} />;
+    return (
+      <PhoneNumberForm
+        title="Register your children"
+        intro="Start with your phone number. You will use it each time you come."
+        phone={phone}
+        onPhoneChange={setPhone}
+        onSubmit={() => lookup.run({ phone })}
+        pending={lookup.pending}
+        error={lookup.error}
+      />
+    );
   }
   if (step.name === "form") {
     return (

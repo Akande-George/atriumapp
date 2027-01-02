@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/molecules/EmptyState";
 import { ChildList } from "@/components/organisms/ChildList";
-import { RegistrationLink } from "@/components/organisms/RegistrationLink";
+import { ShareLink } from "@/components/organisms/ShareLink";
 import { ListPageTemplate } from "@/components/templates/ListPageTemplate";
 import { Button } from "@/components/ui/button";
 import { data } from "@/data";
@@ -45,7 +45,13 @@ export default async function ChildrenPage() {
                 </Button>
               </>
             ) : null}
-            {registerAddress ? <RegistrationLink address={registerAddress} /> : null}
+            {registerAddress ? (
+              <ShareLink
+                label="Link for parents"
+                description="Parents can register their own children here on any day. Nobody needs to open a service."
+                address={registerAddress}
+              />
+            ) : null}
           </div>
         ) : undefined
       }

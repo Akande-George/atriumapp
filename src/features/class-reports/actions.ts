@@ -6,11 +6,11 @@ import { runAction } from "@/features/action";
 import type { ActionResult } from "@/lib/action-result";
 import { classReportSchema } from "./schemas";
 
-export async function saveClassReportAction(input: z.input<typeof classReportSchema>): Promise<ActionResult> {
+export async function saveClassReportAction(serviceId: string, input: Omit<z.input<typeof classReportSchema>, "serviceId">): Promise<ActionResult> {
   return runAction({
     permission: "classReports.write",
     schema: classReportSchema,
-    input,
-    run: (actor, { serviceId, classId, texts }) => data.classReports.save(actor, serviceId, classId, texts),
+    input: { ...input, serviceId },
+    run: (actor, report) => data.classReports.save(actor, report.serviceId, report.classId, report.texts),
   });
 }

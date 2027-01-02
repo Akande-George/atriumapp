@@ -32,3 +32,26 @@ export interface ClassReportRepository {
   /** For a PDF. No class means every written report this person covers. It names children, so it goes in the audit log. */
   download(actor: Actor, serviceId: Id, classId: Id | null): Promise<ClassReportSheet[]>;
 }
+
+/** A worker who has the phone number that was typed, and what they do at this service. */
+export type LinkWorker = { id: Id; name: string; duties: string[]; classIds: Id[] };
+export type LinkReport = { phone: string; workerId: Id; classId: Id; texts: ClassReportTexts };
+
+/**
+ * For workers who are not signed in. The link is signed, opens one service and stops 7 days after it. `client` is a network address, used
+ * to limit wrong numbers. Nothing here gives out a child's name or what a report says.
+ */
+export interface ClassReportLinkRepository {
+  /** The secret part of the address. Null once it would no longer work. */
+  create(actor: Actor, serviceId: Id): Promise<string | null>;
+  /** Null when the link is old or not ours. */
+  open(token: string): Promise<{
+    logoText: string;
+    service: Pick<ScheduleService, "name" | "date" | "startTime">;
+    classes: { id: Id; name: string; present: number; isWritten: boolean }[];
+  } | null>;
+  /** More than one when workers share a number. */
+  findWorkers(token: string, phone: string, client: string | null): Promise<LinkWorker[]>;
+  /** Only for a class with no report yet. Safe to send twice. */
+  submit(token: string, report: LinkReport, client: string | null): Promise<{ saved: true }>;
+}

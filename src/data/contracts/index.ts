@@ -3,7 +3,7 @@ import type { BirthdayRepository } from "./birthdays";
 import type { OverallReportRepository, ReportRepository, ServiceReportRepository } from "./reports";
 import type { LessonRepository, SeriesRepository } from "./series";
 import type { ChildRepository } from "./children";
-import type { ClassReportRepository } from "./class-reports";
+import type { ClassReportLinkRepository, ClassReportRepository } from "./class-reports";
 import type { FamilyRepository } from "./families";
 import type { FileRepository } from "./files";
 import type { AuthProvider } from "./identity";
@@ -45,6 +45,7 @@ export type DataLayer = {
   services: ServiceRepository;
   schedules: ScheduleRepository;
   classReports: ClassReportRepository;
+  classReportLinks: ClassReportLinkRepository;
   attendance: AttendanceRepository;
   pickups: PickupRepository;
   kiosk: KioskRepository;

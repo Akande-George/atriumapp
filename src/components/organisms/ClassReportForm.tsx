@@ -11,14 +11,14 @@ import type { ServerAction } from "@/lib/action-result";
 import { CLASS_REPORT_FIELDS, CLASS_REPORT_REMINDER } from "@/lib/report-text";
 
 type ClassReportFormProps = {
-  serviceId: string;
   classId: string;
   initial: ClassReportValues;
-  save: ServerAction<{ serviceId: string; classId: string; texts: ClassReportValues }>;
+  save: ServerAction<{ classId: string; texts: ClassReportValues }, unknown>;
+  onSaved?: () => void;
 };
 
-export function ClassReportForm({ serviceId, classId, initial, save }: ClassReportFormProps) {
-  const { run, pending, error } = useAction(save, { success: "Report saved" });
+export function ClassReportForm({ classId, initial, save, onSaved }: ClassReportFormProps) {
+  const { run, pending, error } = useAction(save, { success: "Report saved", onSuccess: onSaved });
   const {
     register,
     handleSubmit,
@@ -28,7 +28,7 @@ export function ClassReportForm({ serviceId, classId, initial, save }: ClassRepo
   return (
     <form
       noValidate
-      onSubmit={handleSubmit((texts) => run({ serviceId, classId, texts: texts as ClassReportValues }))}
+      onSubmit={handleSubmit((texts) => run({ classId, texts: texts as ClassReportValues }))}
       className="grid max-w-2xl grid-cols-1 gap-6"
     >
       <p className="rounded-lg border border-primary p-4 text-sm font-medium">{CLASS_REPORT_REMINDER}</p>

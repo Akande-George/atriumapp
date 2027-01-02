@@ -1,5 +1,5 @@
 import { inflateSync } from "node:zlib";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { classReportTextsSchema } from "@/features/class-reports/schemas";
 import { ClassReportsPdf } from "@/features/reports/pdf/ClassReportsPdf";
 import { pdfResponse } from "@/features/reports/pdf/render";
@@ -90,6 +90,79 @@ describe("a class report", () => {
     const { audit_logs, classes } = await t.rows();
     const name = classes.find((item) => item.id === classId)!.name;
     expect(audit_logs.at(-1)).toMatchObject({ action: "data.exported", actorName: worker.name, detail: `Class reports as PDF, ${name}` });
+  });
+});
+
+describe("the link for workers", () => {
+  const links = () => t.data.classReportLinks;
+  const PHONE = "0800 555 0061";
+  let token: string;
+  let workerId: Id;
+  const send = (more = {}, client: string | null = "203.0.113.7") => links().submit(token, { phone: PHONE, workerId, classId, texts: texts(), ...more }, client);
+  const addWorker = (fullName: string, actor = admin) =>
+    t.data.workers.create(actor, { fullName, phone: PHONE, email: null, birthDay: null, birthMonth: null, birthYear: null, roleTitle: "Teacher", dateJoined: TODAY });
+
+  beforeEach(async () => {
+    for (const name of ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY"]) vi.stubEnv(name, "not-used-in-this-test");
+    workerId = await addWorker("Morgan Example");
+    token = (await links().create(worker, serviceId))!;
+  });
+
+  it("shows a worker their duties for that service, and whether they are on the schedule", async () => {
+    const find = () => links().findWorkers(token, "+234 800 555 0061", null);
+    expect(await find()).toEqual([{ id: workerId, name: "Morgan Example", duties: [], classIds: [] }]);
+    await t.schedule(admin, serviceId, { classId }, [workerId]);
+    const name = (await t.rows()).classes.find((item) => item.id === classId)!.name;
+    expect(await find()).toMatchObject([{ duties: [name], classIds: [classId] }]);
+    // A family's number is not a worker's.
+    await expect(links().findWorkers(token, "0800 000 0001", null)).rejects.toMatchObject({ code: "invalid" });
+    await t.data.workers.setStatus(admin, workerId, "inactive");
+    await expect(find()).rejects.toMatchObject({ code: "invalid" });
+  });
+
+  it("saves the report under the worker's name, once, and never gives out a child's name or the report", async () => {
+    const [here] = await childrenIn(classId);
+    await t.data.attendance.mark(worker, serviceId, here.id, "present");
+    await send();
+    await send();
+    expect(await t.data.classReports.get(admin, serviceId, classId)).toMatchObject({ report: { lesson: "The good shepherd", savedByName: "Morgan Example" } });
+    await expect(send({ texts: texts({ lesson: "Another" }) })).rejects.toMatchObject({ code: "conflict" });
+    await expect(send({ classId: t.classId(8), texts: texts({ lesson: null, response: null, itemsToReplace: null }) })).rejects.toMatchObject({ code: "invalid" });
+    const opened = await links().open(token);
+    expect(opened!.classes.find((item) => item.id === classId)).toMatchObject({ present: 1, isWritten: true });
+    const shown = JSON.stringify(opened);
+    for (const hidden of [here.firstName, here.lastName, "The good shepherd", "Morgan"]) expect(shown).not.toContain(hidden);
+  });
+
+  it("lets workers who share a number say who they are, in their own campus only", async () => {
+    const other = await addWorker("Lee Example");
+    const away = await addWorker("Kim Example", t.actor("campus_admin", "Lagos"));
+    expect((await links().findWorkers(token, PHONE, null)).map((item) => item.id).sort()).toEqual([workerId, other].sort());
+    await expect(send({ workerId: away })).rejects.toMatchObject({ code: "invalid" });
+    await send({ workerId: other });
+    expect((await t.rows()).class_reports.at(-1)).toMatchObject({ savedByName: "Lee Example", campusId: admin.campusId });
+  });
+
+  it("opens one service, until 7 days after it", async () => {
+    const next = await t.data.services.create(admin, { name: "Second service", date: TODAY, startTime: "10:00" });
+    for (const changed of [`${next}.${token.split(".")[1]}`, serviceId, `${token}.x`, ""]) expect(await links().open(changed)).toBeNull();
+    await t.data.services.close(admin, serviceId);
+    t.clock.set(new Date("2027-03-17T20:00:00.000Z"));
+    expect(await links().open(token)).not.toBeNull();
+    await send();
+    t.clock.set(new Date("2027-03-18T10:00:00.000Z"));
+    expect(await links().open(token)).toBeNull();
+    expect(await links().create(admin, serviceId)).toBeNull();
+    await expect(send({ classId: t.classId(8) })).rejects.toMatchObject(notFound);
+    await expect(links().create(t.actor("kiosk"), serviceId)).rejects.toMatchObject(forbidden);
+  });
+
+  it("stops a network that tries many numbers, and no other", async () => {
+    for (let index = 10; index < 30; index++) {
+      await expect(links().findWorkers(token, `0800 666 00${index}`, "203.0.113.7")).rejects.toMatchObject({ code: "invalid" });
+    }
+    await expect(send()).rejects.toMatchObject({ code: "rate_limited" });
+    await expect(send({}, "203.0.113.8")).resolves.toEqual({ saved: true });
   });
 });
 

@@ -50,7 +50,6 @@ export default async function ClassReportPage({ params }: PageProps<"/services/[
         description={report ? `Last saved by ${report.savedByName} on ${formatDate(todayIn(timezone, new Date(report.savedAt)))}.` : "Write it before the service is closed."}
       >
         <ClassReportForm
-          serviceId={id}
           classId={classId}
           initial={{
             lesson: report ? (report.lesson ?? "") : (sheet.plannedLesson ?? ""),
@@ -60,7 +59,7 @@ export default async function ClassReportPage({ params }: PageProps<"/services/[
             suggestions: report?.suggestions ?? "",
             itemsToReplace: report?.itemsToReplace ?? "",
           }}
-          save={saveClassReportAction}
+          save={saveClassReportAction.bind(null, id)}
         />
       </PageSection>
     </DetailPageTemplate>

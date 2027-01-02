@@ -5,6 +5,7 @@ import { createAttendanceRepository } from "./attendance";
 import { createAuth, signPasswordLink } from "./auth";
 import { createBirthdayRepository } from "./birthdays";
 import { createChildRepository } from "./children";
+import { createClassReportLinkRepository } from "./class-report-links";
 import { createClassReportRepository } from "./class-reports";
 import { resendMailer, type Mailer } from "./email";
 import { createFamilyRepository } from "./families";
@@ -53,6 +54,7 @@ export function createData(
     services: createServiceRepository(store),
     schedules: createScheduleRepository(store),
     classReports: createClassReportRepository(store),
+    classReportLinks: createClassReportLinkRepository(store),
     attendance: createAttendanceRepository(store),
     pickups: createPickupRepository(store),
     kiosk: createKioskRepository(store),

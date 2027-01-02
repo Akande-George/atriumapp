@@ -3,7 +3,7 @@ import type { WorkerInput } from "@/data/contracts";
 import { readBirthday } from "@/features/workers/import";
 import { workerSchema } from "@/features/workers/schemas";
 import { countWorkers, workerPercentage } from "@/lib/attendance";
-import type { Actor, Role } from "@/types";
+import type { Actor, Id, Role } from "@/types";
 import { createTestData, forbidden, notFound, TODAY, type TestData } from "./helpers";
 
 let t: TestData;
@@ -154,12 +154,28 @@ describe("own attendance", () => {
 });
 
 describe("worker attendance", () => {
-  it("saves one record for each worker, with the campus time as arrival time", async () => {
+  it("lists every active worker, and leaves out of the absent those who were not on the schedule", async () => {
     const { serviceId, admin, ids } = await openWithPeople();
     const { rows } = await t.data.workerAttendance.register(admin, serviceId);
-    // Only people on the schedule are expected.
-    expect(rows.map((row) => row.workerId).sort()).toEqual(ids.slice(0, 8).sort());
-    await expect(t.data.workerAttendance.mark(admin, serviceId, ids[9], { status: "present" })).rejects.toMatchObject(invalid);
+    const active = (await t.data.workers.list(admin)).filter((item) => item.status === "active").map((item) => item.id);
+    expect(rows.map((row) => row.workerId).sort()).toEqual(active.sort());
+    // People on the schedule come first.
+    expect(rows.slice(0, 8).map((row) => row.workerId).sort()).toEqual(ids.slice(0, 8).sort());
+    const extra = rows.filter((row) => row.place === null);
+    expect(extra.length).toBeGreaterThan(2);
+    const mark = (workerId: Id) => t.data.workerAttendance.mark(admin, serviceId, workerId, { status: "present" });
+    await mark(extra[0].workerId);
+    await t.data.workers.setStatus(admin, extra[1].workerId, "inactive");
+    await expect(mark(extra[1].workerId)).rejects.toMatchObject(invalid);
+    await t.data.services.close(admin, serviceId);
+    const closed = (await t.data.workerAttendance.register(admin, serviceId)).rows;
+    expect(closed.map((row) => row.workerId).sort()).toEqual([...ids.slice(0, 8), extra[0].workerId].sort());
+    expect(countWorkers(closed.map((row) => row.status))).toMatchObject({ served: 1, absent: 8 });
+  });
+
+  it("saves one record for each worker, with the campus time as arrival time", async () => {
+    const { serviceId, admin } = await openWithPeople();
+    const { rows } = await t.data.workerAttendance.register(admin, serviceId);
     const { workerId } = rows[0];
     const saved = await Promise.all([1, 2, 3].map(() => t.data.workerAttendance.mark(admin, serviceId, workerId, { status: "present" })));
     // 10:00 in London is 11:00 in Lagos.

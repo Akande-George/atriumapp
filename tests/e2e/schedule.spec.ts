@@ -187,3 +187,51 @@ test("a search button lines up with its box, not with the words under it", async
   };
   expect(Math.abs((await middle("textbox", "Find a family")) - (await middle("button", "Search")))).toBeLessThan(1);
 });
+
+test("a worker writes the class report from the link, without signing in", async ({ page, browser }) => {
+  await signIn(page, "Ilorin", "Campus admin");
+  const service = await openService(page);
+  await putOnDuty(page, service, "Masterpiece 1");
+  await page.goto("/workers");
+  await page.getByRole("searchbox").fill(WORKER);
+  await page.getByRole("link", { name: `View ${WORKER}`, exact: true }).click();
+  const number = (await page.getByRole("link", { name: `Call ${WORKER}`, exact: true }).getAttribute("href"))!.replace("tel:", "");
+  await page.goto(`${service}/class-reports`);
+  await page.getByRole("button", { name: "Link for workers" }).click();
+  await expectAccessible(page);
+  const address = (await page.getByRole("dialog").getByText(/\/class-report\//).innerText()).trim();
+
+  const phone = await (await browser.newContext({ viewport: { width: 360, height: 740 } })).newPage();
+  const check = async () => {
+    await expectNoOverflow(phone);
+    await expectAccessible(phone);
+  };
+  const enter = async (typed: string) => {
+    await phone.getByLabel("Your phone number").fill(typed);
+    await phone.getByRole("button", { name: "Continue" }).click();
+  };
+  await phone.goto(address);
+  await expect(phone.getByRole("heading", { name: "Class report" })).toBeVisible();
+  await enter("0800 555 0099");
+  await expect(phone.getByText(/No active worker in this campus has this number/)).toBeVisible();
+  await check();
+  await enter(number);
+  await expect(phone.getByRole("heading", { name: WORKER })).toBeVisible();
+  await expect(phone.getByText("You are on the schedule: Masterpiece 1.")).toBeVisible();
+  await expect(phone.getByLabel("Class", { exact: true }).locator("option:checked")).toHaveText("Masterpiece 1");
+  await check();
+  await phone.getByLabel("Lesson taught or activities carried out").fill("The good shepherd");
+  await phone.getByRole("button", { name: "Save report" }).click();
+  await expect(phone.getByText("The report for Masterpiece 1 is saved.")).toBeVisible();
+  await check();
+  await phone.getByRole("button", { name: "Write for another class" }).click();
+  await expect(phone.getByText("Masterpiece 1 has a report already. Sign in to change it.")).toBeVisible();
+  await phone.goto(`${address}x`);
+  await expect(phone.getByRole("heading", { name: "This link no longer works" })).toBeVisible();
+  await phone.context().close();
+
+  await page.goto(`${service}/class-reports`);
+  await page.getByRole("link", { name: /^(View )?Masterpiece 1( |\d+ present|$)/ }).click();
+  await expect(page.getByText(new RegExp(`Last saved by ${WORKER}`))).toBeVisible();
+  await expect(page.getByLabel("Lesson taught or activities carried out")).toHaveValue("The good shepherd");
+});

@@ -21,7 +21,7 @@ import { NOT_LISTED, signIn } from "./attendance";
 import { audit } from "./audit";
 import { addChild, classFor, plain } from "./children";
 import { savePin } from "./families";
-import { addTry, dailyFamilyKey, dailyLoginKey, LINK_DEVICE, PHONE_DEVICE, triesUsed } from "./limits";
+import { addTry, dailyFamilyKey, dailyLoginKey, LINK_DEVICE, PHONE_DEVICE, triesUsed, writeCounted } from "./limits";
 import { findService } from "./services";
 import type { DataStore, Transaction } from "./store";
 import type { Rows } from "./tables";
@@ -401,16 +401,10 @@ function problemWithJoining(tx: Transaction, campusId: Id, familyId: Id, parentP
 }
 
 export function createKioskRepository(store: DataStore): KioskRepository {
-  /** Saves counts of wrong tries first, then reports the problem. */
   async function attempt<Result>(actor: Actor, run: (tx: Transaction, campusId: Id) => Result | AppError): Promise<Result> {
     assertCan(actor, "kiosk.use");
     const campusId = campusOf(actor);
-    const result = await store.write(actor.staffId, (tx) => {
-      const outcome = run(tx, campusId);
-      return outcome instanceof AppError ? { problem: { code: outcome.code, message: outcome.message } } : { value: outcome };
-    });
-    if ("problem" in result && result.problem) throw new AppError(result.problem.code, result.problem.message);
-    return (result as { value: Result }).value;
+    return writeCounted(store, actor.staffId, (tx) => run(tx, campusId));
   }
 
   return {
